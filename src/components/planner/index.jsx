@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Divider, FormControl, InputLabel,
+  MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
+import { plannerApi, errorMessage } from "./api";
+import PlannerMap from "./map-page";
+import { formatArea, suggestName, toPath, toPoints } from "./geometry";
+
+const empty = { projetos: [], safras: [], ciclos: [], culturas: [], variedades: [], permissions: {} };
+const initialFilters = { projeto_id: "", safra_id: "", ciclo_id: "" };
+const emptyCut = { lines: [], current: [] };
+
+function Choice({ label, value, onChange, items, name, disabled = false }) {
+  return <FormControl size="small" fullWidth disabled={disabled}>
+    <InputLabel>{label}</InputLabel>
+    <Select label={label} value={value} onChange={e => onChange(e.target.value)}>
+      <MenuItem value=""><em>Selecionar</em></MenuItem>
+      {items.map(i => <MenuItem key={i.id} value={i.id}>{i[name]}</MenuItem>)}
+    </Select>
+  </FormControl>;
+}
+
+export default function Planner() {
+  const [catalog, setCatalog] = useState(empty);
+  const [filters, setFilters] = useState(initialFilters);
+  const [base, setBase] = useState([]);
+  const [plantios, setPlantios] = useState([]);
+  const [selected, setSelected] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [mode, setMode] = useState("planejamento");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [dialog, setDialog] = useState(false);
+  const [culture, setCulture] = useState("");
+  const [variety, setVariety] = useState("");
+  const [entries, setEntries] = useState([]);
+  const [edit, setEdit] = useState(null);
+  const [editPath, setEditPath] = useState([]);
+  const [areaMode, setAreaMode] = useState("none");
+  const [cut, setCut] = useState(null);
+  const [preview, setPreview] = useState([]);
+  const [parts, setParts] = useState([]);
+  const [revision, setRevision] = useState(0);
+  const generation = useRef(0);
+  const { projeto_id, safra_id, ciclo_id } = filters;
+  const ready = Boolean(projeto_id && safra_id && ciclo_id);
+  const projeto = catalog.projetos.find(p => p.id === projeto_id);
+  const active = plantios.find(p => p.id === activeId);
+  const selectedRows = base.filter(t => selected.includes(t.id));
+  const occupied = useMemo(() => new Set(plantios.flatMap(p => [p.talhao_id, p.talhao_origem_id].filter(Boolean))), [plantios]);
+  const selectedArea = selectedRows.reduce((sum, t) => sum + Number(t.area_total || 0), 0);
+  const isWorking = Boolean(edit || cut || dialog || saving);
+
+  useEffect(() => {
+    let alive = true;
+    plannerApi.options().then(data => {
+      if (!alive) return;
+      setCatalog(data);
+      setLoading(false);
+    }).catch(e => { if (alive) { setError(errorMessage(e)); setLoading(false); } });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    const seq = ++generation.current;
+    setBase([]); setPlantios([]); setSelected([]); setActiveId(null);
+    if (!projeto_id) return;
+    setLoading(true); setError("");
+    Promise.all([plannerApi.base(projeto_id), ready ? plannerApi.plantios({ projeto_id, safra_id, ciclo_id }) : Promise.resolve({ plantios: [] })])
+      .then(([b,p]) => { if (seq === generation.current) { setBase(b.talhoes); setPlantios(p.plantios); } })
+      .catch(e => { if (seq === generation.current) setError(errorMessage(e)); })
+      .finally(() => { if (seq === generation.current) setLoading(false); });
+    return () => { generation.current++; };
+  }, [projeto_id, safra_id, ciclo_id, ready, revision]);
+
+  const chooseFilter = (key, value) => {
+    setError(""); setNotice(""); setFilters(old => ({ ...old, [key]: value }));
+  };
+  const select = id => {
+    if (isWorking || mode === "executado") return;
+    if (occupied.has(id)) { setNotice("Talhão com plantio ou subdivisão neste ciclo. Consulte os plantios na lista."); return; }
+    setSelected(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
+    setActiveId(null);
+  };
+  const selectPlantio = id => { if (!isWorking) { setActiveId(id); setSelected([]); } };
+  const refresh = () => setRevision(v => v+1);
+  const run = async (operation, success, close) => {
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await operation(); if (close) close(); setNotice(success); refresh();
+    } catch (e) { setError(errorMessage(e)); }
+    finally { setSaving(false); }
+  };
+  const startCreate = () => {
+    setCulture(""); setVariety("");
+    setEntries(selectedRows.map(t => ({ talhao_id: t.id, name: t.id_talhao, area_planejamento_plantio: String(t.area_total), cultura_id: "", variedade_id: "" })));
+    setDialog(true);
+  };
+  const setEntry = (id, patch) => setEntries(old => old.map(e => e.talhao_id === id ? { ...e, ...patch } : e));
+  const applyVariety = () => setEntries(old => old.map(e => ({ ...e, cultura_id: culture, variedade_id: variety })));
+  const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id, area_planejamento_plantio })) }), "Plantios cadastrados com sucesso.", () => setDialog(false));
+
+  const beginEdit = () => {
+    if (!active) return;
+    const path = toPath(active.map_geo_points);
+    if (path.length < 3) { setError("Plantio sem contorno válido."); return; }
+    setMode("planejamento"); setAreaMode("none"); setEditPath(path); setEdit({ id: active.id, path, key: Date.now() });
+  };
+  const restoreEdit = () => {
+    const original = base.find(t => t.id === active?.talhao_id);
+    const path = toPath(original?.map_geo_points || active?.map_geo_points);
+    setEditPath(path); setEdit(e => ({ ...e, path, key: Date.now() }));
+  };
+  const saveEdit = () => run(() => plannerApi.edit(active.id, { map_geo_points: toPoints(editPath), modificado: active.modificado, area_mode: areaMode }), "Desenho atualizado. Proteção da geometria marcada.", () => setEdit(null));
+  const startCut = () => {
+    setMode("planejamento"); setCut({ ...emptyCut, talhao_id: selected[0] }); setPreview([]); setParts([]);
+  };
+  const clearCut = () => { setCut(null); setPreview([]); setParts([]); };
+  const lines = cut ? [...cut.lines, ...(cut.current.length >= 2 ? [cut.current] : [])] : [];
+  const cutPayload = () => ({ ...filters, talhao_id: cut.talhao_id, linhas: lines.map(toPoints) });
+  const simulateCut = async () => {
+    setSaving(true); setError("");
+    try {
+      const data = await plannerApi.split(cutPayload());
+      setPreview(data.partes);
+      setParts(data.partes.map((p,i) => ({ id_talhao: suggestName(data.origem.id_talhao, i), cultura_id: "", variedade_id: "", area: p.area_ha })));
+    } catch (e) { setError(errorMessage(e)); } finally { setSaving(false); }
+  };
+  const setPart = (index, patch) => setParts(old => old.map((p,i) => i === index ? {...p,...patch} : p));
+  const invalidatePreview = () => { setPreview([]); setParts([]); };
+  const confirmSplit = () => run(() => plannerApi.confirmSplit({ ...cutPayload(), partes: parts.map(({id_talhao,variedade_id}) => ({id_talhao,variedade_id})) }), "Subtalhões e plantios cadastrados.", clearCut);
+  const areaTotal = base.reduce((s,t) => s+Number(t.area_total || 0),0);
+  const planned = plantios.reduce((s,p) => s+Number(p.area_planejamento_plantio || 0),0);
+  const actual = plantios.reduce((s,p) => s+Number(p.area_colheita || 0),0);
+  const validSelected = selectedRows.length && selectedRows.every(t => toPath(t.map_geo_points).length >= 3);
+
+  const variants = id => catalog.variedades.filter(v => v.cultura_id === id);
+  const varietyFields = (row, patch) => <Stack direction="row" spacing={1}>
+    <Choice label="Cultura" name="cultura" items={catalog.culturas} value={row.cultura_id} onChange={v => patch({ cultura_id:v, variedade_id:"" })} disabled={saving} />
+    <Choice label="Variedade" name="variedade" items={variants(row.cultura_id)} value={row.variedade_id} onChange={v => patch({variedade_id:v})} disabled={saving || !row.cultura_id} />
+  </Stack>;
+  return <Box sx={{ p: 1, minWidth: 0 }}>
+    <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+      <Box><Typography variant="h4" fontWeight="bold">Planejamento de Safra</Typography>
+        <Typography color="text.secondary">Mapa base, plantios e subdivisões</Typography></Box>
+      <Button variant="outlined" disabled={isWorking || loading || !projeto_id} onClick={refresh}>Atualizar</Button>
+    </Stack>
+    <Box sx={{ display:"grid", gridTemplateColumns:{xs:"1fr",md:"2fr 1fr 1fr"}, gap: 1, mb: 2 }}>
+      <Choice label="Projeto" name="nome" items={catalog.projetos} value={projeto_id} onChange={v => chooseFilter("projeto_id",v)} disabled={isWorking} />
+      <Choice label="Safra" name="safra" items={catalog.safras} value={safra_id} onChange={v => chooseFilter("safra_id",v)} disabled={isWorking} />
+      <Choice label="Ciclo" name="ciclo" items={catalog.ciclos} value={ciclo_id} onChange={v => chooseFilter("ciclo_id",v)} disabled={isWorking} />
+    </Box>
+    {error && <Alert severity="error" onClose={() => setError("")} sx={{mb:1}}>{error}</Alert>}
+    {notice && <Alert severity="info" onClose={() => setNotice("")} sx={{mb:1}}>{notice}</Alert>}
+    {loading ? <Box sx={{p:5,textAlign:"center"}}><CircularProgress /></Box> : !projeto_id ? <Alert severity="info">Selecione um projeto para visualizar seu mapa base.</Alert> :
+      <>
+        <Stack direction="row" flexWrap="wrap" spacing={1} alignItems="center" mb={1}>
+          <ToggleButtonGroup exclusive size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); setSelected([]);setActiveId(null);}}}>
+            <ToggleButton value="base">Mapa base</ToggleButton><ToggleButton value="planejamento">Planejamento</ToggleButton><ToggleButton value="executado">Executado</ToggleButton>
+          </ToggleButtonGroup>
+          <Chip label={"Área base: "+formatArea(areaTotal)} /><Chip label={"Planejada: "+formatArea(planned)} color="primary" variant="outlined" />
+          <Chip label={"Plantada: "+formatArea(actual)} color="success" variant="outlined" />
+        </Stack>
+        {!ready && <Alert severity="info" sx={{mb:1}}>Selecione safra e ciclo para cadastrar ou consultar plantios.</Alert>}
+        <Box sx={{ display:"grid", gridTemplateColumns:{xs:"1fr",lg:"minmax(0, 1fr) 340px"}, gap:1, alignItems:"start" }}>
+          <Paper variant="outlined" sx={{overflow:"hidden", minHeight:520}}>
+            <PlannerMap base={base} plantios={plantios} projeto={projeto} mode={mode} selection={selected} onSelect={select}
+              activePlantio={activeId} onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
+              cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
+          </Paper>
+          <Paper variant="outlined" sx={{p:2,maxHeight:720,overflowY:"auto"}}>
+            {edit ? <Stack spacing={1}>
+              <Typography variant="h5">Editar {active?.id_talhao}</Typography>
+              <Alert severity="info">Arraste os vértices, use os pontos intermediários para adicionar e clique com o botão direito sobre um vértice para excluir.</Alert>
+              <Typography>{editPath.length} vértices</Typography>
+              <FormControl size="small"><InputLabel>Atualizar área</InputLabel>
+                <Select label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving}>
+                  <MenuItem value="none">Somente geometria</MenuItem><MenuItem value="planned">Área planejada</MenuItem>
+                  {active?.inicializado_plantio && <MenuItem value="planted">Área plantada</MenuItem>}
+                </Select>
+              </FormControl>
+              <Button onClick={restoreEdit} disabled={saving}>Restaurar desenho de referência</Button>
+              <Button variant="contained" onClick={saveEdit} disabled={saving || editPath.length<3}>Salvar desenho</Button>
+              <Button onClick={()=>setEdit(null)} disabled={saving}>Cancelar</Button>
+            </Stack> : cut ? <Stack spacing={1}>
+              <Typography variant="h5">Dividir talhão</Typography>
+              <Alert severity="info">Clique em pontos no mapa. Comece e termine fora do contorno para atravessá-lo. Adicione outras linhas para gerar mais partes.</Alert>
+              <Typography>{cut.lines.length} linhas concluídas · {cut.current.length} pontos na linha atual</Typography>
+              <Button disabled={saving || cut.current.length<2} onClick={()=>{invalidatePreview();setCut(old=>({...old,lines:[...old.lines,old.current],current:[]}));}}>Concluir linha / novo corte</Button>
+              <Button disabled={saving || (!cut.current.length && !cut.lines.length)} onClick={()=>{invalidatePreview();setCut(old=>({...old,current:[],lines:[]}));}}>Limpar linhas</Button>
+              <Button variant="outlined" disabled={saving || !lines.length || cut.current.length===1} onClick={simulateCut}>Simular divisão</Button>
+              {parts.map((p,i)=><Box key={i} sx={{border:"1px solid",borderColor:"divider",borderRadius:1,p:1}}>
+                <Typography mb={1}>Parte {i+1} · {formatArea(p.area)}</Typography>
+                <TextField fullWidth size="small" label="ID talhão" value={p.id_talhao} disabled={saving} onChange={e=>setPart(i,{id_talhao:e.target.value.toUpperCase()})} sx={{mb:1}} />
+                <Typography variant="caption">ID único: {projeto?.id_d}{p.id_talhao}</Typography>
+                {varietyFields(p, patch=>setPart(i,patch))}
+              </Box>)}
+              <Button variant="contained" disabled={saving || !parts.length || parts.some(p=>!p.variedade_id || !p.id_talhao || String(projeto.id_d).length+p.id_talhao.length>10)} onClick={confirmSplit}>Confirmar divisão</Button>
+              <Button disabled={saving} onClick={clearCut}>Cancelar</Button>
+            </Stack> : <Stack spacing={1}>
+              <Typography variant="h5">Talhões do projeto ({base.length})</Typography>
+              <Typography color="text.secondary">{selected.length} selecionados · {formatArea(selectedArea)}</Typography>
+              <Button variant="contained" onClick={startCreate} disabled={!ready || !validSelected || !catalog.permissions.create || mode==="executado"}>Novo plantio</Button>
+              <Button variant="outlined" onClick={startCut} disabled={!ready || selected.length!==1 || !validSelected || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
+              <Divider />
+              {base.map(t => <Box key={t.id} sx={{display:"flex",alignItems:"center",gap:1}}>
+                <Checkbox size="small" checked={selected.includes(t.id)} disabled={occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3} onChange={()=>select(t.id)} />
+                <Box sx={{flex:1}}><Typography fontWeight="medium">{t.id_talhao}</Typography><Typography variant="caption">{formatArea(t.area_total)}{toPath(t.map_geo_points).length<3 ? " · Sem polígono" : occupied.has(t.id) ? " · Planejado" : ""}</Typography></Box>
+              </Box>)}
+              <Divider />
+              <Typography variant="h5">Plantios ({plantios.length})</Typography>
+              {plantios.map(p=><Box key={p.id} onClick={()=>selectPlantio(p.id)} sx={{p:1,cursor:"pointer",border:"1px solid",borderColor:activeId===p.id?"primary.main":"divider",borderRadius:1}}>
+                <Typography fontWeight="medium">{p.id_talhao} · {p.cultura || "Sem cultura"}</Typography>
+                <Typography variant="caption">{p.variedade || "Sem variedade"} · {formatArea(p.area_planejamento_plantio)}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
+              </Box>)}
+              {active && <Button variant="contained" onClick={beginEdit} disabled={!catalog.permissions.edit || active.finalizado_colheita || toPath(active.map_geo_points).length<3}>Editar desenho de {active.id_talhao}</Button>}
+            </Stack>}
+            {saving && <CircularProgress size={24} sx={{mt:2}}/>}
+          </Paper>
+        </Box>
+      </>}
+    <Dialog open={dialog} onClose={()=>!saving&&setDialog(false)} maxWidth="md" fullWidth>
+      <DialogTitle>Novo planejamento · {entries.length} talhões</DialogTitle>
+      <DialogContent>
+        {error && <Alert severity="error" sx={{mb:2}}>{error}</Alert>}
+        <Stack spacing={2} pt={1}>
+          <Stack direction={{xs:"column",md:"row"}} spacing={1}>
+            <Choice label="Cultura em lote" name="cultura" items={catalog.culturas} value={culture} onChange={v=>{setCulture(v);setVariety("");}} disabled={saving}/>
+            <Choice label="Variedade em lote" name="variedade" items={variants(culture)} value={variety} onChange={setVariety} disabled={saving || !culture}/>
+            <Button onClick={applyVariety} disabled={saving || !variety}>Aplicar a todos</Button>
+          </Stack>
+          {entries.map(e=><Box key={e.talhao_id} sx={{display:"grid",gridTemplateColumns:{xs:"1fr",md:"80px 1fr 140px"},alignItems:"center",gap:1}}>
+            <Typography fontWeight="bold">{e.name}</Typography>{varietyFields(e,patch=>setEntry(e.talhao_id,patch))}
+            <TextField label="Área (ha)" size="small" type="number" inputProps={{min:0.01,step:0.01}} value={e.area_planejamento_plantio} disabled={saving}
+              onChange={event=>setEntry(e.talhao_id,{area_planejamento_plantio:event.target.value})}/>
+          </Box>)}
+          <Typography fontWeight="bold">Área planejada: {formatArea(entries.reduce((s,e)=>s+Number(e.area_planejamento_plantio || 0),0))}</Typography>
+        </Stack>
+      </DialogContent>
+      <DialogActions><Button disabled={saving} onClick={()=>setDialog(false)}>Cancelar</Button>
+        <Button variant="contained" disabled={saving || !entries.length || entries.some(e=>!e.variedade_id || !(Number(e.area_planejamento_plantio)>0))} onClick={create}>Criar plantios</Button></DialogActions>
+    </Dialog>
+  </Box>;
+}

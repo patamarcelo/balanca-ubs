@@ -11,6 +11,7 @@ import PlantioDonePage from "../plantio-done";
 import ProdutividadePage from "../produtividade-page";
 import FarmBoxPage from "../farmbox-data";
 import ProgramasSection from "../programas/Index";
+import Planner from "../../planner";
 import InsumosProtFarm from "../insumos-prot-farm";
 import InsumosBioPage from "../insumosBio";
 
@@ -54,6 +55,7 @@ const HomeDefensivoPage = (props) => {
 	const [insumosBio, setInsumosBio] = useState(false);
 
 	const [programasOpen, setProgramasOpen] = useState(false);
+	const [plannerOpen, setPlannerOpen] = useState(false);
 
 	const [initialDateForm, setInitialDate] = useState(null);
 	const [finalDateForm, setFinalDateForm] = useState(null);
@@ -89,13 +91,26 @@ const HomeDefensivoPage = (props) => {
 		produtividadePage: "produtividadePage",
 		farmboxData: "farmbox",
 		programas: "programas",
+		planner: "planner",
 		insumosProtFarm: 'insumosProtFarm',
 		insumosBio: 'insumosBio',
 	};
 
 	const handleSelectComponent = (name) => {
 		setIsChangingTable(true);
+		setPlannerOpen(name === "planner");
 		switch (name) {
+			case "planner":
+				setIsOpenProducts(false);
+				setisOpenProductsByDayDinamic(false);
+				setisOpenProductsProgram(false);
+				setIsOpenPlantioPage(false);
+				setIsOpenFarmbox(false);
+				setIsProdutividadePage(false);
+				setProgramasOpen(false);
+				setInsumosProtFarm(false);
+				setInsumosBio(false);
+				break;
 			case "dinamic":
 				setisOpenProductsByDayDinamic(true);
 				setIsOpenFarmbox(false);
@@ -241,6 +256,11 @@ const HomeDefensivoPage = (props) => {
 			selection: programasOpen
 		},
 		{
+			title: "Planejamento de Safra",
+			option: dictComps.planner,
+			selection: plannerOpen
+		},
+		{
 			title: "Insumos PxF",
 			option: dictComps.insumosProtFarm,
 			selection: insumosProtFarm
@@ -287,6 +307,10 @@ const HomeDefensivoPage = (props) => {
 		{
 			status: programasOpen,
 			comp: <ProgramasSection isLoadingHome={isLoadingHome} />
+		},
+		{
+			status: plannerOpen,
+			comp: <Planner />
 		},
 		{
 			status: insumosProtFarm,
