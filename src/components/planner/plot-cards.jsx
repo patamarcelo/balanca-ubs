@@ -1,8 +1,9 @@
 import { memo } from "react";
 import { Box, ButtonBase, Checkbox, Stack, Typography } from "@mui/material";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import { getCropIcon } from "./crop-icons";
 import { toPath, formatArea } from "./geometry";
-import { cultureColor, executionColor, executedArea, plannedArea, remainingArea, statusLabel, isInProgress } from "./progress";
+import { executedArea, plannedArea, remainingArea, statusLabel, isInProgress } from "./progress";
 
 const areaText = n => Number(n || 0).toLocaleString("pt-BR", {minimumFractionDigits:2,maximumFractionDigits:2});
 const cardSx = selected => ({
@@ -42,7 +43,7 @@ export const BasePlotCard = memo(function BasePlotCard({row,selected,occupied,di
 
 export const PlantioCard = memo(function PlantioCard({row,mode,selected,disabled,onClick}) {
   const executed=mode==="executado";
-  const color=executed?executionColor(row):cultureColor(row);
+  const cropIcon=getCropIcon(row);
   const planned=plannedArea(row),actual=executedArea(row),remaining=remainingArea(row);
   const ratio=planned>0?actual/planned*100:0;
   const status=statusLabel(row);
@@ -57,7 +58,7 @@ export const PlantioCard = memo(function PlantioCard({row,mode,selected,disabled
     <Stack spacing={.5} sx={{width:"100%",minWidth:0}}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={.5}>
         <Stack direction="row" alignItems="center" spacing={.5} sx={{minWidth:0}}>
-          <Box sx={{width:10,height:10,flexShrink:0,bgcolor:color,border:"1px solid",borderColor:"divider"}}/>
+          {cropIcon&&<Box component="img" src={cropIcon} alt={row.cultura} title={row.cultura} sx={{width:20,height:20,objectFit:"contain",flexShrink:0}}/>}
           <Typography variant="body2" fontWeight={700} noWrap title={row.id_talhao}>{row.id_talhao}</Typography>
         </Stack>
         <Stack direction="row" alignItems="center" spacing={.3} sx={{flexShrink:0}}>

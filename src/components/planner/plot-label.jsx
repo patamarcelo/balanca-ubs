@@ -1,15 +1,10 @@
 import { memo, useMemo } from "react";
 import { OverlayViewF } from "@react-google-maps/api";
 import { Box } from "@mui/material";
-import beans from "../../utils/assets/icons/beans2.png";
-import soy from "../../utils/assets/icons/soy.png";
-import rice from "../../utils/assets/icons/rice.png";
-import corn from "../../utils/assets/icons/corn.png";
+import { getCropIcon } from "./crop-icons";
 import { toPath } from "./geometry";
 import { hasCulture, hasVariety } from "./progress";
 
-const icons = {feijao:beans,soja:soy,arroz:rice,milho:corn};
-const cropKey = value => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 function world(p,zoom) {
   const size=256*Math.pow(2,zoom);
   const sin=Math.sin(Math.max(-85.05112878,Math.min(85.05112878,p.lat))*Math.PI/180);
@@ -46,7 +41,7 @@ export function fitsLabel(path,center,zoom,width,height) {
 }
 export const PlotLabel = memo(function PlotLabel({row,position,zoom}) {
   const variety=String(row.variedade||"").trim();
-  const icon=hasCulture(row)?icons[cropKey(row.cultura)]:null;
+  const icon=getCropIcon(row);
   const path=useMemo(()=>toPath(row.map_geo_points),[row.map_geo_points]);
   // Conservative estimate for 11px sans-serif plus icon/padding and a
   // small clearance from the parcel boundary; never truncate the variety.
