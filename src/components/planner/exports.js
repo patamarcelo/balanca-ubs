@@ -1,5 +1,4 @@
 import jsPDF from "jspdf";
-import { autoTable } from "jspdf-autotable";
 import Color from "color";
 import { toPath, formatArea } from "./geometry";
 import { executionColor, executedArea, plannedArea, remainingArea, statusLabel } from "./progress";
@@ -61,25 +60,94 @@ function drawMap(pdf, rows, box) {
   });
   return rows.length-included.length;
 }
+// Field reports are printed on one physical sheet. Measure rows first,
+// including wrapped variety names, so no rows are lost or pushed to another page.
+const mmPerPoint = 25.4 / 72;
+const areaCell = value => Number(value || 0).toLocaleString("pt-BR", {
+  minimumFractionDigits: 2, maximumFractionDigits: 2,
+});
+function tableData(row, isBase) {
+  const name=String(row.name)+(hasPolygon(row)?"":"*");
+  return isBase ? [name,areaCell(row.planned),hasPolygon(row)?"Disponível":"Sem contorno"] :
+    [name,[row.culture,row.variety].filter(Boolean).join(" / ") || "-",row.status,
+      areaCell(row.planned),areaCell(row.executed),areaCell(row.remaining)];
+}
+function measureTable(pdf, rows, width, height, blocks, font, isBase) {
+  const widths=(isBase?[.28,.31,.41]:[.11,.32,.17,.133,.133,.134]).map(n=>n*width);
+  const header=isBase?["Talhão","Área (ha)","Geometria"]:["Talhão","Cultura / variedade","Status","Plan. (ha)","Exec. (ha)","Falta (ha)"];
+  const padding=.48, lineHeight=font*mmPerPoint*1.12;
+  const measure = (cells, bold) => {
+    pdf.setFont("helvetica",bold?"bold":"normal");pdf.setFontSize(font);
+    const lines=cells.map((cell,i)=>pdf.splitTextToSize(String(cell),widths[i]-2*padding));
+    return {lines,height:Math.max(3.4,Math.max(...lines.map(x=>x.length))*lineHeight+2*padding)};
+  };
+  const heading=measure(header,true);
+  const entries=rows.map(row=>({...measure(tableData(row,isBase),false),source:row}));
+  const groups=[[]];
+  let used=heading.height;
+  for(const entry of entries) {
+    if(entry.height+heading.height>height) return null;
+    if(used+entry.height>height+.001){groups.push([]);used=heading.height;}
+    if(groups.length>blocks) return null;
+    groups[groups.length-1].push(entry);used+=entry.height;
+  }
+  return {width,widths,font,padding,lineHeight,heading,groups,isBase};
+}
+function drawTableBlock(pdf,layout,entries,x,y) {
+  const {widths,font,padding,heading,isBase}=layout;
+  const draw=(entry,header,index)=>{
+    let left=x;
+    pdf.setFont("helvetica",header?"bold":"normal");pdf.setFontSize(font);
+    entry.lines.forEach((lines,col)=>{
+      const width=widths[col], numeric=isBase?col===1:col>=3;
+      const status=!isBase && !header && col===2;
+      const bg=header?[41,61,73]:status?rgb(entry.source.color):index%2?[244,247,249]:[255,255,255];
+      pdf.setFillColor(...bg);pdf.setDrawColor(165,177,185);pdf.setLineWidth(.12);
+      pdf.rect(left,y,width,entry.height,"FD");
+      const brightness=.299*bg[0]+.587*bg[1]+.114*bg[2];
+      pdf.setTextColor(...(brightness<125?[255,255,255]:[25,35,40]));
+      pdf.text(lines,numeric?left+width-padding:left+padding,
+        y+padding+font*mmPerPoint*.83,{align:numeric?"right":"left",lineHeightFactor:1.12});
+      left+=width;
+    });
+    y+=entry.height;
+  };
+  draw(heading,true,0);
+  entries.forEach((entry,i)=>draw(entry,false,i));
+}
+function fieldLayout(rows,isBase) {
+  // Prefer A4 landscape; preserve every row and legibility for larger projects.
+  const candidates=[["a4",1],["a3",1],["a3",2],["a2",2],["a1",3],["a0",4]];
+  for(const [format,blocks] of candidates) {
+    const pdf=new jsPDF({orientation:"landscape",unit:"mm",format});
+    const w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight();
+    const gap=4, available=w-20;
+    const tableWidth=blocks===1?Math.min(isBase?100:139,available*.51):Math.min(150,(available*.66-gap*(blocks-1))/blocks);
+    for(const font of [8.5,8,7.5,7]) {
+      const table=measureTable(pdf,rows,tableWidth,h-53,blocks,font,isBase);
+      if(!table) continue;
+      const leftWidth=table.groups.length*table.width+(table.groups.length-1)*gap;
+      return {pdf,table,map:{x:10+leftWidth+gap,y:33,w:available-leftWidth-gap,h:h-53},gap,format};
+    }
+  }
+  throw new Error("A relação completa não cabe em uma única folha com tamanho de texto legível.");
+}
 export function downloadPdf(rows,meta,withTable=false) {
-  const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+  const layout=withTable?fieldLayout(rows,meta.isBase):null;
+  const pdf=layout?layout.pdf:new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
   const w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight();
-  pdf.setFont("helvetica","bold");pdf.setFontSize(20);pdf.text(meta.title,w/2,13,{align:"center"});
+  pdf.setTextColor(0);pdf.setFont("helvetica","bold");pdf.setFontSize(20);pdf.text(meta.title,w/2,13,{align:"center"});
   pdf.setFont("helvetica","normal");pdf.setFontSize(10);pdf.text(meta.subtitle,w/2,20,{align:"center"});
   pdf.setFontSize(10);pdf.text(meta.summary,w/2,27,{align:"center"});
-  const missing=drawMap(pdf,rows,{x:10,y:33,w:w-20,h:h-53});
+  if(layout) {
+    layout.table.groups.forEach((entries,i)=>drawTableBlock(pdf,layout.table,entries,
+      10+i*(layout.table.width+layout.gap),33));
+  }
+  const missing=drawMap(pdf,rows,layout?layout.map:{x:10,y:33,w:w-20,h:h-53});
   pdf.setFont("helvetica","normal");pdf.setFontSize(8);pdf.setTextColor(35,45,55);
   pdf.text(meta.isBase?"Branco: contorno do talhão base.":"Branco: a plantar | Tom claro da cultura: em plantio | Cor original: plantado/colhido",10,h-13);
-  pdf.text("Mapa vetorial, sem imagem de satélite."+ (missing?" Sem contorno: "+missing+" talhão(ões).":""),10,h-8);
-  if(withTable) {
-    pdf.addPage();
-    pdf.setFontSize(15);pdf.setFont("helvetica","bold");pdf.text(meta.title+" - Relação de talhões",10,15);
-    autoTable(pdf,{startY:21,head:[meta.isBase?["Talhão","Área oficial (ha)","Geometria"]:["Talhão","Cultura / variedade","Status","Planejada","Executada","Falta plantar"]],
-      body:rows.map(row=>meta.isBase?[row.name,formatArea(row.planned),hasPolygon(row)?"Disponível":"Sem contorno"]:
-        [row.name,[row.culture,row.variety].filter(Boolean).join(" / "),row.status,formatArea(row.planned),formatArea(row.executed),formatArea(row.remaining)]),
-      styles:{fontSize:9},headStyles:{fillColor:[41,61,73]},margin:{left:10,right:10},
-      didParseCell:({section,column,cell,row})=>{if(section==="body"&&!meta.isBase&&column.index===2){cell.styles.fillColor=rgb(rows[row.index].color);cell.styles.textColor=[25,35,40];}}});
-  }
+  pdf.text("Mapa vetorial, sem imagem de satélite."+ (missing?" "+(withTable?"* ":"")+"Sem contorno: "+missing+" talhão(ões).":""),10,h-8);
+  if(pdf.getNumberOfPages()!==1) throw new Error("O relatório precisa ocupar uma única página.");
   pdf.save(meta.filename+(withTable?"_tabela":"")+".pdf");
   return missing;
 }

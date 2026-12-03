@@ -26,10 +26,16 @@ const modeHelp = {
   executado: "Executado: branco para áreas a plantar, tom claro da cultura para plantio em andamento e cor original para plantio concluído.",
 };
 
+const selectMenuProps = {
+  anchorOrigin: { vertical: "bottom", horizontal: "left" },
+  transformOrigin: { vertical: "top", horizontal: "left" },
+  PaperProps: { sx: { maxHeight: 280, mt: 0.5 } },
+};
+
 function Choice({ label, value, onChange, items, name, disabled = false, formatLabel }) {
   return <FormControl size="small" fullWidth disabled={disabled}>
     <InputLabel>{label}</InputLabel>
-    <Select label={label} value={value} onChange={e => onChange(e.target.value)}>
+    <Select label={label} value={value} onChange={e => onChange(e.target.value)} MenuProps={selectMenuProps}>
       <MenuItem value=""><em>Selecionar</em></MenuItem>
       {items.map(i => <MenuItem key={i.id} value={i.id}>{formatLabel ? formatLabel(i[name]) : i[name]}</MenuItem>)}
     </Select>
@@ -147,7 +153,7 @@ function PlannerWorkspace() {
     setSelected(allSelected ? [] : [...selectableIds]);
     setActiveId(null);
   };
-  const selectPlantio = id => { if (mode !== "base" && !isWorking && !loadingPlantios && !plantiosFailed) { setActiveId(id); setSelected([]); } };
+  const selectPlantio = id => { if (mode !== "base" && !isWorking && !loadingPlantios && !plantiosFailed) { setActiveId(current => current === id ? null : id); setSelected([]); } };
   const refreshPlantios = () => { setLoadingPlantios(ready); setRevision(v => v+1); };
   const refresh = () => {
     setError("");
@@ -268,7 +274,7 @@ function PlannerWorkspace() {
               <Alert severity="info">Arraste os vértices para mover e os pontos intermediários para adicionar. Para excluir, dê duplo clique no vértice ou selecione-o com um clique e pressione Delete/Backspace. O botão direito também funciona.</Alert>
               <Typography>{editPath.length} vértices</Typography>
               <FormControl size="small"><InputLabel>Atualizar área</InputLabel>
-                <Select label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving}>
+                <Select label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving} MenuProps={selectMenuProps}>
                   <MenuItem value="none">Somente geometria</MenuItem><MenuItem value="planned">Área planejada</MenuItem>
                   {active?.inicializado_plantio && <MenuItem value="planted">Área plantada</MenuItem>}
                 </Select>
