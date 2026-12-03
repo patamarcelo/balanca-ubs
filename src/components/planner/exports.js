@@ -20,7 +20,14 @@ function saveBlob(blob,name) {
   a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function downloadKml(rows,meta) {
+function kmlCenter(row) {
+  const lat=row.center?.lat ?? row.center?.latitude;
+  const lng=row.center?.lng ?? row.center?.longitude;
+  if(lat==null || lng==null || String(lat).trim()==="" || String(lng).trim()==="") return null;
+  const y=Number(lat),x=Number(lng);
+  return Number.isFinite(y)&&Number.isFinite(x)&&Math.abs(y)<=90&&Math.abs(x)<=180?{lat:y,lng:x}:null;
+}
+export function buildKml(rows,meta) {
   const included=rows.filter(hasPolygon);
   if (!included.length) throw new Error("Nenhum polígono disponível para exportar.");
   const placemarks=included.map(row=>{
@@ -30,9 +37,20 @@ export function downloadKml(rows,meta) {
       row.executed!==null?"Área executada: "+formatArea(row.executed):"",row.remaining!==null?"Falta plantar: "+formatArea(row.remaining):""].filter(Boolean).join(" | ");
     return `<Placemark><name>${xml(row.name)}</name><description>${xml(desc)}</description><Style><LineStyle><color>${kmlColor(row.color,"ff")}</color><width>2</width></LineStyle><PolyStyle><color>${kmlColor(row.color,row.status==="A plantar"?"66":"99")}</color><fill>1</fill><outline>1</outline></PolyStyle></Style><Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${ring.map(p=>p.lng+","+p.lat+",0").join(" ")}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
   }).join("\n");
-  const content=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(meta.title)}</name><description>${xml(meta.subtitle)}</description>${placemarks}</Document></kml>`;
+  // Separate Point placemarks let other GIS viewers display parcel names
+  // independently of polygon styling. Use only the actual stored center.
+  const points=included.map(row=>{
+    const center=kmlCenter(row);
+    if(!center) return "";
+    return `<Placemark><name>${xml(row.name)}</name><styleUrl>#talhao-centro</styleUrl><Point><coordinates>${center.lng},${center.lat},0</coordinates></Point></Placemark>`;
+  }).filter(Boolean);
+  const content=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(meta.title)}</name><description>${xml(meta.subtitle)}</description><Style id="talhao-centro"><IconStyle><scale>0.7</scale></IconStyle><LabelStyle><scale>1</scale></LabelStyle></Style><Folder><name>Contornos</name>${placemarks}</Folder><Folder><name>Identificação dos talhões</name>${points.join("\n")}</Folder></Document></kml>`;
+  return {content,missing:rows.length-included.length,missingCenters:included.length-points.length};
+}
+export function downloadKml(rows,meta) {
+  const {content,missing}=buildKml(rows,meta);
   saveBlob(new Blob([content],{type:"application/vnd.google-earth.kml+xml;charset=utf-8"}),meta.filename+".kml");
-  return rows.length-included.length;
+  return missing;
 }
 function drawMap(pdf, rows, box) {
   const included=rows.filter(hasPolygon);
