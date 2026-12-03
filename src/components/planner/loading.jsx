@@ -13,7 +13,7 @@ export function WorkspaceLayout({ children }) {
     const measure = () => {
       const viewportHeight = window.visualViewport?.height || window.innerHeight;
       const top = Math.max(0, el.getBoundingClientRect().top);
-      const minHeight = window.innerWidth < 900 ? 360 : 400;
+      const minHeight = window.innerWidth < 1200 ? 360 : 480;
       const next = Math.max(minHeight, Math.floor(viewportHeight - top - 28));
       setHeight(old => old === next ? old : next);
     };
@@ -32,7 +32,9 @@ export function WorkspaceLayout({ children }) {
     };
   }, []);
   return <Box ref={ref} sx={{"--planner-map-height": height + "px", display:"grid",
-    gridTemplateColumns:{xs:"1fr",lg:"minmax(0, 1fr) 340px"},gap:1,alignItems:"start"}}>
+    gridTemplateColumns:{xs:"minmax(0,1fr)",lg:"clamp(340px,27vw,460px) minmax(0,1fr)"},
+    gridTemplateAreas:{xs:'"controls" "map" "list"',lg:'"controls map" "list map"'},
+    gridTemplateRows:{xs:"auto auto auto",lg:"auto minmax(0,1fr)"},height:{lg:"var(--planner-map-height)"},gap:1,alignItems:"stretch"}}>
     {children}
   </Box>;
 }
@@ -72,10 +74,11 @@ export function WorkspaceSkeleton() {
       {[0,1,2].map(i => <Skeleton key={i} variant="rounded" animation="wave" width={120} height={32} />)}
     </Stack>
     <WorkspaceLayout>
-      <Paper variant="outlined" sx={{overflow:"hidden",height:"var(--planner-map-height)"}}>
+      <Paper variant="outlined" sx={{gridArea:"controls",p:1.25}}><CatalogSkeleton /></Paper>
+      <Paper variant="outlined" sx={{gridArea:"map",overflow:"hidden",height:{xs:"var(--planner-map-height)",lg:"100%"}}}>
         <MapLoading label="Carregando talhões e plantios do projeto..." />
       </Paper>
-      <Paper variant="outlined" sx={{p:2,height:{lg:"var(--planner-map-height)"},boxSizing:"border-box",overflow:"hidden"}}>
+      <Paper variant="outlined" sx={{gridArea:"list",p:2,minHeight:0,height:{lg:"100%"},boxSizing:"border-box",overflow:"hidden"}}>
         <Stack spacing={1.5}>
           <Skeleton animation="wave" width="75%" height={26} />
           <Skeleton animation="wave" width="60%" />

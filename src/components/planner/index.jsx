@@ -10,7 +10,7 @@ import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Divider, FormCont
   Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
 import { plannerApi, errorMessage } from "./api";
 import PlannerMap from "./map-page";
-import { CatalogSkeleton, WorkspaceSkeleton, WorkspaceLayout } from "./loading";
+import { CatalogSkeleton, MapLoading, WorkspaceLayout } from "./loading";
 import { formatArea, suggestName, toPath, toPoints } from "./geometry";
 import { summarize, executionColor, executedArea, plannedArea, remainingArea, statusLabel } from "./progress";
 import { exportRows, downloadKml, downloadPdf } from "./exports";
@@ -22,11 +22,7 @@ import { Tooltip } from "@mui/material";
 const empty = { projetos: [], safras: [], ciclos: [], culturas: [], variedades: [], permissions: {} };
 const initialFilters = { projeto_id: "", safra_id: "", ciclo_id: "" };
 const emptyCut = { lines: [], current: [] };
-const modeHelp = {
-  base: "Mapa base: contornos e áreas oficiais dos talhões. Selecione os disponíveis para criar plantios ou dividir um talhão.",
-  planejamento: "Planejamento: todos os plantios da safra e ciclo, sobre o mapa base de referência. Crie plantios ou edite os desenhos existentes.",
-  executado: "Executado: branco para áreas a plantar, tom claro da cultura para plantio em andamento e cor original para plantio concluído.",
-};
+
 
 // Size each dropdown to the space available around its own anchor.
 const SELECT_EDGE_MARGIN = 40;
@@ -299,15 +295,17 @@ function PlannerWorkspace() {
     <Choice label="Cultura" name="cultura" items={catalog.culturas} value={row.cultura_id} onChange={v => patch({ cultura_id:v, variedade_id:"" })} disabled={saving} />
     <Choice label="Variedade" name="variedade" items={variants(row.cultura_id)} value={row.variedade_id} onChange={v => patch({variedade_id:v})} disabled={saving || !row.cultura_id} />
   </Stack>;
-  return <Box sx={{ p: { xs: 1, md: 2 }, minWidth: 0, bgcolor: "background.default", color: "text.primary", border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
-    <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-      <Box><Typography variant="h4" fontWeight="bold">Planejamento de Safra</Typography>
-        <Typography color="text.secondary">Mapa base, plantios e subdivisões</Typography></Box>
-      <Button variant="outlined" disabled={isWorking || loadingCatalog || loadingBase || loadingPlantios || (!projeto_id && !catalogFailed)}
+  return <Box sx={{ p: { xs: 1, md: 1 }, minWidth: 0, bgcolor: "background.default", color: "text.primary", border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
+    <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} gap={1}>
+      <Typography variant="h4" fontWeight="bold">Planejamento de Safra</Typography>
+      <Button size="small" variant="outlined" disabled={isWorking || loadingCatalog || loadingBase || loadingPlantios || (!projeto_id && !catalogFailed)}
         onClick={catalogFailed ? () => setCatalogRevision(v => v+1) : refresh}>{catalogFailed ? "Tentar novamente" : "Atualizar"}</Button>
     </Stack>
-    {loadingCatalog ? <CatalogSkeleton /> : <Box sx={{ display:"grid", gridTemplateColumns:{xs:"1fr",sm:"repeat(2,minmax(0,1fr))",lg:mode==="base"?"2fr 1fr 1fr":"1.5fr 1fr .7fr 1fr 1.5fr"}, gap: 1, mb: 2 }}>
-      <Choice label="Projeto" name="nome" formatLabel={value => String(value || "").replace(/^Projeto\s+/i, "").trim() || value} items={catalog.projetos} value={projeto_id} onChange={v => chooseFilter("projeto_id",v)} disabled={isWorking} />
+    <WorkspaceLayout>
+      <Paper variant="outlined" sx={{gridArea:"controls",p:1.25,minWidth:0,minHeight:0,overflowY:{lg:"auto"},maxHeight:{lg:"calc(var(--planner-map-height) * .65)"},bgcolor:"background.paper"}}>
+        <Stack spacing={1.25}>
+    {loadingCatalog ? <CatalogSkeleton /> : <Box sx={{ display:"grid", gridTemplateColumns:"repeat(2,minmax(0,1fr))", gap: 1, pt:.5 }}>
+      <Box sx={{gridColumn:"1 / -1"}}><Choice label="Projeto" name="nome" formatLabel={value => String(value || "").replace(/^Projeto\s+/i, "").trim() || value} items={catalog.projetos} value={projeto_id} onChange={v => chooseFilter("projeto_id",v)} disabled={isWorking} /></Box>
       <Choice label="Safra" name="safra" items={catalog.safras} value={safra_id} onChange={v => chooseFilter("safra_id",v)} disabled={isWorking} />
       <Choice label="Ciclo" name="ciclo" items={catalog.ciclos} value={ciclo_id} onChange={v => chooseFilter("ciclo_id",v)} disabled={isWorking} />
       {mode!=="base" && <>
@@ -315,25 +313,30 @@ function PlannerWorkspace() {
         <Choice label="Variedade" name="nome" items={availableVarieties} value={effectiveVariety} onChange={changeVarietyFilter} emptyLabel="Todas" showEmpty disabled={isWorking||!ready||loadingPlantios||plantiosFailed||!availableVarieties.length}/>
       </>}
     </Box>}
-    {error && <Alert severity="error" onClose={() => setError("")} sx={{mb:1}}>{error}</Alert>}
-    {notice && <Alert severity="info" onClose={() => setNotice("")} sx={{mb:1}}>{notice}</Alert>}
-    {loadingCatalog || catalogFailed ? null : loadingBase ? <WorkspaceSkeleton /> : !projeto_id ? <Alert severity="info">Selecione um projeto para visualizar seu mapa base.</Alert> : baseFailed ? <Alert severity="warning">Não foi possível consultar o mapa base. Clique em Atualizar.</Alert> :
-      <>
-        <Stack direction="row" flexWrap="wrap" spacing={1} alignItems="center" mb={1}>
-          <ToggleButtonGroup exclusive size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); setSelected([]);setActiveId(null);if(v==="base"){setCultureFilter("");setVarietyFilter("");}}}}>
+        {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
+        {notice && <Alert severity="info" onClose={() => setNotice("")}>{notice}</Alert>}
+        {!loadingCatalog && !catalogFailed && projeto_id && !baseFailed && <>
+          <ToggleButtonGroup exclusive fullWidth size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); setSelected([]);setActiveId(null);if(v==="base"){setCultureFilter("");setVarietyFilter("");}}}}>
             <ToggleButton value="base">Mapa base</ToggleButton><ToggleButton value="planejamento">Planejamento</ToggleButton><ToggleButton value="executado">Executado</ToggleButton>
           </ToggleButtonGroup>
+          <Box sx={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:.75,
+            "& .MuiChip-root":{width:"100%",height:27,justifyContent:"flex-start",fontSize:11},
+            "& .MuiChip-label":{px:1}}}>
           <Chip label={"Área base: "+formatArea(areaTotal)} /><Chip label={loadingPlantios ? "Planejada: consultando..." : plantiosFailed ? "Planejada: indisponível" : "Planejada: "+formatArea(planned)} color="primary" variant="outlined" />
           <Chip label={loadingPlantios ? "Executado: consultando..." : plantiosFailed ? "Executado: indisponível" : "Executado: "+formatArea(actual)} color="success" variant="outlined" />
           <Chip label={loadingPlantios ? "Falta plantar: consultando..." : plantiosFailed ? "Falta plantar: indisponível" : "Falta plantar: "+formatArea(remaining)} variant="outlined" sx={{color:"text.primary",borderColor:"divider"}} />
-          <Box sx={{flexGrow:1}} />
+          </Box>
+          <Box sx={{display:"grid",gridTemplateColumns:"1fr 1fr 1.4fr",gap:.75}}>
           {[["kml","Exportar KML com cores de execução",faPlane],["pdf","Exportar PDF do mapa",faFilePdf],["table","Exportar PDF com tabela dos talhões",faFilePdf]].map(([kind,label,icon])=>
-            <Tooltip key={kind} title={label}><span><Button size="small" variant="outlined" disabled={!canExport} onClick={()=>exportFile(kind)}
-              startIcon={exporting===kind?<CircularProgress size={15}/>:<FontAwesomeIcon icon={icon}/>}>{kind==="kml"?"KML":kind==="table"?"PDF + tabela":"PDF"}</Button></span></Tooltip>)} 
+            <Tooltip key={kind} title={label}><span style={{display:"flex",minWidth:0}}><Button fullWidth size="small" variant="outlined" disabled={!canExport} onClick={()=>exportFile(kind)}
+              sx={{minWidth:0,px:.5,whiteSpace:"nowrap",fontSize:12}} startIcon={exporting===kind?<CircularProgress size={15}/>:<FontAwesomeIcon icon={icon}/>}>{kind==="kml"?"KML":kind==="table"?"PDF + tabela":"PDF"}</Button></span></Tooltip>)}
+          </Box>
+          <Typography variant="caption" color="text.secondary">{!ready?"Selecione safra e ciclo para consultar plantios.":mode==="executado"?"Branco: a plantar ou sem cultura/variedade. Tom claro: em plantio. Cor original: concluído.":mode==="base"?"Contornos e áreas oficiais dos talhões.":"Plantios da safra e ciclo selecionados."}{hasFilters && ` ${visiblePlantios.length} de ${plantios.length} plantios. Totais e exportações filtrados.`}</Typography>
+        </>}
         </Stack>
-        <Typography variant="body2" color="text.secondary" sx={{mb:1}}>{modeHelp[mode]}{!ready && " Selecione safra e ciclo para cadastrar ou consultar plantios."}{hasFilters && ` Filtro ativo: ${visiblePlantios.length} de ${plantios.length} plantios. Totais de plantio e exportações filtrados; área base permanece integral.`}</Typography>
-        <WorkspaceLayout>
-          <Paper variant="outlined" sx={{position:"relative",overflow:"hidden", height:"var(--planner-map-height)", minWidth:0}}>
+      </Paper>
+          <Paper variant="outlined" sx={{gridArea:"map",position:"relative",overflow:"hidden",height:{xs:"var(--planner-map-height)",lg:"100%"},minHeight:0,minWidth:0}}>
+            {loadingCatalog || loadingBase ? <MapLoading label={loadingCatalog?"Carregando opções...":"Carregando talhões do projeto..."} /> : catalogFailed || baseFailed || !projeto_id ? <Box sx={{height:"100%",display:"grid",placeItems:"center",p:2}}><Typography color="text.secondary" textAlign="center">{catalogFailed?"Não foi possível carregar as opções.":baseFailed?"Não foi possível consultar o mapa base. Clique em Atualizar.":"Selecione um projeto para visualizar o mapa."}</Typography></Box> : <>
             <PlannerMap key={projeto_id} base={base} plantios={plantios} visiblePlantios={visiblePlantios} filterActive={hasFilters} projeto={projeto} mode={mode} loadingPlantios={loadingPlantios} selection={selected} onSelect={select}
               activePlantio={activeId} onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
               cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
@@ -344,8 +347,10 @@ function PlannerWorkspace() {
                   borderRadius:6,px:2.5,py:1,boxShadow:5,maxWidth:"calc(100% - 80px)",whiteSpace:"nowrap"}}>
                 Editar desenho de {active.id_talhao}
               </Button>}
+            </>}
           </Paper>
-          <Paper variant="outlined" sx={{p:2,minHeight:0,maxHeight:{xs:720,lg:"var(--planner-map-height)"},height:{lg:"var(--planner-map-height)"},boxSizing:"border-box",overflowY:"auto", bgcolor:"background.paper"}}>
+      <Paper variant="outlined" sx={{gridArea:"list",p:1.25,minWidth:0,minHeight:0,height:{lg:"100%"},maxHeight:{xs:640,lg:"none"},boxSizing:"border-box",overflowY:"auto",bgcolor:"background.paper"}}>
+        {loadingCatalog || loadingBase ? <Stack spacing={1} alignItems="center" py={3}><CircularProgress size={24}/><Typography color="text.secondary">Carregando talhões...</Typography></Stack> : catalogFailed || baseFailed || !projeto_id ? <Typography color="text.secondary" textAlign="center" py={2}>A listagem será exibida após carregar o projeto.</Typography> : <>
             {loadingPlantios ? <Stack role="status" spacing={2} alignItems="center" py={3}><CircularProgress size={26} /><Typography color="text.secondary">Consultando plantios da safra e ciclo...</Typography></Stack> : edit ? <Stack spacing={1}>
               <Typography variant="h5">Editar {active?.id_talhao}</Typography>
               <Alert severity="info">Arraste os vértices para mover e os pontos intermediários para adicionar. Para excluir, dê duplo clique no vértice ou selecione-o com um clique e pressione Delete/Backspace. O botão direito também funciona.</Alert>
@@ -384,31 +389,38 @@ function PlannerWorkspace() {
                 startIcon={allSelected ? <CheckBoxOutlinedIcon /> : selectedRows.length ? <IndeterminateCheckBoxOutlinedIcon /> : <CheckBoxOutlineBlankIcon />}>
                 {allSelected ? "Desmarcar todos" : `Selecionar todos (${selectableIds.length})`}
               </Button>
+              <Box sx={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:1}}>
               <Button variant="contained" onClick={startCreate} disabled={plantiosFailed || !ready || !validSelected || !catalog.permissions.create || mode==="executado"}>Novo plantio</Button>
               <Button variant="outlined" onClick={startCut} disabled={plantiosFailed || !ready || selectedRows.length!==1 || !validSelected || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
+              </Box>
               {selectableIds.length < base.length && <Typography variant="caption" color="text.secondary">{selectableIds.length} disponíveis para seleção. Talhões ocupados ou sem polígono ficam de fora.</Typography>}
               <Divider />
-              {base.map(t => <Box key={t.id} sx={{display:"flex",alignItems:"center",gap:1, py:.75, px:.5, borderRadius:1, border:"1px solid", borderColor:selected.includes(t.id)?"primary.main":"transparent", bgcolor:selected.includes(t.id)?"action.selected":"transparent"}}>
+              {!base.length && <Typography variant="caption" color="text.secondary">Nenhum talhão base cadastrado neste projeto.</Typography>}
+              <Box sx={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,148px),1fr))",gap:.75}}>
+              {base.map(t => <Box key={t.id} sx={{display:"flex",alignItems:"center",gap:.25, py:.5, px:.25, minWidth:0, borderRadius:1, border:"1px solid", borderColor:selected.includes(t.id)?"primary.main":"transparent", bgcolor:selected.includes(t.id)?"action.selected":"transparent"}}>
                 <Checkbox size="small" checked={selected.includes(t.id)} disabled={plantiosFailed || occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3} onChange={()=>select(t.id)} />
-                <Box sx={{flex:1}}><Typography fontWeight="bold">{t.id_talhao}</Typography><Typography variant="caption" color="text.secondary">{formatArea(t.area_total)}{toPath(t.map_geo_points).length<3 ? " · Sem polígono" : occupied.has(t.id) ? " · Planejado" : ""}</Typography></Box>
+                <Box sx={{flex:1,minWidth:0}}><Typography fontWeight="bold">{t.id_talhao}</Typography><Typography variant="caption" color="text.secondary">{formatArea(t.area_total)}{toPath(t.map_geo_points).length<3 ? " · Sem polígono" : occupied.has(t.id) ? " · Planejado" : ""}</Typography></Box>
               </Box>)}
+              </Box>
               </>}
               {mode !== "base" && <>
               {mode !== "executado" && !hasFilters && <Divider />}
               <Typography variant="h5" fontWeight="bold">{mode === "executado" ? "Acompanhamento de plantios" : "Plantios"} ({visiblePlantios.length})</Typography>
               {!plantiosFailed && visiblePlantios.length === 0 && <Alert severity="info">{!ready ? "Selecione a safra e o ciclo." : hasFilters ? "Nenhum plantio corresponde aos filtros." : mode === "executado" ? "Nenhum plantio cadastrado nesta safra e ciclo." : "Nenhum plantio cadastrado nesta safra e ciclo. Selecione talhões disponíveis para começar."}</Alert>}
               {mode === "executado" && <Stack spacing={.5}><Typography variant="body2" color="text.secondary">{progress.done} concluídos · {progress.doing} em plantio · {progress.pending} a plantar</Typography><Box sx={{height:6,borderRadius:2,bgcolor:"action.disabledBackground",overflow:"hidden"}}><Box sx={{height:"100%",width:Math.min(100,progress.percent)+"%",bgcolor:"success.main"}}/></Box><Typography variant="caption" color="text.secondary">{progress.percent.toLocaleString("pt-BR",{maximumFractionDigits:1})}% da área planejada registrada como executada</Typography></Stack>}
-              {visiblePlantios.map(p=><Box key={p.id} onClick={()=>selectPlantio(p.id)} sx={{p:1,cursor:"pointer",border:"1px solid",borderColor:activeId===p.id?"primary.main":"divider",bgcolor:activeId===p.id?"action.selected":"transparent",borderRadius:1}}>
-                <Stack direction="row" spacing={1} alignItems="center">{mode==="executado" && <Box sx={{width:13,height:13,borderRadius:.5,border:"1px solid",borderColor:"divider",bgcolor:executionColor(p),flexShrink:0}}/>}<Typography fontWeight="medium">{p.id_talhao} · {p.cultura || "Sem cultura"}</Typography></Stack>
+              <Box sx={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,174px),1fr))",gap:.75,alignItems:"stretch"}}>
+              {visiblePlantios.map(p=><Box key={p.id} onClick={()=>selectPlantio(p.id)} sx={{p:.75,minWidth:0,overflowWrap:"anywhere",cursor:"pointer",border:"1px solid",borderColor:activeId===p.id?"primary.main":"divider",bgcolor:activeId===p.id?"action.selected":"transparent",borderRadius:1}}>
+                <Stack direction="row" spacing={1} alignItems="center">{mode==="executado" && <Box sx={{width:13,height:13,borderRadius:.5,border:"1px solid",borderColor:"divider",bgcolor:executionColor(p),flexShrink:0}}/>}<Typography variant="body2" fontWeight="medium">{p.id_talhao} · {p.cultura || "Sem cultura"}</Typography></Stack>
                 <Typography variant="caption" color="text.secondary">{p.variedade || "Sem variedade"} · {formatArea(plannedArea(p))}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
                 {mode==="executado" && <Typography variant="caption" display="block" color="text.secondary">{statusLabel(p)} · Executado: {formatArea(executedArea(p))} · Falta: {formatArea(remainingArea(p))}</Typography>}
               </Box>)}
+              </Box>
               </>}
             </Stack>}
             {saving && <CircularProgress size={24} sx={{mt:2}}/>}
-          </Paper>
-        </WorkspaceLayout>
-      </>}
+        </>}
+      </Paper>
+    </WorkspaceLayout>
     <Dialog open={dialog} onClose={()=>!saving&&setDialog(false)} maxWidth="md" fullWidth>
       <DialogTitle>Novo planejamento · {entries.length} talhões</DialogTitle>
       <DialogContent>
