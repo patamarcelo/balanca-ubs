@@ -26,19 +26,56 @@ const modeHelp = {
   executado: "Executado: branco para áreas a plantar, tom claro da cultura para plantio em andamento e cor original para plantio concluído.",
 };
 
-const selectMenuProps = {
-  anchorOrigin: { vertical: "bottom", horizontal: "left" },
-  transformOrigin: { vertical: "top", horizontal: "left" },
-  PaperProps: { sx: { maxHeight: 280, mt: 0.5 } },
-};
+// Size each dropdown to the space available around its own anchor.
+const SELECT_EDGE_MARGIN = 40;
+
+function PlannerSelect({ children, ...props }) {
+  const anchorRef = useRef(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [layout, setLayout] = useState({ maxHeight: 280, above: false });
+  const measure = () => {
+    const rect = anchorRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop || 0;
+    const bottom = top + (viewport?.height || window.innerHeight);
+    const below = bottom - rect.bottom - SELECT_EDGE_MARGIN;
+    const above = rect.top - top - SELECT_EDGE_MARGIN;
+    // Prefer opening down; only flip when there is room for very few options.
+    const openAbove = below < 120 && above > below;
+    const maxHeight = Math.max(40, Math.floor(openAbove ? above : below));
+    setLayout(current => current.maxHeight === maxHeight && current.above === openAbove
+      ? current : { maxHeight, above: openAbove });
+  };
+  useEffect(() => {
+    if (!menuOpen) return;
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
+  }, [menuOpen]);
+  return <Select {...props} ref={anchorRef}
+    onOpen={() => { measure(); setMenuOpen(true); }}
+    onClose={() => setMenuOpen(false)}
+    MenuProps={{
+      anchorOrigin: { vertical: layout.above ? "top" : "bottom", horizontal: "left" },
+      transformOrigin: { vertical: layout.above ? "bottom" : "top", horizontal: "left" },
+      marginThreshold: SELECT_EDGE_MARGIN,
+      PaperProps: { sx: { maxHeight: layout.maxHeight, overflowY: "auto" } },
+    }}>
+    {children}
+  </Select>;
+}
 
 function Choice({ label, value, onChange, items, name, disabled = false, formatLabel }) {
   return <FormControl size="small" fullWidth disabled={disabled}>
     <InputLabel>{label}</InputLabel>
-    <Select label={label} value={value} onChange={e => onChange(e.target.value)} MenuProps={selectMenuProps}>
+    <PlannerSelect label={label} value={value} onChange={e => onChange(e.target.value)}>
       <MenuItem value=""><em>Selecionar</em></MenuItem>
       {items.map(i => <MenuItem key={i.id} value={i.id}>{formatLabel ? formatLabel(i[name]) : i[name]}</MenuItem>)}
-    </Select>
+    </PlannerSelect>
   </FormControl>;
 }
 
@@ -274,10 +311,10 @@ function PlannerWorkspace() {
               <Alert severity="info">Arraste os vértices para mover e os pontos intermediários para adicionar. Para excluir, dê duplo clique no vértice ou selecione-o com um clique e pressione Delete/Backspace. O botão direito também funciona.</Alert>
               <Typography>{editPath.length} vértices</Typography>
               <FormControl size="small"><InputLabel>Atualizar área</InputLabel>
-                <Select label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving} MenuProps={selectMenuProps}>
+                <PlannerSelect label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving}>
                   <MenuItem value="none">Somente geometria</MenuItem><MenuItem value="planned">Área planejada</MenuItem>
                   {active?.inicializado_plantio && <MenuItem value="planted">Área plantada</MenuItem>}
-                </Select>
+                </PlannerSelect>
               </FormControl>
               <Button onClick={restoreEdit} disabled={saving}>Restaurar desenho de referência</Button>
               <Button variant="contained" onClick={saveEdit} disabled={saving || editPath.length<3}>Salvar desenho</Button>
