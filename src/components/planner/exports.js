@@ -137,7 +137,10 @@ export function downloadPdf(rows,meta,withTable=false) {
   const pdf=layout?layout.pdf:new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
   const w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight();
   pdf.setTextColor(0);pdf.setFont("helvetica","bold");pdf.setFontSize(20);pdf.text(meta.title,w/2,13,{align:"center"});
-  pdf.setFont("helvetica","normal");pdf.setFontSize(10);pdf.text(meta.subtitle,w/2,20,{align:"center"});
+  pdf.setFont("helvetica","normal");pdf.setFontSize(10);
+  const subtitleWidth=pdf.getTextWidth(meta.subtitle);
+  if(subtitleWidth>w-20) pdf.setFontSize(10*(w-20)/subtitleWidth);
+  pdf.text(meta.subtitle,w/2,20,{align:"center"});
   pdf.setFontSize(10);pdf.text(meta.summary,w/2,27,{align:"center"});
   if(layout) {
     layout.table.groups.forEach((entries,i)=>drawTableBlock(pdf,layout.table,entries,
@@ -145,7 +148,7 @@ export function downloadPdf(rows,meta,withTable=false) {
   }
   const missing=drawMap(pdf,rows,layout?layout.map:{x:10,y:33,w:w-20,h:h-53});
   pdf.setFont("helvetica","normal");pdf.setFontSize(8);pdf.setTextColor(35,45,55);
-  pdf.text(meta.isBase?"Branco: contorno do talhão base.":"Branco: a plantar | Tom claro da cultura: em plantio | Cor original: plantado/colhido",10,h-13);
+  pdf.text(meta.isBase?"Branco: contorno do talhão base.":"Branco: a plantar ou sem cultura/variedade | Tom claro: em plantio | Cor original: plantado/colhido",10,h-13);
   pdf.text("Mapa vetorial, sem imagem de satélite."+ (missing?" "+(withTable?"* ":"")+"Sem contorno: "+missing+" talhão(ões).":""),10,h-8);
   if(pdf.getNumberOfPages()!==1) throw new Error("O relatório precisa ocupar uma única página.");
   pdf.save(meta.filename+(withTable?"_tabela":"")+".pdf");

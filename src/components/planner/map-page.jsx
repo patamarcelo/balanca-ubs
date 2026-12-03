@@ -3,7 +3,8 @@ import { GoogleMap, PolygonF, PolylineF, MarkerF, OverlayViewF, useJsApiLoader }
 import { Alert, Box, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { MapLoading } from "./loading";
 import { toPath } from "./geometry";
-import { isExecuted, isInProgress, executionColor, cultureColor } from "./progress";
+import { isExecuted, isInProgress, executionColor, cultureColor, hasCulture, hasVariety } from "./progress";
+import { PlotLabel } from "./plot-label";
 
 const mapStyle = { width: "100%", height: "100%" };
 const fallbackCenter = { lat: -5, lng: -48 };
@@ -16,7 +17,7 @@ function centerOf(row) {
   return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
 }
 
-function EditablePolygon({ initialPath, onChange }) {
+function EditablePolygon({ initialPath, onChange, fillColor = "#45a772" }) {
   const ref = useRef(null);
   const callback = useRef(onChange);
   const listeners = useRef([]);
@@ -75,7 +76,7 @@ function EditablePolygon({ initialPath, onChange }) {
     ];
   };
   const polygonOptions = useMemo(() => ({ editable: true, draggable: false, strokeColor: "#fff",
-    strokeWeight: 3, fillColor: "#45a772", fillOpacity: .45, zIndex: 30 }), []);
+    strokeWeight: 3, fillColor, fillOpacity: .45, zIndex: 30 }), [fillColor]);
   return <>
     <PolygonF path={start.current} onLoad={load} onUnmount={cleanup}
       options={polygonOptions}
@@ -95,10 +96,11 @@ function EditablePolygon({ initialPath, onChange }) {
   </>;
 }
 
-export default function PlannerMap({ base, plantios, projeto, mode, selection, onSelect, activePlantio, onPlantio,
+export default function PlannerMap({ base, plantios, visiblePlantios, filterActive = false, projeto, mode, selection, onSelect, activePlantio, onPlantio,
   edit, onEditPath, cut, onCutPoint, preview, loadingPlantios = false }) {
   const { isLoaded, loadError } = useJsApiLoader({ id: "google-map-script", googleMapsApiKey: process.env.REACT_APP_GOOGLE_MAPS_KEY });
   const [map, setMap] = useState(null);
+  const [zoom, setZoom] = useState(13);
   const [tilesReady, setTilesReady] = useState(false);
   const [slowTiles, setSlowTiles] = useState(false);
   const viewportReady = useRef(false);
@@ -134,14 +136,15 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
   }, [map, isLoaded, base, plantios]);
   if (loadError) return <Alert severity="error">Não foi possível carregar o Google Maps.</Alert>;
   if (!isLoaded) return <MapLoading label="Carregando Google Maps..." />;
-  const displayed = mode === "base" ? [] : plantios;
-  const coveredBase = new Set(displayed.flatMap(row => [row.talhao_id, row.talhao_origem_id].filter(Boolean)));
+  const displayed = mode === "base" ? [] : (visiblePlantios || plantios);
+  const coveredBase = new Set((mode==="base"?[]:plantios).flatMap(row => [row.talhao_id, row.talhao_origem_id].filter(Boolean)));
   return <Box sx={{ position:"relative", height:"100%", width:"100%" }} aria-busy={!tilesReady && !slowTiles}>
     <GoogleMap mapContainerStyle={mapStyle} center={initialCenter} zoom={13}
-    onLoad={setMap} onUnmount={() => setMap(null)} options={mapOptions}
+    onLoad={instance=>{setMap(instance);setZoom(instance.getZoom() || 13);}} onUnmount={() => setMap(null)} options={mapOptions}
+    onZoomChanged={()=>{if(map) setZoom(map.getZoom() || 13);}}
     onTilesLoaded={() => { if (viewportReady.current) setTilesReady(true); }}
     onClick={e => cut && e.latLng && onCutPoint({ lat: e.latLng.lat(), lng: e.latLng.lng() })}>
-    {base.map(t => {
+    {!filterActive && base.map(t => {
       const path = toPath(t.map_geo_points);
       if (path.length < 3) return null;
       const selected = selection.includes(t.id);
@@ -156,13 +159,13 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
       const path = toPath(p.map_geo_points);
       if (path.length < 3) return null;
       const color=mode==="executado"?executionColor(p):cultureColor(p);
-      const opacity=mode==="executado"?(!isExecuted(p) ? .24 : isInProgress(p) ? .48 : .7):.46;
+      const opacity=(!hasCulture(p)||!hasVariety(p)) ? .3 :mode==="executado"?(!isExecuted(p) ? .24 : isInProgress(p) ? .48 : .7):.46;
       return <PolygonF key={"plantio-" + p.id} path={path} options={{
         fillColor: color, fillOpacity: opacity, strokeColor: activePlantio === p.id ? "#64b5f6" : color,
         strokeWeight: activePlantio === p.id ? 4 : 2, clickable: !edit && !cut, zIndex: 5,
       }} onClick={() => onPlantio(p.id)} />;
     })}
-    {!cut && !edit && mode !== "executado" && base.map(t => {
+    {!cut && !edit && !filterActive && mode !== "executado" && base.map(t => {
       if (coveredBase.has(t.id) || toPath(t.map_geo_points).length < 3) return null;
       const pos = centerOf(t);
       if (!pos) return null;
@@ -172,11 +175,9 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
     {!cut && !edit && displayed.map(row => {
       const position = centerOf(row);
       if (!position || toPath(row.map_geo_points).length < 3) return null;
-      return <OverlayViewF key={"plantio-label-"+row.id} position={position} mapPaneName="floatPane">
-        <Box sx={{transform:"translate(-50%,-50%)",whiteSpace:"nowrap",color:"#fff",bgcolor:"rgba(19,43,61,.85)",px:.75,py:.25,borderRadius:1,fontSize:12,fontWeight:700,pointerEvents:"none"}}>{row.id_talhao}</Box>
-      </OverlayViewF>;
+      return <PlotLabel key={"plantio-label-"+row.id} row={row} position={position} zoom={zoom} />;
     })}
-    {edit && <EditablePolygon key={edit.key} initialPath={edit.path} onChange={onEditPath} />}
+    {edit && <EditablePolygon key={edit.key} initialPath={edit.path} onChange={onEditPath} fillColor={cultureColor(plantios.find(p=>p.id===edit.id)||{}).toLowerCase()==="#ffffff"?"#ffffff":"#45a772"} />}
     {cut && [...cut.lines, cut.current].filter(l => l.length).map((path,i) =>
       <PolylineF key={i} path={path} options={{ strokeColor: "#fff", strokeWeight: 3, clickable: false, zIndex: 40 }} />)}
     {cut && [...cut.lines, cut.current].flatMap((path,lineIndex) => path.map((position,pointIndex) =>
