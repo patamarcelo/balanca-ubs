@@ -3,6 +3,7 @@ import { GoogleMap, PolygonF, PolylineF, MarkerF, OverlayViewF, useJsApiLoader }
 import { Alert, Box, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { MapLoading } from "./loading";
 import { toPath } from "./geometry";
+import { isExecuted, isInProgress, executionColor, cultureColor } from "./progress";
 
 const mapStyle = { width: "100%", height: "100%" };
 const fallbackCenter = { lat: -5, lng: -48 };
@@ -133,7 +134,7 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
   }, [map, isLoaded, base, plantios]);
   if (loadError) return <Alert severity="error">Não foi possível carregar o Google Maps.</Alert>;
   if (!isLoaded) return <MapLoading label="Carregando Google Maps..." />;
-  const displayed = mode === "executado" ? plantios.filter(p => p.inicializado_plantio || p.finalizado_plantio || p.finalizado_colheita) : mode === "base" ? [] : plantios;
+  const displayed = mode === "base" ? [] : plantios;
   const coveredBase = new Set(displayed.flatMap(row => [row.talhao_id, row.talhao_origem_id].filter(Boolean)));
   return <Box sx={{ position:"relative", height:"100%", width:"100%" }} aria-busy={!tilesReady && !slowTiles}>
     <GoogleMap mapContainerStyle={mapStyle} center={initialCenter} zoom={13}
@@ -154,8 +155,10 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
       if (edit?.id === p.id) return null;
       const path = toPath(p.map_geo_points);
       if (path.length < 3) return null;
+      const color=mode==="executado"?executionColor(p):cultureColor(p);
+      const opacity=mode==="executado"?(!isExecuted(p) ? .24 : isInProgress(p) ? .48 : .7):.46;
       return <PolygonF key={"plantio-" + p.id} path={path} options={{
-        fillColor: p.cor || "#50a773", fillOpacity: .46, strokeColor: activePlantio === p.id ? "#fff" : (p.cor || "#50a773"),
+        fillColor: color, fillOpacity: opacity, strokeColor: activePlantio === p.id ? "#64b5f6" : color,
         strokeWeight: activePlantio === p.id ? 4 : 2, clickable: !edit && !cut, zIndex: 5,
       }} onClick={() => onPlantio(p.id)} />;
     })}

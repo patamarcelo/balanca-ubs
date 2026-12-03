@@ -11,6 +11,11 @@ import { plannerApi, errorMessage } from "./api";
 import PlannerMap from "./map-page";
 import { CatalogSkeleton, WorkspaceSkeleton, WorkspaceLayout } from "./loading";
 import { formatArea, suggestName, toPath, toPoints } from "./geometry";
+import { summarize, executionColor, executedArea, plannedArea, remainingArea, statusLabel } from "./progress";
+import { exportRows, downloadKml, downloadPdf } from "./exports";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPlane, faFilePdf } from "@fortawesome/free-solid-svg-icons";
+import { Tooltip } from "@mui/material";
 
 const empty = { projetos: [], safras: [], ciclos: [], culturas: [], variedades: [], permissions: {} };
 const initialFilters = { projeto_id: "", safra_id: "", ciclo_id: "" };
@@ -18,7 +23,7 @@ const emptyCut = { lines: [], current: [] };
 const modeHelp = {
   base: "Mapa base: contornos e áreas oficiais dos talhões. Selecione os disponíveis para criar plantios ou dividir um talhão.",
   planejamento: "Planejamento: todos os plantios da safra e ciclo, sobre o mapa base de referência. Crie plantios ou edite os desenhos existentes.",
-  executado: "Executado: somente plantios iniciados ou finalizados da safra e ciclo. Consulte ou edite os desenhos permitidos.",
+  executado: "Executado: branco para áreas a plantar, tom claro da cultura para plantio em andamento e cor original para plantio concluído.",
 };
 
 function Choice({ label, value, onChange, items, name, disabled = false, formatLabel }) {
@@ -53,6 +58,7 @@ function PlannerWorkspace() {
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [catalogRevision, setCatalogRevision] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [dialog, setDialog] = useState(false);
@@ -72,7 +78,7 @@ function PlannerWorkspace() {
   const { projeto_id, safra_id, ciclo_id } = filters;
   const ready = Boolean(projeto_id && safra_id && ciclo_id);
   const projeto = catalog.projetos.find(p => p.id === projeto_id);
-  const visiblePlantios = useMemo(() => mode === "base" ? [] : mode === "executado" ? plantios.filter(p => p.inicializado_plantio || p.finalizado_plantio || p.finalizado_colheita) : plantios, [plantios, mode]);
+  const visiblePlantios = useMemo(() => mode === "base" ? [] : [...plantios].sort((a,b)=>String(a.id_talhao).localeCompare(String(b.id_talhao),"pt-BR",{numeric:true})), [plantios, mode]);
   const active = visiblePlantios.find(p => p.id === activeId);
   const occupied = useMemo(() => new Set(plantios.flatMap(p => [p.talhao_id, p.talhao_origem_id].filter(Boolean))), [plantios]);
   const selectableIds = useMemo(() => base.filter(t => !occupied.has(t.id) && toPath(t.map_geo_points).length >= 3).map(t => t.id), [base, occupied]);
@@ -80,7 +86,7 @@ function PlannerWorkspace() {
   const selectedRows = base.filter(t => selected.includes(t.id) && selectableSet.has(t.id));
   const allSelected = selectableIds.length > 0 && selectedRows.length === selectableIds.length;
   const selectedArea = selectedRows.reduce((sum, t) => sum + Number(t.area_total || 0), 0);
-  const isWorking = Boolean(edit || cut || dialog || saving);
+  const isWorking = Boolean(edit || cut || dialog || saving || exporting);
 
   useEffect(() => {
     let alive = true;
@@ -194,8 +200,26 @@ function PlannerWorkspace() {
   const invalidatePreview = () => { setPreview([]); setParts([]); };
   const confirmSplit = () => run(() => plannerApi.confirmSplit({ ...cutPayload(), partes: parts.map(({id_talhao,variedade_id}) => ({id_talhao,variedade_id})) }), "Subtalhões e plantios cadastrados.", clearCut);
   const areaTotal = base.reduce((s,t) => s+Number(t.area_total || 0),0);
-  const planned = plantios.reduce((s,p) => s+Number(p.area_planejamento_plantio || 0),0);
-  const actual = plantios.reduce((s,p) => s+Number(p.area_colheita || 0),0);
+  const progress = useMemo(()=>summarize(plantios),[plantios]);
+  const {planned,executed:actual,remaining} = progress;
+  const exportData = useMemo(()=>exportRows(base,plantios,mode),[base,plantios,mode]);
+  const canExport = !isWorking && !loadingBase && !loadingPlantios && !baseFailed && (mode==="base" || (ready && !plantiosFailed)) && exportData.some(row=>row.path.length>=3);
+  const exportFile = async kind => {
+    if (!canExport) return;
+    setExporting(kind);setError("");setNotice("");
+    try {
+      await new Promise(resolve=>window.requestAnimationFrame(()=>window.setTimeout(resolve,0)));
+      const name=String(projeto?.nome || "Mapa").replace(/^Projeto\s+/i,"");
+      const safra=catalog.safras.find(row=>row.id===safra_id)?.safra || "";
+      const ciclo=catalog.ciclos.find(row=>row.id===ciclo_id)?.ciclo || "";
+      const isBase=mode==="base";
+      const meta={title:name,subtitle:isBase?"Mapa base":`Safra ${safra} | Ciclo ${ciclo} | Situação de plantio`,
+        summary:isBase?"Área oficial: "+formatArea(areaTotal):`Planejado: ${formatArea(planned)} | Executado: ${formatArea(actual)} | Falta plantar: ${formatArea(remaining)}`,
+        filename:[name,isBase?"base":safra,isBase?"":"ciclo-"+ciclo,isBase?"":"execucao"].filter(Boolean).join("_").replace(/[^\w.-]+/g,"_"),isBase};
+      const missing=kind==="kml"?downloadKml(exportData,meta):downloadPdf(exportData,meta,kind==="table");
+      if(missing) setNotice(`Exportado. ${missing} talhão(ões) sem geometria não aparecem no mapa.`);
+    }catch(e){setError(errorMessage(e));}finally{setExporting("");}
+  };
   const validSelected = selectedRows.length && selectedRows.every(t => toPath(t.map_geo_points).length >= 3);
 
   const variants = id => catalog.variedades.filter(v => v.cultura_id === id);
@@ -224,7 +248,12 @@ function PlannerWorkspace() {
             <ToggleButton value="base">Mapa base</ToggleButton><ToggleButton value="planejamento">Planejamento</ToggleButton><ToggleButton value="executado">Executado</ToggleButton>
           </ToggleButtonGroup>
           <Chip label={"Área base: "+formatArea(areaTotal)} /><Chip label={loadingPlantios ? "Planejada: consultando..." : plantiosFailed ? "Planejada: indisponível" : "Planejada: "+formatArea(planned)} color="primary" variant="outlined" />
-          <Chip label={loadingPlantios ? "Plantada: consultando..." : plantiosFailed ? "Plantada: indisponível" : "Plantada: "+formatArea(actual)} color="success" variant="outlined" />
+          <Chip label={loadingPlantios ? "Executado: consultando..." : plantiosFailed ? "Executado: indisponível" : "Executado: "+formatArea(actual)} color="success" variant="outlined" />
+          <Chip label={loadingPlantios ? "Falta plantar: consultando..." : plantiosFailed ? "Falta plantar: indisponível" : "Falta plantar: "+formatArea(remaining)} variant="outlined" sx={{color:"text.primary",borderColor:"divider"}} />
+          <Box sx={{flexGrow:1}} />
+          {[["kml","Exportar KML com cores de execução",faPlane],["pdf","Exportar PDF do mapa",faFilePdf],["table","Exportar PDF com tabela dos talhões",faFilePdf]].map(([kind,label,icon])=>
+            <Tooltip key={kind} title={label}><span><Button size="small" variant="outlined" disabled={!canExport} onClick={()=>exportFile(kind)}
+              startIcon={exporting===kind?<CircularProgress size={15}/>:<FontAwesomeIcon icon={icon}/>}>{kind==="kml"?"KML":kind==="table"?"PDF + tabela":"PDF"}</Button></span></Tooltip>)} 
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{mb:1}}>{modeHelp[mode]}{!ready && " Selecione safra e ciclo para cadastrar ou consultar plantios."}</Typography>
         <WorkspaceLayout>
@@ -283,12 +312,13 @@ function PlannerWorkspace() {
               </>}
               {mode !== "base" && <>
               {mode !== "executado" && <Divider />}
-              <Typography variant="h5" fontWeight="bold">{mode === "executado" ? "Plantios executados" : "Plantios"} ({visiblePlantios.length})</Typography>
-              {!plantiosFailed && visiblePlantios.length === 0 && <Alert severity="info">{!ready ? "Selecione a safra e o ciclo." : mode === "executado" ? "Nenhum plantio iniciado ou finalizado nesta safra e ciclo." : "Nenhum plantio cadastrado nesta safra e ciclo. Selecione talhões disponíveis para começar."}</Alert>}
-              {mode === "executado" && <Typography variant="caption" color="text.secondary">Somente plantios iniciados ou finalizados nesta safra e ciclo.</Typography>}
+              <Typography variant="h5" fontWeight="bold">{mode === "executado" ? "Acompanhamento de plantios" : "Plantios"} ({visiblePlantios.length})</Typography>
+              {!plantiosFailed && visiblePlantios.length === 0 && <Alert severity="info">{!ready ? "Selecione a safra e o ciclo." : mode === "executado" ? "Nenhum plantio cadastrado nesta safra e ciclo." : "Nenhum plantio cadastrado nesta safra e ciclo. Selecione talhões disponíveis para começar."}</Alert>}
+              {mode === "executado" && <Stack spacing={.5}><Typography variant="body2" color="text.secondary">{progress.done} concluídos · {progress.doing} em plantio · {progress.pending} a plantar</Typography><Box sx={{height:6,borderRadius:2,bgcolor:"action.disabledBackground",overflow:"hidden"}}><Box sx={{height:"100%",width:Math.min(100,progress.percent)+"%",bgcolor:"success.main"}}/></Box><Typography variant="caption" color="text.secondary">{progress.percent.toLocaleString("pt-BR",{maximumFractionDigits:1})}% da área planejada registrada como executada</Typography></Stack>}
               {visiblePlantios.map(p=><Box key={p.id} onClick={()=>selectPlantio(p.id)} sx={{p:1,cursor:"pointer",border:"1px solid",borderColor:activeId===p.id?"primary.main":"divider",bgcolor:activeId===p.id?"action.selected":"transparent",borderRadius:1}}>
-                <Typography fontWeight="medium">{p.id_talhao} · {p.cultura || "Sem cultura"}</Typography>
-                <Typography variant="caption" color="text.secondary">{p.variedade || "Sem variedade"} · {formatArea(p.area_planejamento_plantio)}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
+                <Stack direction="row" spacing={1} alignItems="center">{mode==="executado" && <Box sx={{width:13,height:13,borderRadius:.5,border:"1px solid",borderColor:"divider",bgcolor:executionColor(p),flexShrink:0}}/>}<Typography fontWeight="medium">{p.id_talhao} · {p.cultura || "Sem cultura"}</Typography></Stack>
+                <Typography variant="caption" color="text.secondary">{p.variedade || "Sem variedade"} · {formatArea(plannedArea(p))}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
+                {mode==="executado" && <Typography variant="caption" display="block" color="text.secondary">{statusLabel(p)} · Executado: {formatArea(executedArea(p))} · Falta: {formatArea(remainingArea(p))}</Typography>}
               </Box>)}
               {active && <Button variant="contained" onClick={beginEdit} disabled={!catalog.permissions.edit || active.finalizado_colheita || toPath(active.map_geo_points).length<3}>Editar desenho de {active.id_talhao}</Button>}
               </>}
