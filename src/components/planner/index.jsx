@@ -6,14 +6,15 @@ import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
 import IndeterminateCheckBoxOutlinedIcon from "@mui/icons-material/IndeterminateCheckBoxOutlined";
 import { createPlannerTheme } from "./theme";
-import { Alert, Box, Button, ButtonBase, Checkbox, Collapse, CircularProgress, Divider, FormControl, InputLabel,
+import { Alert, Box, Button, ButtonBase, Collapse, CircularProgress, Divider, FormControl, InputLabel,
   MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
   Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
 import { plannerApi, errorMessage } from "./api";
 import PlannerMap from "./map-page";
 import { CatalogSkeleton, MapLoading, WorkspaceLayout } from "./loading";
 import { formatArea, suggestName, toPath, toPoints } from "./geometry";
-import { summarize, executionColor, executedArea, plannedArea, remainingArea, statusLabel } from "./progress";
+import { summarize } from "./progress";
+import { BasePlotCard, PlantioCard } from "./plot-cards";
 import { exportRows, downloadKml, downloadPdf } from "./exports";
 import { cultureOptions, varietyOptions, filterPlantios } from "./filters";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -424,10 +425,9 @@ function PlannerWorkspace() {
               <Divider />
               {!base.length && <Typography variant="caption" color="text.secondary">Nenhum talhão base cadastrado neste projeto.</Typography>}
               <Box sx={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,148px),1fr))",gap:.75}}>
-              {base.map(t => <Box key={t.id} sx={{display:"flex",alignItems:"center",gap:.25, py:.5, px:.25, minWidth:0, borderRadius:1, border:"1px solid", borderColor:selected.includes(t.id)?"primary.main":"transparent", bgcolor:selected.includes(t.id)?"action.selected":"transparent"}}>
-                <Checkbox size="small" checked={selected.includes(t.id)} disabled={plantiosFailed || occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3} onChange={()=>select(t.id)} />
-                <Box sx={{flex:1,minWidth:0}}><Typography fontWeight="bold">{t.id_talhao}</Typography><Typography variant="caption" color="text.secondary">{formatArea(t.area_total)}{toPath(t.map_geo_points).length<3 ? " · Sem polígono" : occupied.has(t.id) ? " · Planejado" : ""}</Typography></Box>
-              </Box>)}
+              {base.map(t => <BasePlotCard key={t.id} row={t} selected={selected.includes(t.id)} occupied={occupied.has(t.id)}
+                disabled={isWorking || plantiosFailed || occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3}
+                onChange={()=>select(t.id)} />)}
               </Box>
               </>}
               {mode !== "base" && <>
@@ -436,11 +436,8 @@ function PlannerWorkspace() {
               {!plantiosFailed && visiblePlantios.length === 0 && <Alert severity="info">{!ready ? "Selecione a safra e o ciclo." : hasFilters ? "Nenhum plantio corresponde aos filtros." : mode === "executado" ? "Nenhum plantio cadastrado nesta safra e ciclo." : "Nenhum plantio cadastrado nesta safra e ciclo. Selecione talhões disponíveis para começar."}</Alert>}
               {mode === "executado" && <Stack spacing={.5}><Typography variant="body2" color="text.secondary">{progress.done} concluídos · {progress.doing} em plantio · {progress.pending} a plantar</Typography><Box sx={{height:6,borderRadius:2,bgcolor:"action.disabledBackground",overflow:"hidden"}}><Box sx={{height:"100%",width:Math.min(100,progress.percent)+"%",bgcolor:"success.main"}}/></Box><Typography variant="caption" color="text.secondary">{progress.percent.toLocaleString("pt-BR",{maximumFractionDigits:1})}% da área planejada registrada como executada</Typography></Stack>}
               <Box sx={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,174px),1fr))",gap:.75,alignItems:"stretch"}}>
-              {visiblePlantios.map(p=><Box key={p.id} onClick={()=>selectPlantio(p.id)} sx={{p:.75,minWidth:0,overflowWrap:"anywhere",cursor:"pointer",border:"1px solid",borderColor:activeId===p.id?"primary.main":"divider",bgcolor:activeId===p.id?"action.selected":"transparent",borderRadius:1}}>
-                <Stack direction="row" spacing={1} alignItems="center">{mode==="executado" && <Box sx={{width:13,height:13,borderRadius:.5,border:"1px solid",borderColor:"divider",bgcolor:executionColor(p),flexShrink:0}}/>}<Typography variant="body2" fontWeight="medium">{p.id_talhao} · {p.cultura || "Sem cultura"}</Typography></Stack>
-                <Typography variant="caption" color="text.secondary">{p.variedade || "Sem variedade"} · {formatArea(plannedArea(p))}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
-                {mode==="executado" && <Typography variant="caption" display="block" color="text.secondary">{statusLabel(p)} · Executado: {formatArea(executedArea(p))} · Falta: {formatArea(remainingArea(p))}</Typography>}
-              </Box>)}
+              {visiblePlantios.map(p=><PlantioCard key={p.id} row={p} mode={mode} selected={activeId===p.id}
+                disabled={isWorking || loadingPlantios || plantiosFailed} onClick={()=>selectPlantio(p.id)} />)}
               </Box>
               </>}
             </Stack>}
