@@ -219,7 +219,7 @@ function PlannerWorkspace() {
           <Paper variant="outlined" sx={{p:2,minHeight:0,maxHeight:{xs:720,lg:"var(--planner-map-height)"},height:{lg:"var(--planner-map-height)"},boxSizing:"border-box",overflowY:"auto", bgcolor:"background.paper"}}>
             {loadingPlantios ? <Stack role="status" spacing={2} alignItems="center" py={3}><CircularProgress size={26} /><Typography color="text.secondary">Consultando plantios da safra e ciclo...</Typography></Stack> : edit ? <Stack spacing={1}>
               <Typography variant="h5">Editar {active?.id_talhao}</Typography>
-              <Alert severity="info">Arraste os vértices, use os pontos intermediários para adicionar e clique com o botão direito sobre um vértice para excluir.</Alert>
+              <Alert severity="info">Arraste os vértices para mover e os pontos intermediários para adicionar. Para excluir, dê duplo clique no vértice ou selecione-o com um clique e pressione Delete/Backspace. O botão direito também funciona.</Alert>
               <Typography>{editPath.length} vértices</Typography>
               <FormControl size="small"><InputLabel>Atualizar área</InputLabel>
                 <Select label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving}>

@@ -20,25 +20,78 @@ function EditablePolygon({ initialPath, onChange }) {
   const callback = useRef(onChange);
   const listeners = useRef([]);
   const start = useRef(initialPath);
+  const selectedRef = useRef(null);
+  const [selected, setSelected] = useState(null);
+  const [points, setPoints] = useState(initialPath);
+  const [message, setMessage] = useState("");
+  const selectVertex = index => {
+    selectedRef.current = index;
+    setSelected(index);
+    setMessage("");
+  };
   callback.current = onChange;
   const cleanup = () => {
     listeners.current.forEach(listener => listener.remove());
     listeners.current = [];
     ref.current = null;
   };
+  const removeVertex = index => {
+    const path = ref.current?.getPath();
+    if (!path || !Number.isInteger(index) || index < 0 || index >= path.getLength()) return;
+    if (path.getLength() <= 3) {
+      setMessage("O polígono precisa manter pelo menos três vértices.");
+      return;
+    }
+    path.removeAt(index);
+    selectVertex(null);
+  };
+  const removeRef = useRef(removeVertex);
+  removeRef.current = removeVertex;
+  useEffect(() => {
+    const handleKey = event => {
+      const target = event.target;
+      if (target?.closest?.("input, textarea, select, [contenteditable=true], [role=combobox]")) return;
+      if (!["Delete", "Backspace"].includes(event.key) || selectedRef.current === null) return;
+      event.preventDefault();
+      if (!event.repeat) removeRef.current(selectedRef.current);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, []);
   const load = poly => {
     cleanup();
     ref.current = poly;
     const path = poly.getPath();
-    const changed = () => callback.current(path.getArray().map(p => ({ lat: p.lat(), lng: p.lng() })));
-    listeners.current = ["set_at", "insert_at", "remove_at"].map(event => path.addListener(event, changed));
+    const changed = () => {
+      const next = path.getArray().map(p => ({ lat: p.lat(), lng: p.lng() }));
+      setPoints(next);
+      callback.current(next);
+    };
+    listeners.current = [
+      path.addListener("set_at", changed),
+      path.addListener("insert_at", index => { selectVertex(index); changed(); }),
+      path.addListener("remove_at", () => { selectVertex(null); changed(); }),
+    ];
   };
-  return <PolygonF path={start.current} onLoad={load} onUnmount={cleanup}
-    options={{ editable: true, draggable: false, strokeColor: "#fff", strokeWeight: 3, fillColor: "#45a772", fillOpacity: .45, zIndex: 30 }}
-    onRightClick={e => {
-      const path = ref.current?.getPath();
-      if (path && Number.isInteger(e.vertex) && path.getLength() > 3) path.removeAt(e.vertex);
-    }} />;
+  const polygonOptions = useMemo(() => ({ editable: true, draggable: false, strokeColor: "#fff",
+    strokeWeight: 3, fillColor: "#45a772", fillOpacity: .45, zIndex: 30 }), []);
+  return <>
+    <PolygonF path={start.current} onLoad={load} onUnmount={cleanup}
+      options={polygonOptions}
+      onClick={e => selectVertex(Number.isInteger(e.vertex) ? e.vertex : null)}
+      onDblClick={e => {
+        if (Number.isInteger(e.vertex)) { e.stop?.(); removeVertex(e.vertex); }
+      }}
+      onRightClick={e => { if (Number.isInteger(e.vertex)) removeVertex(e.vertex); }} />
+    {selected !== null && points[selected] && <OverlayViewF position={points[selected]} mapPaneName="floatPane">
+      <Box sx={{transform:"translate(-50%,-50%)",width:20,height:20,border:"3px solid #ffca28",
+        borderRadius:"50%",boxShadow:"0 0 4px #000",pointerEvents:"none",boxSizing:"border-box"}} />
+    </OverlayViewF>}
+    {message && points[selected] && <OverlayViewF position={points[selected]} mapPaneName="floatPane">
+      <Box role="status" sx={{transform:"translate(-50%,12px)",whiteSpace:"nowrap",bgcolor:"#132b3d",color:"#fff",
+        px:1,py:.5,borderRadius:1,fontSize:12,pointerEvents:"none"}}>{message}</Box>
+    </OverlayViewF>}
+  </>;
 }
 
 export default function PlannerMap({ base, plantios, projeto, mode, selection, onSelect, activePlantio, onPlantio,
@@ -48,9 +101,11 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
   const [tilesReady, setTilesReady] = useState(false);
   const [slowTiles, setSlowTiles] = useState(false);
   const viewportReady = useRef(false);
+  const fittedPlantios = useRef(false);
   const initialCenter = useMemo(() => centerOf(projeto || {}) || fallbackCenter, [projeto]);
   const cutting = Boolean(cut);
-  const mapOptions = useMemo(() => ({ ...options, draggableCursor: cutting ? "crosshair" : undefined }), [cutting]);
+  const editing = Boolean(edit);
+  const mapOptions = useMemo(() => ({ ...options, draggableCursor: cutting ? "crosshair" : undefined, disableDoubleClickZoom: editing || cutting }), [cutting, editing]);
   useEffect(() => {
     if (!map || !isLoaded) return;
     viewportReady.current = false;
@@ -70,6 +125,12 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
     const timer = window.setTimeout(() => setSlowTiles(true), 15000);
     return () => { viewportReady.current = false; window.clearTimeout(timer); };
   }, [map, isLoaded, projeto, base]);
+  useEffect(() => {
+    if (!map || !isLoaded || fittedPlantios.current || base.some(t => toPath(t.map_geo_points).length >= 3)) return;
+    const bounds = new window.google.maps.LatLngBounds();
+    plantios.forEach(row => toPath(row.map_geo_points).forEach(point => bounds.extend(point)));
+    if (!bounds.isEmpty()) { fittedPlantios.current = true; map.fitBounds(bounds, 35); }
+  }, [map, isLoaded, base, plantios]);
   if (loadError) return <Alert severity="error">Não foi possível carregar o Google Maps.</Alert>;
   if (!isLoaded) return <MapLoading label="Carregando Google Maps..." />;
   const displayed = mode === "executado" ? plantios.filter(p => p.inicializado_plantio || p.finalizado_plantio || p.finalizado_colheita) : mode === "base" ? [] : plantios;

@@ -32,6 +32,7 @@ import Tooltip from "@mui/material/Tooltip";
 
 import { setUseMulti } from "../../../store/plantio/plantio.actions";
 import { selectUseMulti } from "../../../store/plantio/plantio.selector";
+import { selectIsAdminUser } from "../../../store/user/user.selector";
 
 
 
@@ -56,6 +57,13 @@ const HomeDefensivoPage = (props) => {
 
 	const [programasOpen, setProgramasOpen] = useState(false);
 	const [plannerOpen, setPlannerOpen] = useState(false);
+	const canAccessPlanner = useSelector(selectIsAdminUser) === true;
+	useEffect(() => {
+		if (!canAccessPlanner && plannerOpen) {
+			setPlannerOpen(false);
+			setisOpenProductsProgram(true);
+		}
+	}, [canAccessPlanner, plannerOpen]);
 
 	const [initialDateForm, setInitialDate] = useState(null);
 	const [finalDateForm, setFinalDateForm] = useState(null);
@@ -97,6 +105,7 @@ const HomeDefensivoPage = (props) => {
 	};
 
 	const handleSelectComponent = (name) => {
+		if (name === "planner" && !canAccessPlanner) return;
 		setIsChangingTable(true);
 		setPlannerOpen(name === "planner");
 		switch (name) {
@@ -309,7 +318,7 @@ const HomeDefensivoPage = (props) => {
 			comp: <ProgramasSection isLoadingHome={isLoadingHome} />
 		},
 		{
-			status: plannerOpen,
+			status: plannerOpen && canAccessPlanner,
 			comp: <Planner />
 		},
 		{
@@ -338,7 +347,7 @@ const HomeDefensivoPage = (props) => {
 						height="42px"
 						alignItems="end"
 					>
-						{buttonTable.map((data, i) => {
+						{buttonTable.filter(data => data.option !== dictComps.planner || canAccessPlanner).map((data, i) => {
 							return (
 								<CustomButton
 									size="small"

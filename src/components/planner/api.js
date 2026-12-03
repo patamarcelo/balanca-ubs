@@ -1,11 +1,16 @@
 import djangoApi from "../../utils/axios/axios.utils";
+import { getAuth } from "firebase/auth";
 
 const config = {
-  headers: { Authorization: `Token ${process.env.REACT_APP_DJANGO_TOKEN}` },
   ...(process.env.REACT_APP_PLANNER_API_URL ? { baseURL: process.env.REACT_APP_PLANNER_API_URL } : {}),
 };
-const request = (method, path, options = {}) =>
-  djangoApi.request({ ...config, method, url: "planner/" + path, ...options }).then(r => r.data);
+const request = async (method, path, options = {}) => {
+  const user = getAuth().currentUser;
+  if (!user) throw new Error("Sessão encerrada. Entre novamente.");
+  const token = await user.getIdToken();
+  return djangoApi.request({ ...config, method, url: "planner/" + path, ...options,
+    headers: { Authorization: `Bearer ${token}` } }).then(r => r.data);
+};
 
 export const plannerApi = {
   options: () => request("get", "options/"),
