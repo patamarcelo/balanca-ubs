@@ -25,3 +25,11 @@ test("detail label fits actual polygon at sufficiently close zoom",()=>{
   expect(fitsLabel(path,center,12,100,48)).toBe(false);
   expect(fitsLabel(path,center,18,100,48)).toBe(true);
 });
+
+test("multiple crops and varieties combine OR within and AND across filters",()=>{
+  const rows=[soy,rice,missing];
+  expect(filterPlantios(rows,["1","2"],["10","20"])).toEqual([soy,rice]);
+  expect(filterPlantios(rows,["1","2"],["20"])).toEqual([rice]);
+  expect(varietyOptions(rows,["1","2"]).map(x=>x.id)).toEqual(["20","10"]);
+  expect(filterPlantios(rows,[],[])).toEqual(rows);
+});

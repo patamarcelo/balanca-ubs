@@ -9,7 +9,7 @@ import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
 import IndeterminateCheckBoxOutlinedIcon from "@mui/icons-material/IndeterminateCheckBoxOutlined";
 import { createPlannerTheme } from "./theme";
 import { Alert, Box, Button, ButtonBase, Collapse, CircularProgress, Divider, FormControl, InputLabel,
-  MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Checkbox, ListItemText, MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
   Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
 import { plannerApi, errorMessage } from "./api";
 import PlannerMap from "./map-page";
@@ -17,7 +17,8 @@ import { CatalogSkeleton, MapLoading, WorkspaceLayout } from "./loading";
 import { formatArea, toPath, toPoints } from "./geometry";
 import { summarize } from "./progress";
 import { BasePlotCard, PlantioCard } from "./plot-cards";
-import { exportRows, downloadKml, downloadPdf } from "./exports";
+import { downloadKml, downloadPdf } from "./exports";
+import { buildMapRows, reportTotals } from "./map-view";
 import { cultureOptions, varietyOptions, filterPlantios } from "./filters";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlane, faFilePdf } from "@fortawesome/free-solid-svg-icons";
@@ -96,6 +97,20 @@ function Choice({ label, value, onChange, items, name, disabled = false, formatL
   </FormControl>;
 }
 
+function MultiChoice({label,value,onChange,items,disabled}) {
+  return <FormControl size="small" fullWidth disabled={disabled}>
+    <InputLabel sx={compactLabelSx} shrink>{label}</InputLabel>
+    <PlannerSelect multiple label={label} value={value} displayEmpty notched
+      onChange={e=>{const next=Array.isArray(e.target.value)?e.target.value:[];onChange(next.includes("__all__")?[]:next);}}
+      renderValue={ids=>ids.length===0?"Todas":ids.length===1?(items.find(i=>i.id===ids[0])?.nome||"Todas"):`${ids.length} selecionadas`}>
+      <MenuItem value="__all__"><Checkbox size="small" checked={!value.length} sx={{p:.5,mr:.5}}/><ListItemText primary="Todas / limpar filtro"/></MenuItem>
+      {items.map(i=><MenuItem key={i.id} value={i.id}>
+        <Checkbox size="small" checked={value.includes(i.id)} sx={{p:.5,mr:.5}}/><ListItemText primary={i.nome}/>
+      </MenuItem>)}
+    </PlannerSelect>
+  </FormControl>;
+}
+
 export default function Planner() {
   const parentTheme = useTheme();
   const plannerTheme = useMemo(() => createPlannerTheme(parentTheme), [parentTheme]);
@@ -107,8 +122,8 @@ function PlannerWorkspace() {
   const [filters, setFilters] = useState(initialFilters);
   const [base, setBase] = useState([]);
   const [plantios, setPlantios] = useState([]);
-  const [cultureFilter, setCultureFilter] = useState("");
-  const [varietyFilter, setVarietyFilter] = useState("");
+  const [cultureFilter, setCultureFilter] = useState([]);
+  const [varietyFilter, setVarietyFilter] = useState([]);
   const [selected, setSelected] = useState([]);
   const [selectedPlantioIds, setSelectedPlantioIds] = useState([]);
   const [mode, setMode] = useState("planejamento");
@@ -146,10 +161,10 @@ function PlannerWorkspace() {
   const ready = Boolean(projeto_id && safra_id && ciclo_id);
   const projeto = catalog.projetos.find(p => p.id === projeto_id);
   const availableCultures = useMemo(()=>cultureOptions(plantios),[plantios]);
-  const effectiveCulture = availableCultures.some(x=>x.id===cultureFilter)?cultureFilter:"";
+  const effectiveCulture = useMemo(()=>cultureFilter.filter(id=>availableCultures.some(x=>x.id===id)),[cultureFilter,availableCultures]);
   const availableVarieties = useMemo(()=>varietyOptions(plantios,effectiveCulture),[plantios,effectiveCulture]);
-  const effectiveVariety = availableVarieties.some(x=>x.id===varietyFilter)?varietyFilter:"";
-  const hasFilters = mode !== "base" && Boolean(effectiveCulture || effectiveVariety);
+  const effectiveVariety = useMemo(()=>varietyFilter.filter(id=>availableVarieties.some(x=>x.id===id)),[varietyFilter,availableVarieties]);
+  const hasFilters = mode !== "base" && Boolean(effectiveCulture.length || effectiveVariety.length);
   const filteredPlantios = useMemo(()=>mode==="base"?plantios:filterPlantios(plantios,effectiveCulture,effectiveVariety),[plantios,mode,effectiveCulture,effectiveVariety]);
   const visiblePlantios = useMemo(() => mode === "base" ? [] : [...filteredPlantios].sort((a,b)=>String(a.id_talhao).localeCompare(String(b.id_talhao),"pt-BR",{numeric:true})), [filteredPlantios, mode]);
   const selectedPlantioSet = useMemo(()=>new Set(selectedPlantioIds),[selectedPlantioIds]);
@@ -202,7 +217,7 @@ function PlannerWorkspace() {
   const chooseFilter = (key, value) => {
     if (filters[key] === value) return;
     setError(""); setNotice("");
-    setCultureFilter(""); setVarietyFilter("");
+    setCultureFilter([]); setVarietyFilter([]);
     const next = { ...filters, [key]: value };
     if (key === "projeto_id") {
       baseGeneration.current++;
@@ -213,7 +228,7 @@ function PlannerWorkspace() {
     setLoadingPlantios(Boolean(next.projeto_id && next.safra_id && next.ciclo_id));
     setFilters(next);
   };
-  const changeCultureFilter = value => { setCultureFilter(value); setVarietyFilter(""); setSelectedPlantioIds([]); setSelected([]); };
+  const changeCultureFilter = value => { setCultureFilter(value); const allowed=new Set(varietyOptions(plantios,value).map(x=>x.id)); setVarietyFilter(old=>old.filter(id=>allowed.has(id))); setSelectedPlantioIds([]); setSelected([]); };
   const changeVarietyFilter = value => { setVarietyFilter(value); setSelectedPlantioIds([]); setSelected([]); };
   const select = id => {
     if (hasFilters || isWorking || loadingPlantios || plantiosFailed || mode !== "base") return;
@@ -324,14 +339,15 @@ function PlannerWorkspace() {
       "Divisão concluída. Talhão original preservado.",()=>{
         const fromPlantio=Boolean(cut.plantio_id);
         clearCut();setSelected([]);setSelectedPlantioIds([]);
-        setCultureFilter("");setVarietyFilter("");
+        setCultureFilter([]);setVarietyFilter([]);
         if(!fromPlantio)setMode("planejamento");
       });
   };
   const areaTotal = base.reduce((s,t) => s+Number(t.area_total || 0),0);
   const progress = useMemo(()=>summarize(filteredPlantios),[filteredPlantios]);
   const {planned,executed:actual,remaining} = progress;
-  const exportData = useMemo(()=>exportRows(base,filteredPlantios,mode),[base,filteredPlantios,mode]);
+  const exportData = useMemo(()=>buildMapRows(base,plantios,mode,{matchingIds:filteredPlantios.map(p=>p.id),selectedBaseIds:selectedRows.map(t=>t.id),selectedPlantioIds}),[base,plantios,mode,filteredPlantios,selectedRows,selectedPlantioIds]);
+  const exportTotals = useMemo(()=>reportTotals(exportData),[exportData]);
   const canExport = !isWorking && !loadingBase && !loadingPlantios && !baseFailed && (mode==="base" || (ready && !plantiosFailed)) && exportData.some(row=>row.path.length>=3);
   const exportFile = async kind => {
     if (!canExport) return;
@@ -342,10 +358,12 @@ function PlannerWorkspace() {
       const safra=catalog.safras.find(row=>row.id===safra_id)?.safra || "";
       const ciclo=catalog.ciclos.find(row=>row.id===ciclo_id)?.ciclo || "";
       const isBase=mode==="base";
-      const filterLabel=hasFilters?[availableCultures.find(x=>x.id===effectiveCulture)?.nome,availableVarieties.find(x=>x.id===effectiveVariety)?.nome].filter(Boolean).join(" / "):"";
-      const meta={title:name,subtitle:isBase?"Mapa base":`Safra ${safra} | Ciclo ${ciclo} | Situação de plantio${filterLabel?" | "+filterLabel:""}`,
-        summary:isBase?"Área oficial: "+formatArea(areaTotal):`Planejado: ${formatArea(planned)} | Executado: ${formatArea(actual)} | Falta plantar: ${formatArea(remaining)}`,
-        filename:[name,isBase?"base":safra,isBase?"":"ciclo-"+ciclo,isBase?"":"execucao",filterLabel].filter(Boolean).join("_").replace(/[^\w.-]+/g,"_"),isBase};
+      const filterLabel=hasFilters?[availableCultures.filter(x=>effectiveCulture.includes(x.id)).map(x=>x.nome).join(", "),availableVarieties.filter(x=>effectiveVariety.includes(x.id)).map(x=>x.nome).join(", ")].filter(Boolean).join(" / "):"";
+      const manualCount=isBase?selectedRows.length:selectedPlantios.length;
+      const scopeLabel=[filterLabel,manualCount?manualCount+" parcelas selecionadas":""].filter(Boolean).join(" | ");
+      const meta={title:name,subtitle:[isBase?"Mapa base":`Safra ${safra} | Ciclo ${ciclo} | ${mode==="planejamento"?"Planejamento":"Executado"}`,scopeLabel].filter(Boolean).join(" | "),mode,
+        summary:isBase?"Área oficial da seleção: "+formatArea(exportTotals.planned):`Planejado: ${formatArea(exportTotals.planned)} | Executado: ${formatArea(exportTotals.executed)} | Falta plantar: ${formatArea(exportTotals.remaining)}`,
+        filename:[name,isBase?"base":safra,isBase?"":"ciclo-"+ciclo,isBase?"":mode,scopeLabel].filter(Boolean).join("_").replace(/[^\w.-]+/g,"_"),isBase};
       const missing=kind==="kml"?downloadKml(exportData,meta):downloadPdf(exportData,meta,kind==="table");
       if(missing) setNotice(`Exportado. ${missing} talhão(ões) sem geometria não aparecem no mapa.`);
     }catch(e){setError(errorMessage(e));}finally{setExporting("");}
@@ -387,12 +405,12 @@ function PlannerWorkspace() {
       <Choice label="Safra" name="safra" items={catalog.safras} value={safra_id} onChange={v => chooseFilter("safra_id",v)} disabled={isWorking} />
       <Choice label="Ciclo" name="ciclo" items={catalog.ciclos} value={ciclo_id} onChange={v => chooseFilter("ciclo_id",v)} disabled={isWorking} />
       {mode!=="base" && <>
-        <Choice label="Cultura" name="nome" items={availableCultures} value={effectiveCulture} onChange={changeCultureFilter} emptyLabel="Todas" showEmpty disabled={isWorking||!ready||loadingPlantios||plantiosFailed||!availableCultures.length}/>
-        <Choice label="Variedade" name="nome" items={availableVarieties} value={effectiveVariety} onChange={changeVarietyFilter} emptyLabel="Todas" showEmpty disabled={isWorking||!ready||loadingPlantios||plantiosFailed||!availableVarieties.length}/>
+        <MultiChoice label="Cultura" items={availableCultures} value={effectiveCulture} onChange={changeCultureFilter} disabled={isWorking||!ready||loadingPlantios||plantiosFailed||!availableCultures.length}/>
+        <MultiChoice label="Variedade" items={availableVarieties} value={effectiveVariety} onChange={changeVarietyFilter} disabled={isWorking||!ready||loadingPlantios||plantiosFailed||!availableVarieties.length}/>
       </>}
     </Box>}
         {!loadingCatalog && !catalogFailed && projeto_id && !baseFailed && <>
-          <ToggleButtonGroup exclusive fullWidth size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); setSelected([]);setSelectedPlantioIds([]);if(v==="base"){setCultureFilter("");setVarietyFilter("");}}}}>
+          <ToggleButtonGroup exclusive fullWidth size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); if(v==="base"||mode==="base"){setSelected([]);setSelectedPlantioIds([]);}if(v==="base"){setCultureFilter([]);setVarietyFilter([]);}}}}>
             <ToggleButton value="base">Mapa base</ToggleButton><ToggleButton value="planejamento">Planejamento</ToggleButton><ToggleButton value="executado">Executado</ToggleButton>
           </ToggleButtonGroup>
           <Box sx={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:.5}}>
@@ -409,11 +427,11 @@ function PlannerWorkspace() {
             </Box>)}
           </Box>
           <Box sx={{display:"grid",gridTemplateColumns:"1fr 1fr 1.4fr",gap:.75}}>
-          {[["kml","Exportar KML com cores de execução",faPlane],["pdf","Exportar PDF do mapa",faFilePdf],["table","Exportar PDF com tabela dos talhões",faFilePdf]].map(([kind,label,icon])=>
+          {[["kml","Exportar KML conforme mapa e seleção",faPlane],["pdf","Exportar PDF do mapa",faFilePdf],["table","Exportar PDF com tabela dos talhões",faFilePdf]].map(([kind,label,icon])=>
             <Tooltip key={kind} title={label}><span style={{display:"flex",minWidth:0}}><Button fullWidth size="small" variant="outlined" disabled={!canExport} onClick={()=>exportFile(kind)}
               sx={{minWidth:0,px:.5,whiteSpace:"nowrap",fontSize:12}} startIcon={exporting===kind?<CircularProgress size={15}/>:<FontAwesomeIcon icon={icon}/>}>{kind==="kml"?"KML":kind==="table"?"PDF + tabela":"PDF"}</Button></span></Tooltip>)}
           </Box>
-          <Typography variant="caption" color="text.secondary">{!ready?"Selecione safra e ciclo para consultar plantios.":mode==="executado"?"Branco: a plantar ou sem cultura/variedade. Tom claro: em plantio. Cor original: concluído.":mode==="base"?"Contornos e áreas oficiais dos talhões.":"Plantios da safra e ciclo selecionados."}{hasFilters && ` ${visiblePlantios.length} de ${plantios.length} plantios. Totais e exportações filtrados.`}</Typography>
+          <Typography variant="caption" color="text.secondary">{!ready?"Selecione safra e ciclo para consultar plantios.":mode==="executado"?"Branco: a plantar ou sem cultura/variedade. Tom claro: em plantio. Cor original: concluído.":mode==="base"?"Contornos e áreas oficiais dos talhões.":"Plantios da safra e ciclo selecionados."}{hasFilters && ` ${visiblePlantios.length} de ${plantios.length} plantios. Demais parcelas em branco. Totais filtrados; seleção manual restringe o relatório.`}</Typography>
         </>}
           </Stack>
         </Collapse>
@@ -424,8 +442,8 @@ function PlannerWorkspace() {
       </Paper>
           <Paper variant="outlined" sx={{gridArea:"map",position:"relative",overflow:"hidden",height:{xs:"var(--planner-map-height)",lg:"100%"},minHeight:0,minWidth:0}}>
             {loadingCatalog || loadingBase ? <MapLoading label={loadingCatalog?"Carregando opções...":"Carregando talhões do projeto..."} /> : catalogFailed || baseFailed || !projeto_id ? <Box sx={{height:"100%",display:"grid",placeItems:"center",p:2}}><Typography color="text.secondary" textAlign="center">{catalogFailed?"Não foi possível carregar as opções.":baseFailed?"Não foi possível consultar o mapa base. Clique em Atualizar.":"Selecione um projeto para visualizar o mapa."}</Typography></Box> : <>
-            <PlannerMap key={projeto_id} base={base} plantios={plantios} visiblePlantios={visiblePlantios} filterActive={hasFilters} projeto={projeto} mode={mode} loadingPlantios={loadingPlantios} selection={selected} onSelect={select}
-              selectedPlantioIds={selectedPlantioIds} onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
+            <PlannerMap key={projeto_id} base={base} plantios={plantios} mapRows={exportData} projeto={projeto} mode={mode} loadingPlantios={loadingPlantios} onSelect={select}
+              onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
               cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
             {active && !isWorking && !loadingPlantios && !plantiosFailed && (canSplitPlantio ||
               (catalog.permissions.edit && !active.finalizado_colheita && toPath(active.map_geo_points).length>=3)) &&

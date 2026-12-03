@@ -1,18 +1,14 @@
 import jsPDF from "jspdf";
 import Color from "color";
 import { toPath, formatArea } from "./geometry";
-import { executionColor, executedArea, plannedArea, remainingArea, statusLabel } from "./progress";
+import { buildMapRows, reportRows } from "./map-view";
 
 const xml = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]);
 const hex = n => Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,"0");
 const rgb = color => Color(color).rgb().array().slice(0,3).map(Math.round);
 const kmlColor = (color, alpha) => { const [r,g,b]=rgb(color); return alpha+hex(b)+hex(g)+hex(r); };
-export function exportRows(base, plantios, mode) {
-  const rows = mode === "base"
-    ? base.map(t=>({name:t.id_talhao,color:"#ffffff",status:"Base",planned:Number(t.area_total || 0),executed:null,remaining:null,path:toPath(t.map_geo_points),center:t.map_centro_id}))
-    : plantios.map(p=>({name:p.id_talhao,color:executionColor(p),status:statusLabel(p),culture:p.cultura,variety:p.variedade,
-      planned:plannedArea(p),executed:executedArea(p),remaining:remainingArea(p),path:toPath(p.map_geo_points),center:p.map_centro_id}));
-  return rows.sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR",{numeric:true}));
+export function exportRows(base,plantios,mode,options) {
+  return buildMapRows(base,plantios,mode,options);
 }
 const hasPolygon = row => row.path.length>=3 && new Set(row.path.map(p=>p.lat+","+p.lng)).size>=3;
 function saveBlob(blob,name) {
@@ -33,9 +29,9 @@ export function buildKml(rows,meta) {
   const placemarks=included.map(row=>{
     const ring=[...row.path], last=ring[ring.length-1];
     if (ring[0].lat!==last.lat || ring[0].lng!==last.lng) ring.push(ring[0]);
-    const desc=[row.status,row.culture,row.variety,"Área planejada/base: "+formatArea(row.planned),
+    const desc=[row.inScope===false?"Fora da seleção (referência)":row.status,row.culture,row.variety,"Área planejada/base: "+formatArea(row.planned),
       row.executed!==null?"Área executada: "+formatArea(row.executed):"",row.remaining!==null?"Falta plantar: "+formatArea(row.remaining):""].filter(Boolean).join(" | ");
-    return `<Placemark><name>${xml(row.name)}</name><description>${xml(desc)}</description><Style><LineStyle><color>${kmlColor(row.color,"ff")}</color><width>2</width></LineStyle><PolyStyle><color>${kmlColor(row.color,row.status==="A plantar"?"66":"99")}</color><fill>1</fill><outline>1</outline></PolyStyle></Style><Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${ring.map(p=>p.lng+","+p.lat+",0").join(" ")}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+    return `<Placemark><name>${xml(row.name)}</name><description>${xml(desc)}</description><ExtendedData><Data name="selecionado"><value>${row.inScope===false?"false":"true"}</value></Data></ExtendedData><Style><LineStyle><color>${kmlColor(row.strokeColor||row.color,"ff")}</color><width>${row.selected?4:2}</width></LineStyle><PolyStyle><color>${kmlColor(row.color,row.opacity==null?"99":hex(row.opacity*255))}</color><fill>1</fill><outline>1</outline></PolyStyle></Style><Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${ring.map(p=>p.lng+","+p.lat+",0").join(" ")}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
   }).join("\n");
   // Separate Point placemarks let other GIS viewers display parcel names
   // independently of polygon styling. Use only the actual stored center.
@@ -66,7 +62,7 @@ function drawMap(pdf, rows, box) {
   included.forEach(row=>{
     const pts=row.path.map(project),first=pts[0];
     const vectors=pts.slice(1).map((pt,i)=>[pt[0]-pts[i][0],pt[1]-pts[i][1]]);
-    pdf.setFillColor(...rgb(row.color));pdf.setDrawColor(65,77,85);pdf.setLineWidth(.22);
+    pdf.setFillColor(...rgb(row.color));pdf.setDrawColor(...(row.selected?rgb(row.strokeColor||"#64b5f6"):[65,77,85]));pdf.setLineWidth(row.selected ? .65 : .22);
     pdf.lines(vectors,first[0],first[1],[1,1],"FD",true);
   });
   pdf.setFont("helvetica","bold");pdf.setFontSize(6);
@@ -151,7 +147,8 @@ function fieldLayout(rows,isBase) {
   throw new Error("A relação completa não cabe em uma única folha com tamanho de texto legível.");
 }
 export function downloadPdf(rows,meta,withTable=false) {
-  const layout=withTable?fieldLayout(rows,meta.isBase):null;
+  const scoped=rows.some(row=>typeof row.inScope==="boolean")?reportRows(rows):rows;
+  const layout=withTable?fieldLayout(scoped,meta.isBase):null;
   const pdf=layout?layout.pdf:new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
   const w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight();
   pdf.setTextColor(0);pdf.setFont("helvetica","bold");pdf.setFontSize(20);pdf.text(meta.title,w/2,13,{align:"center"});
@@ -166,8 +163,8 @@ export function downloadPdf(rows,meta,withTable=false) {
   }
   const missing=drawMap(pdf,rows,layout?layout.map:{x:10,y:33,w:w-20,h:h-53});
   pdf.setFont("helvetica","normal");pdf.setFontSize(8);pdf.setTextColor(35,45,55);
-  pdf.text(meta.isBase?"Branco: contorno do talhão base.":"Branco: a plantar ou sem cultura/variedade | Tom claro: em plantio | Cor original: plantado/colhido",10,h-13);
-  pdf.text("Mapa vetorial, sem imagem de satélite."+ (missing?" "+(withTable?"* ":"")+"Sem contorno: "+missing+" talhão(ões).":""),10,h-8);
+  pdf.text(meta.isBase?"Branco: mapa base | Azul: seleção manual":meta.mode==="planejamento"?"Cor da cultura: planejado | Branco: fora da seleção ou sem cultura/variedade":"Branco: fora da seleção, a plantar ou sem cultura/variedade | Tom claro: em plantio | Cor original: concluído",10,h-13);
+  pdf.text("Mapa vetorial, sem satélite. "+(withTable?"Tabela: "+scoped.length+" parcela(s) da seleção. ":"")+ (missing?" "+(withTable?"* ":"")+"Sem contorno: "+missing+" talhão(ões).":""),10,h-8);
   if(pdf.getNumberOfPages()!==1) throw new Error("O relatório precisa ocupar uma única página.");
   pdf.save(meta.filename+(withTable?"_tabela":"")+".pdf");
   return missing;

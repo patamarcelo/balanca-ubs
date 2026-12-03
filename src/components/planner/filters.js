@@ -13,7 +13,12 @@ function options(rows,key,label,missingLabel) {
   return [...values.values()].sort((a,b)=>a.id===MISSING?1:b.id===MISSING?-1:a.nome.localeCompare(b.nome,"pt-BR",{numeric:true}));
 }
 export const cultureOptions = rows => options(rows,cultureKey,"cultura","Sem cultura");
-export const varietyOptions = (rows,culture) => options(
-  culture?rows.filter(p=>cultureKey(p)===culture):rows,varietyKey,"variedade","Sem variedade");
-export const filterPlantios = (rows,culture,variety) => rows.filter(p=>
-  (!culture||cultureKey(p)===culture)&&(!variety||varietyKey(p)===variety));
+const list = value => Array.isArray(value)?value:value?[value]:[];
+export const varietyOptions = (rows,cultures) => {
+  const keys=new Set(list(cultures));
+  return options(keys.size?rows.filter(p=>keys.has(cultureKey(p))):rows,varietyKey,"variedade","Sem variedade");
+};
+export const filterPlantios = (rows,cultures,varieties) => {
+  const c=new Set(list(cultures)),v=new Set(list(varieties));
+  return rows.filter(p=>(!c.size||c.has(cultureKey(p)))&&(!v.size||v.has(varietyKey(p))));
+};
