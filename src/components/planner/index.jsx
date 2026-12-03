@@ -21,12 +21,12 @@ const modeHelp = {
   executado: "Executado: somente plantios iniciados ou finalizados da safra e ciclo. Consulte ou edite os desenhos permitidos.",
 };
 
-function Choice({ label, value, onChange, items, name, disabled = false }) {
+function Choice({ label, value, onChange, items, name, disabled = false, formatLabel }) {
   return <FormControl size="small" fullWidth disabled={disabled}>
     <InputLabel>{label}</InputLabel>
     <Select label={label} value={value} onChange={e => onChange(e.target.value)}>
       <MenuItem value=""><em>Selecionar</em></MenuItem>
-      {items.map(i => <MenuItem key={i.id} value={i.id}>{i[name]}</MenuItem>)}
+      {items.map(i => <MenuItem key={i.id} value={i.id}>{formatLabel ? formatLabel(i[name]) : i[name]}</MenuItem>)}
     </Select>
   </FormControl>;
 }
@@ -211,7 +211,7 @@ function PlannerWorkspace() {
         onClick={catalogFailed ? () => setCatalogRevision(v => v+1) : refresh}>{catalogFailed ? "Tentar novamente" : "Atualizar"}</Button>
     </Stack>
     {loadingCatalog ? <CatalogSkeleton /> : <Box sx={{ display:"grid", gridTemplateColumns:{xs:"1fr",md:"2fr 1fr 1fr"}, gap: 1, mb: 2 }}>
-      <Choice label="Projeto" name="nome" items={catalog.projetos} value={projeto_id} onChange={v => chooseFilter("projeto_id",v)} disabled={isWorking} />
+      <Choice label="Projeto" name="nome" formatLabel={value => String(value || "").replace(/^Projeto\s+/i, "").trim() || value} items={catalog.projetos} value={projeto_id} onChange={v => chooseFilter("projeto_id",v)} disabled={isWorking} />
       <Choice label="Safra" name="safra" items={catalog.safras} value={safra_id} onChange={v => chooseFilter("safra_id",v)} disabled={isWorking} />
       <Choice label="Ciclo" name="ciclo" items={catalog.ciclos} value={ciclo_id} onChange={v => chooseFilter("ciclo_id",v)} disabled={isWorking} />
     </Box>}
