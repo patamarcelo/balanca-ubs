@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider, useTheme } from "@mui/material/styles";
 import CheckBoxOutlinedIcon from "@mui/icons-material/CheckBoxOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import ContentCutOutlinedIcon from "@mui/icons-material/ContentCutOutlined";
 import ClearAllRoundedIcon from "@mui/icons-material/ClearAllRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
@@ -13,7 +14,7 @@ import { Alert, Box, Button, ButtonBase, Collapse, CircularProgress, Divider, Fo
 import { plannerApi, errorMessage } from "./api";
 import PlannerMap from "./map-page";
 import { CatalogSkeleton, MapLoading, WorkspaceLayout } from "./loading";
-import { formatArea, suggestName, toPath, toPoints } from "./geometry";
+import { formatArea, toPath, toPoints } from "./geometry";
 import { summarize } from "./progress";
 import { BasePlotCard, PlantioCard } from "./plot-cards";
 import { exportRows, downloadKml, downloadPdf } from "./exports";
@@ -133,6 +134,10 @@ function PlannerWorkspace() {
   const [cut, setCut] = useState(null);
   const [preview, setPreview] = useState([]);
   const [parts, setParts] = useState([]);
+  const [retained, setRetained] = useState(0);
+  const [splitInfo, setSplitInfo] = useState(null);
+  const [keptActual, setKeptActual] = useState("");
+  const [splitReason, setSplitReason] = useState("Replantio");
   const [revision, setRevision] = useState(0);
   const [baseRevision, setBaseRevision] = useState(0);
   const baseGeneration = useRef(0);
@@ -158,6 +163,7 @@ function PlannerWorkspace() {
   const allSelected = selectableIds.length > 0 && selectedRows.length === selectableIds.length;
   const selectedArea = selectedRows.reduce((sum, t) => sum + Number(t.area_total || 0), 0);
   const isWorking = Boolean(edit || cut || dialog || saving || exporting);
+  const canSplitPlantio = Boolean(active && catalog.permissions.split_plantio && !active.finalizado_colheita && !(Number(active.area_parcial)>0) && !(Number(active.veiculos_carregados)>0) && toPath(active.map_geo_points).length>=3 && Number(active.area_planejamento_plantio)>0);
 
   useEffect(() => {
     let alive = true;
@@ -261,23 +267,67 @@ function PlannerWorkspace() {
     setEditPath(path); setEdit(e => ({ ...e, path, key: Date.now() }));
   };
   const saveEdit = () => run(() => plannerApi.edit(active.id, { map_geo_points: toPoints(editPath), modificado: active.modificado, area_mode: areaMode }), "Desenho atualizado. Proteção da geometria marcada.", () => setEdit(null));
-  const startCut = () => {
-    setCut({ ...emptyCut, talhao_id: selectedRows[0].id }); setPreview([]); setParts([]);
+  const invalidatePreview = () => { setPreview([]); setParts([]); setSplitInfo(null); setRetained(0); setKeptActual(""); };
+  const startCut = (source = null) => {
+    const row=source || selectedRows[0];
+    if(!row || isWorking || !ready || plantiosFailed || loadingPlantios ||
+      (source ? !canSplitPlantio : selectedRows.length!==1 || !catalog.permissions.split)) return;
+    setCut({...emptyCut,talhao_id:source?source.talhao_id:row.id,plantio_id:source?source.id:null,
+      modificado:row.modificado,originName:row.id_talhao});
+    setSplitReason(source?.inicializado_plantio||source?.finalizado_plantio?"Replantio":"Revisão do planejamento");
+    invalidatePreview();
   };
-  const clearCut = () => { setCut(null); setPreview([]); setParts([]); };
+  const clearCut = () => { setCut(null); invalidatePreview(); };
   const lines = cut ? [...cut.lines, ...(cut.current.length >= 2 ? [cut.current] : [])] : [];
-  const cutPayload = () => ({ ...filters, talhao_id: cut.talhao_id, linhas: lines.map(toPoints) });
+  const cutPayload = () => ({ ...filters, talhao_id: cut.talhao_id,
+    ...(cut.plantio_id?{plantio_id:cut.plantio_id}:{}),
+    modificado:cut.modificado, linhas:lines.map(toPoints) });
+  const assignNames = (rows, info, keep) => {
+    let index=0;
+    return rows.map((p,i)=>({...p,id_talhao:i===keep?info.origem.id_talhao:info.nomes_sugeridos[index++]}));
+  };
   const simulateCut = async () => {
-    setSaving(true); setError("");
+    setSaving(true); setError(""); invalidatePreview();
     try {
-      const data = await plannerApi.split(cutPayload());
-      setPreview(data.partes);
-      setParts(data.partes.map((p,i) => ({ id_talhao: suggestName(data.origem.id_talhao, i), cultura_id: "", variedade_id: "", area: p.area_ha })));
-    } catch (e) { setError(errorMessage(e)); } finally { setSaving(false); }
+      const data=await plannerApi.split(cutPayload());
+      const keep=data.partes.reduce((best,p,i)=>Number(p.area_planejada)>Number(data.partes[best].area_planejada)?i:best,0);
+      const source=data.plantio_origem;
+      setCut(old=>({...old,modificado:source?.modificado||data.origem.modificado}));
+      setPreview(data.partes);setSplitInfo(data);setRetained(keep);
+      setParts(assignNames(data.partes.map((p,i)=>({id_talhao:"",cultura_id:source?.cultura_id||"",
+        variedade_id:source?.variedade_id||"",area:p.area_planejada,geoArea:p.area_ha,suggestedActual:p.area_plantada_sugerida})),data,keep));
+      setKeptActual(source?.finalizado_plantio?data.partes[keep].area_plantada_sugerida:"");
+    } catch(e){setError(errorMessage(e));}finally{setSaving(false);}
+  };
+  const chooseRetained = index => {
+    if(!splitInfo||saving)return;
+    setRetained(index);
+    setParts(old=>assignNames(old,splitInfo,index));
+    setKeptActual(splitInfo.plantio_origem?.finalizado_plantio?splitInfo.partes[index].area_plantada_sugerida:"");
   };
   const setPart = (index, patch) => setParts(old => old.map((p,i) => i === index ? {...p,...patch} : p));
-  const invalidatePreview = () => { setPreview([]); setParts([]); };
-  const confirmSplit = () => run(() => plannerApi.confirmSplit({ ...cutPayload(), partes: parts.map(({id_talhao,variedade_id}) => ({id_talhao,variedade_id})) }), "Subtalhões e plantios cadastrados.", () => { clearCut(); setMode("planejamento"); });
+  const sourcePlantio=splitInfo?.plantio_origem;
+  const actualInputRequired=Boolean(sourcePlantio?.inicializado_plantio&&!sourcePlantio?.finalizado_plantio);
+  const originalActual=Number(sourcePlantio?.area_colheita||0);
+  const keptPlanned=Number(parts[retained]?.area||0);
+  const totalSplitPlanned=parts.reduce((sum,p)=>sum+Number(p.area||0),0);
+  const validActual=!actualInputRequired||(keptActual!==""&&Number.isFinite(Number(keptActual))&&Number(keptActual)>=0&&
+    Math.round(Number(keptActual)*100)<=Math.round(Math.min(originalActual,keptPlanned)*100)&&
+    Math.round((originalActual-Number(keptActual))*100)<=Math.round((totalSplitPlanned-keptPlanned)*100));
+  const validParts=Boolean(splitInfo&&parts.length>1&&validActual&&(!sourcePlantio||splitReason.trim())&&parts.every((p,i)=>
+    p.id_talhao&&String(projeto?.id_d).length+p.id_talhao.length<=10&&(i===retained&&sourcePlantio||p.variedade_id)));
+  const confirmSplit = () => {
+    if(!validParts||saving)return;
+    return run(()=>plannerApi.confirmSplit({...cutPayload(),manter_indice:retained,motivo:cut.plantio_id?splitReason:"",
+      ...(actualInputRequired?{area_plantada_mantida:keptActual}:{}),
+      partes:parts.map(({id_talhao,variedade_id})=>({id_talhao,variedade_id}))}),
+      "Divisão concluída. Talhão original preservado.",()=>{
+        const fromPlantio=Boolean(cut.plantio_id);
+        clearCut();setSelected([]);setSelectedPlantioIds([]);
+        setCultureFilter("");setVarietyFilter("");
+        if(!fromPlantio)setMode("planejamento");
+      });
+  };
   const areaTotal = base.reduce((s,t) => s+Number(t.area_total || 0),0);
   const progress = useMemo(()=>summarize(filteredPlantios),[filteredPlantios]);
   const {planned,executed:actual,remaining} = progress;
@@ -377,13 +427,15 @@ function PlannerWorkspace() {
             <PlannerMap key={projeto_id} base={base} plantios={plantios} visiblePlantios={visiblePlantios} filterActive={hasFilters} projeto={projeto} mode={mode} loadingPlantios={loadingPlantios} selection={selected} onSelect={select}
               selectedPlantioIds={selectedPlantioIds} onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
               cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
-            {active && !isWorking && !loadingPlantios && !plantiosFailed && catalog.permissions.edit &&
-              !active.finalizado_colheita && toPath(active.map_geo_points).length >= 3 &&
-              <Button variant="contained" onClick={beginEdit} startIcon={<EditOutlinedIcon />}
-                sx={{position:"absolute",bottom:36,left:"50%",transform:"translateX(-50%)",zIndex:5,
-                  borderRadius:6,px:2.5,py:1,boxShadow:5,maxWidth:"calc(100% - 80px)",whiteSpace:"nowrap"}}>
-                Editar desenho de {active.id_talhao}
-              </Button>}
+            {active && !isWorking && !loadingPlantios && !plantiosFailed && (canSplitPlantio ||
+              (catalog.permissions.edit && !active.finalizado_colheita && toPath(active.map_geo_points).length>=3)) &&
+              <Stack direction="row" justifyContent="center" gap={1} flexWrap="wrap"
+                sx={{position:"absolute",bottom:36,left:"50%",transform:"translateX(-50%)",zIndex:5,width:"max-content",maxWidth:"calc(100% - 80px)"}}>
+                {catalog.permissions.edit&&!active.finalizado_colheita&&toPath(active.map_geo_points).length>=3&&
+                  <Button variant="contained" onClick={beginEdit} startIcon={<EditOutlinedIcon/>} sx={{boxShadow:5,borderRadius:6}}>Editar desenho de {active.id_talhao}</Button>}
+                {canSplitPlantio&&<Button variant="contained" color="secondary" onClick={()=>startCut(active)} startIcon={<ContentCutOutlinedIcon/>}
+                  sx={{boxShadow:5,borderRadius:6}}>Subdividir {active.id_talhao}</Button>}
+              </Stack>}
             {!isWorking && !loadingPlantios && !plantiosFailed && mode!=="base" && selectedPlantios.length>1 &&
               <Paper elevation={6} sx={{position:"absolute",top:12,left:12,zIndex:5,
                 maxWidth:"calc(100% - 24px)",p:1,border:"1px solid",borderColor:"divider",borderRadius:1.5}}>
@@ -422,20 +474,40 @@ function PlannerWorkspace() {
               <Button variant="contained" onClick={saveEdit} disabled={saving || editPath.length<3}>Salvar desenho</Button>
               <Button onClick={()=>setEdit(null)} disabled={saving}>Cancelar</Button>
             </Stack> : cut ? <Stack spacing={1}>
-              <Typography variant="h5">Dividir talhão</Typography>
+              <Typography variant="h5">{cut.plantio_id?"Subdividir plantio":"Dividir talhão"} · {cut.originName}</Typography>
               <Alert severity="info">Clique no mapa para marcar os pontos numerados. Comece e termine fora do contorno, atravessando o talhão. Adicione outras linhas para gerar mais partes.</Alert>
               <Typography>{cut.lines.length} linhas concluídas · {cut.current.length} pontos na linha atual</Typography>
               <Button disabled={saving || cut.current.length<2} onClick={()=>{invalidatePreview();setCut(old=>({...old,lines:[...old.lines,old.current],current:[]}));}}>Concluir linha / novo corte</Button>
               <Button disabled={saving || (!cut.current.length && !cut.lines.length)} onClick={()=>{invalidatePreview();setCut(old=>old.current.length ? {...old,current:old.current.slice(0,-1)} : {...old,lines:old.lines.slice(0,-1),current:old.lines[old.lines.length-1].slice(0,-1)});}}>Desfazer último ponto</Button>
               <Button disabled={saving || (!cut.current.length && !cut.lines.length)} onClick={()=>{invalidatePreview();setCut(old=>({...old,current:[],lines:[]}));}}>Limpar linhas</Button>
               <Button variant="outlined" disabled={saving || !lines.length || cut.current.length===1} onClick={simulateCut}>Simular divisão</Button>
-              {parts.map((p,i)=><Box key={i} sx={{border:"1px solid",borderColor:"divider",borderRadius:1,p:1}}>
-                <Typography mb={1}>Parte {i+1} · {formatArea(p.area)}</Typography>
-                <TextField fullWidth size="small" label="ID talhão" value={p.id_talhao} disabled={saving} onChange={e=>setPart(i,{id_talhao:e.target.value.toUpperCase()})} sx={{mb:1}} />
-                <Typography variant="caption">ID único: {projeto?.id_d}{p.id_talhao}</Typography>
-                {varietyFields(p, patch=>setPart(i,patch))}
-              </Box>)}
-              <Button variant="contained" disabled={saving || !parts.length || parts.some(p=>!p.variedade_id || !p.id_talhao || String(projeto.id_d).length+p.id_talhao.length>10)} onClick={confirmSplit}>Confirmar divisão</Button>
+              {splitInfo&&<>
+                <Alert severity="info">Selecione a parte que continuará com o nome {splitInfo.origem.id_talhao}. A área oficial planejada será distribuída proporcionalmente, sem alterar o mapa base.{sourcePlantio&&" O plantio original mantém o histórico; as novas partes começam com área plantada zero."}</Alert>
+                {sourcePlantio&&<TextField label="Motivo da subdivisão" size="small" value={splitReason} disabled={saving}
+                  onChange={e=>setSplitReason(e.target.value)} inputProps={{maxLength:250}}/>}
+                {parts.map((p,i)=><Box key={i} sx={{border:"1px solid",borderColor:i===retained?"primary.main":"divider",borderRadius:1,p:1}}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} mb={1}>
+                    <Typography fontWeight={700}>Parte {i+1} · {p.id_talhao}</Typography>
+                    <Button size="small" variant={i===retained?"contained":"outlined"} disabled={saving} onClick={()=>chooseRetained(i)}>{i===retained?"Original":"Manter original"}</Button>
+                  </Stack>
+                  <Box sx={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:.5,mb:1}}>
+                    {[["Planejada",p.area],["Geométrica",p.geoArea]].map(([label,value])=><Box key={label} sx={{border:"1px solid",borderColor:"divider",p:.5,textAlign:"center"}}>
+                      <Typography variant="caption" color="text.secondary">{label}</Typography><Typography fontWeight={700} variant="body2">{formatArea(value)}</Typography>
+                    </Box>)}
+                  </Box>
+                  <Typography variant="caption" display="block" mb={1}>ID único: {projeto?.id_d}{p.id_talhao}</Typography>
+                  {i===retained&&sourcePlantio?<Typography variant="body2" color="text.secondary">{sourcePlantio.cultura||"Sem cultura"} · {sourcePlantio.variedade||"Sem variedade"} (preservadas)</Typography>:varietyFields(p,patch=>setPart(i,patch))}
+                  {i===retained&&sourcePlantio&&(actualInputRequired?
+                    <TextField fullWidth size="small" label="Área plantada mantida (ha)" type="number" value={keptActual}
+                      onChange={e=>setKeptActual(e.target.value)} disabled={saving} error={!validActual}
+                      helperText={"Original: "+formatArea(originalActual)+". Informe a área efetivamente plantada que permanece."}
+                      inputProps={{min:0,max:Math.min(originalActual,keptPlanned),step:.01}} sx={{mt:1}}/>:
+                    <Typography variant="caption" display="block" mt={1}>Área plantada mantida: {formatArea(sourcePlantio.finalizado_plantio?p.suggestedActual:0)}</Typography>)}
+                </Box>)}
+                <Typography fontWeight={700}>Área planejada total: {formatArea(totalSplitPlanned)}</Typography>
+                {sourcePlantio&&<Typography variant="caption" color="text.secondary">Área plantada anterior: {formatArea(originalActual)}. As ramificações iniciam em zero.</Typography>}
+              </>}
+              <Button variant="contained" disabled={saving||!validParts} onClick={confirmSplit}>Confirmar divisão</Button>
               <Button disabled={saving} onClick={clearCut}>Cancelar</Button>
             </Stack> : <Stack spacing={1}>
               {mode === "base" && <>
@@ -448,7 +520,7 @@ function PlannerWorkspace() {
               </Button>
               <Box sx={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:1}}>
               <Button variant="contained" onClick={startCreate} disabled={plantiosFailed || !ready || !validSelected || !catalog.permissions.create || mode==="executado"}>Novo plantio</Button>
-              <Button variant="outlined" onClick={startCut} disabled={plantiosFailed || !ready || selectedRows.length!==1 || !validSelected || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
+              <Button variant="outlined" onClick={()=>startCut()} disabled={plantiosFailed || !ready || selectedRows.length!==1 || !validSelected || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
               </Box>
               {selectableIds.length < base.length && <Typography variant="caption" color="text.secondary">{selectableIds.length} disponíveis para seleção. Talhões ocupados ou sem polígono ficam de fora.</Typography>}
               <Divider />
