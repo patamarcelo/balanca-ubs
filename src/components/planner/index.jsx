@@ -16,7 +16,7 @@ import PlannerMap from "./map-page";
 import { CatalogSkeleton, MapLoading, WorkspaceLayout } from "./loading";
 import { formatArea, toPath, toPoints } from "./geometry";
 import { summarize } from "./progress";
-import { BasePlotCard, PlantioCard } from "./plot-cards";
+import { BasePlotCard, PlantioCard, PlotGrid } from "./plot-cards";
 import { downloadKml, downloadPdf } from "./exports";
 import { buildMapRows, reportTotals } from "./map-view";
 import { cultureOptions, varietyOptions, filterPlantios } from "./filters";
@@ -555,21 +555,21 @@ function PlannerWorkspace() {
               {selectableIds.length < base.length && <Typography variant="caption" color="text.secondary">{selectableIds.length} disponíveis para seleção. Talhões ocupados ou sem polígono ficam de fora.</Typography>}
               <Divider />
               {!base.length && <Typography variant="caption" color="text.secondary">Nenhum talhão base cadastrado neste projeto.</Typography>}
-              <Box sx={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,148px),1fr))",gap:.75}}>
+              <PlotGrid minCardWidth={148}>
               {base.map(t => <BasePlotCard key={t.id} row={t} selected={selected.includes(t.id)} occupied={occupied.has(t.id)}
                 disabled={isWorking || plantiosFailed || occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3}
                 onChange={()=>select(t.id)} />)}
-              </Box>
+              </PlotGrid>
               </>}
               {mode !== "base" && <>
               <Typography variant="h5" fontWeight="bold">{mode === "executado" ? "Acompanhamento de plantios" : "Plantios"} ({visiblePlantios.length})</Typography>
               {!plantiosFailed && visiblePlantios.length === 0 && <Alert severity="info">{!ready ? "Selecione a safra e o ciclo." : hasFilters ? "Nenhum plantio corresponde aos filtros." : mode === "executado" ? "Nenhum plantio cadastrado nesta safra e ciclo." : "Nenhum plantio cadastrado nesta safra e ciclo. Acesse Mapa base para criar plantios."}</Alert>}
               {mode === "planejamento" && <Typography variant="caption" color="text.secondary">Para criar plantios ou dividir talhões disponíveis, acesse Mapa base.</Typography>}
               {mode === "executado" && <Stack spacing={.5}><Typography variant="body2" color="text.secondary">{progress.done} concluídos · {progress.doing} em plantio · {progress.pending} a plantar</Typography><Box sx={{height:6,borderRadius:2,bgcolor:"action.disabledBackground",overflow:"hidden"}}><Box sx={{height:"100%",width:Math.min(100,progress.percent)+"%",bgcolor:"success.main"}}/></Box><Typography variant="caption" color="text.secondary">{progress.percent.toLocaleString("pt-BR",{maximumFractionDigits:1})}% da área planejada registrada como executada</Typography></Stack>}
-              <Box sx={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,174px),1fr))",gap:.75,alignItems:"stretch"}}>
+              <PlotGrid minCardWidth={174}>
               {visiblePlantios.map(p=><PlantioCard key={p.id} row={p} mode={mode} selected={selectedPlantioSet.has(p.id)}
                 disabled={isWorking || loadingPlantios || plantiosFailed} onClick={()=>selectPlantio(p.id)} />)}
-              </Box>
+              </PlotGrid>
               </>}
             </Stack>}
             {saving && <CircularProgress size={24} sx={{mt:2}}/>}

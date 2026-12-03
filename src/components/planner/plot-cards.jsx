@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Box, ButtonBase, Checkbox, Stack, Typography } from "@mui/material";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { getCropIcon } from "./crop-icons";
@@ -9,9 +9,37 @@ const areaText = n => Number(n || 0).toLocaleString("pt-BR", {minimumFractionDig
 const cardSx = selected => ({
   width:"100%",minWidth:0,boxSizing:"border-box",border:"1px solid",
   borderColor:selected?"primary.main":"divider",borderRadius:1,
-  bgcolor:selected?"action.selected":"background.paper",
+  bgcolor:selected?"action.selected":theme=>`var(--planner-plot-card-bg, ${theme.palette.background.paper})`,
   p:.75,textAlign:"left",
 });
+// Alternate complete visual rows, not individual cards. Read the actual
+// responsive grid tracks so stripes also follow sidebar/window resizing.
+export function PlotGrid({minCardWidth,children}) {
+  const ref=useRef(null);
+  const [columns,setColumns]=useState(1);
+  useLayoutEffect(()=>{
+    const node=ref.current;
+    if(!node)return;
+    const measure=()=>{
+      const tracks=window.getComputedStyle(node).gridTemplateColumns.trim();
+      const count=tracks&&tracks!=="none"?tracks.split(/\s+/).length:1;
+      setColumns(Math.max(1,count));
+    };
+    measure();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
+    observer?.observe(node);
+    window.addEventListener("resize",measure);
+    return ()=>{observer?.disconnect();window.removeEventListener("resize",measure);};
+  },[minCardWidth]);
+  const alternate=Array.from({length:columns},(_,i)=>`& > :nth-child(${columns*2}n+${columns+i+1})`).join(", ");
+  return <Box ref={ref} sx={theme=>({
+    display:"grid",gridTemplateColumns:`repeat(auto-fill,minmax(min(100%,${minCardWidth}px),1fr))`,
+    gap:.75,alignItems:"stretch",
+    "--planner-plot-card-bg":theme.palette.background.paper,
+    [alternate]:{"--planner-plot-card-bg":theme.palette.mode==="dark"?"#29465c":"#e5edf4"},
+  })}>{children}</Box>;
+}
+
 function MetricCells({items}) {
   return <Box sx={{display:"grid",gridTemplateColumns:`repeat(${items.length},minmax(0,1fr))`,gap:.4,minWidth:0,width:"100%"}}>
     {items.map(({label,short=label,value,color="text.primary"})=>
