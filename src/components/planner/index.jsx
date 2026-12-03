@@ -307,7 +307,7 @@ function PlannerWorkspace() {
     <Choice label="Cultura" name="cultura" items={catalog.culturas} value={row.cultura_id} onChange={v => patch({ cultura_id:v, variedade_id:"" })} disabled={saving} />
     <Choice label="Variedade" name="variedade" items={variants(row.cultura_id)} value={row.variedade_id} onChange={v => patch({variedade_id:v})} disabled={saving || !row.cultura_id} />
   </Stack>;
-  return <Box sx={{ p: { xs: 1, md: 1 }, minWidth: 0, bgcolor: "background.default", color: "text.primary", border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
+  return <Box sx={{ p: { xs: 1, md: 1 }, minWidth: 0, bgcolor: theme=>theme.palette.mode==="dark"?"#102536":theme.palette.background.default, color: "text.primary", border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
     <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} gap={1}>
       <Typography variant="h4" fontWeight="bold">Planejamento de Safra</Typography>
       <Button size="small" variant="outlined" disabled={isWorking || loadingCatalog || loadingBase || loadingPlantios || (!projeto_id && !catalogFailed)}
@@ -315,7 +315,7 @@ function PlannerWorkspace() {
     </Stack>
     <WorkspaceLayout>
       <Paper variant="outlined" sx={{gridArea:"controls",minWidth:0,minHeight:0,overflow:"hidden",display:"flex",flexDirection:"column",
-        maxHeight:{lg:"calc(var(--planner-map-height) * .65)"},bgcolor:theme=>theme.palette.mode==="dark"?"#142c40":"#e5edf4"}}>
+        maxHeight:{lg:"calc(var(--planner-map-height) * .65)"},backgroundColor:theme=>theme.palette.mode==="dark"?"#29465c":"#e5edf4",backgroundImage:"none"}}>
         <ButtonBase onClick={()=>setControlsExpanded(open=>!open)} aria-expanded={controlsExpanded} aria-controls="planner-filter-panel"
           sx={{width:"100%",px:1.25,py:.75,display:"flex",justifyContent:"space-between",gap:1,textAlign:"left",flexShrink:0,
             "&:hover":{bgcolor:"action.hover"},"&.Mui-focusVisible":{outline:"2px solid",outlineColor:"primary.main",outlineOffset:-2}}}>
@@ -385,8 +385,8 @@ function PlannerWorkspace() {
                 Editar desenho de {active.id_talhao}
               </Button>}
             {!isWorking && !loadingPlantios && !plantiosFailed && mode!=="base" && selectedPlantios.length>1 &&
-              <Paper elevation={6} sx={{position:"absolute",bottom:36,left:"50%",transform:"translateX(-50%)",zIndex:5,
-                maxWidth:"calc(100% - 32px)",p:1,border:"1px solid",borderColor:"divider",borderRadius:1.5}}>
+              <Paper elevation={6} sx={{position:"absolute",top:12,left:12,zIndex:5,
+                maxWidth:"calc(100% - 24px)",p:1,border:"1px solid",borderColor:"divider",borderRadius:1.5}}>
                 <Stack spacing={.75}>
                   <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} flexWrap="wrap">
                     <Typography role="status" variant="body2" fontWeight={700}>{selectedPlantios.length} talhões selecionados</Typography>
