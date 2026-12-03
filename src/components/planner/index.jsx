@@ -162,7 +162,7 @@ function PlannerWorkspace() {
   };
   const setEntry = (id, patch) => setEntries(old => old.map(e => e.talhao_id === id ? { ...e, ...patch } : e));
   const applyVariety = () => setEntries(old => old.map(e => ({ ...e, cultura_id: culture, variedade_id: variety })));
-  const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id, area_planejamento_plantio })) }), Plantios cadastrados com sucesso.", () => { setDialog(false); setMode("planejamento"); });
+  const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id, area_planejamento_plantio })) }), "Plantios cadastrados com sucesso.", () => { setDialog(false); setMode("planejamento"); });
 
   const beginEdit = () => {
     if (!active) return;
