@@ -30,6 +30,20 @@ const modeHelp = {
 
 // Size each dropdown to the space available around its own anchor.
 const SELECT_EDGE_MARGIN = 40;
+const compactSelectSx = {
+  height: { xs: 40, md: 34 },
+  fontSize: "0.875rem",
+  "& .MuiSelect-select": {
+    py: { xs: 1, md: 0.75 },
+    lineHeight: "20px",
+  },
+};
+const compactLabelSx = {
+  fontSize: "0.875rem",
+  "&.MuiInputLabel-outlined:not(.MuiInputLabel-shrink)": {
+    transform: { xs: "translate(14px, 10px) scale(1)", md: "translate(14px, 7px) scale(1)" },
+  },
+};
 
 function PlannerSelect({ children, ...props }) {
   const anchorRef = useRef(null);
@@ -58,7 +72,7 @@ function PlannerSelect({ children, ...props }) {
       window.visualViewport?.removeEventListener("resize", measure);
     };
   }, [menuOpen]);
-  return <Select {...props} ref={anchorRef}
+  return <Select {...props} size="small" sx={compactSelectSx} ref={anchorRef}
     onOpen={() => { measure(); setMenuOpen(true); }}
     onClose={() => setMenuOpen(false)}
     MenuProps={{
@@ -66,6 +80,7 @@ function PlannerSelect({ children, ...props }) {
       transformOrigin: { vertical: layout.above ? "bottom" : "top", horizontal: "left" },
       marginThreshold: SELECT_EDGE_MARGIN,
       PaperProps: { sx: { maxHeight: layout.maxHeight, overflowY: "auto" } },
+      MenuListProps: { dense: true, sx: { "& .MuiMenuItem-root": { minHeight: { xs: 40, md: 32 }, fontSize: "0.875rem" } } },
     }}>
     {children}
   </Select>;
@@ -73,7 +88,7 @@ function PlannerSelect({ children, ...props }) {
 
 function Choice({ label, value, onChange, items, name, disabled = false, formatLabel, emptyLabel = "Selecionar", showEmpty = false }) {
   return <FormControl size="small" fullWidth disabled={disabled}>
-    <InputLabel shrink={showEmpty || undefined}>{label}</InputLabel>
+    <InputLabel sx={compactLabelSx} shrink={showEmpty || undefined}>{label}</InputLabel>
     <PlannerSelect label={label} value={value} onChange={e => onChange(e.target.value)} displayEmpty={showEmpty} notched={showEmpty || undefined}>
       <MenuItem value=""><em>{emptyLabel}</em></MenuItem>
       {items.map(i => <MenuItem key={i.id} value={i.id}>{formatLabel ? formatLabel(i[name]) : i[name]}</MenuItem>)}
@@ -335,7 +350,7 @@ function PlannerWorkspace() {
               <Typography variant="h5">Editar {active?.id_talhao}</Typography>
               <Alert severity="info">Arraste os vértices para mover e os pontos intermediários para adicionar. Para excluir, dê duplo clique no vértice ou selecione-o com um clique e pressione Delete/Backspace. O botão direito também funciona.</Alert>
               <Typography>{editPath.length} vértices</Typography>
-              <FormControl size="small"><InputLabel>Atualizar área</InputLabel>
+              <FormControl size="small"><InputLabel sx={compactLabelSx}>Atualizar área</InputLabel>
                 <PlannerSelect label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving}>
                   <MenuItem value="none">Somente geometria</MenuItem><MenuItem value="planned">Área planejada</MenuItem>
                   {active?.inicializado_plantio && <MenuItem value="planted">Área plantada</MenuItem>}
