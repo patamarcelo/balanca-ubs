@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider, useTheme } from "@mui/material/styles";
 import CheckBoxOutlinedIcon from "@mui/icons-material/CheckBoxOutlined";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
 import IndeterminateCheckBoxOutlinedIcon from "@mui/icons-material/IndeterminateCheckBoxOutlined";
 import { createPlannerTheme } from "./theme";
@@ -214,7 +215,7 @@ function PlannerWorkspace() {
   const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id, area_planejamento_plantio })) }), "Plantios cadastrados com sucesso.", () => { setDialog(false); setMode("planejamento"); });
 
   const beginEdit = () => {
-    if (!active) return;
+    if (!active || isWorking || !catalog.permissions.edit || active.finalizado_colheita || loadingPlantios || plantiosFailed) return;
     const path = toPath(active.map_geo_points);
     if (path.length < 3) { setError("Plantio sem contorno válido."); return; }
     setAreaMode("none"); setEditPath(path); setEdit({ id: active.id, path, key: Date.now() });
@@ -300,10 +301,17 @@ function PlannerWorkspace() {
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{mb:1}}>{modeHelp[mode]}{!ready && " Selecione safra e ciclo para cadastrar ou consultar plantios."}</Typography>
         <WorkspaceLayout>
-          <Paper variant="outlined" sx={{overflow:"hidden", height:"var(--planner-map-height)", minWidth:0}}>
+          <Paper variant="outlined" sx={{position:"relative",overflow:"hidden", height:"var(--planner-map-height)", minWidth:0}}>
             <PlannerMap key={projeto_id} base={base} plantios={plantios} projeto={projeto} mode={mode} loadingPlantios={loadingPlantios} selection={selected} onSelect={select}
               activePlantio={activeId} onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
               cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
+            {active && !isWorking && !loadingPlantios && !plantiosFailed && catalog.permissions.edit &&
+              !active.finalizado_colheita && toPath(active.map_geo_points).length >= 3 &&
+              <Button variant="contained" onClick={beginEdit} startIcon={<EditOutlinedIcon />}
+                sx={{position:"absolute",bottom:36,left:"50%",transform:"translateX(-50%)",zIndex:5,
+                  borderRadius:6,px:2.5,py:1,boxShadow:5,maxWidth:"calc(100% - 80px)",whiteSpace:"nowrap"}}>
+                Editar desenho de {active.id_talhao}
+              </Button>}
           </Paper>
           <Paper variant="outlined" sx={{p:2,minHeight:0,maxHeight:{xs:720,lg:"var(--planner-map-height)"},height:{lg:"var(--planner-map-height)"},boxSizing:"border-box",overflowY:"auto", bgcolor:"background.paper"}}>
             {loadingPlantios ? <Stack role="status" spacing={2} alignItems="center" py={3}><CircularProgress size={26} /><Typography color="text.secondary">Consultando plantios da safra e ciclo...</Typography></Stack> : edit ? <Stack spacing={1}>
@@ -363,7 +371,6 @@ function PlannerWorkspace() {
                 <Typography variant="caption" color="text.secondary">{p.variedade || "Sem variedade"} · {formatArea(plannedArea(p))}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
                 {mode==="executado" && <Typography variant="caption" display="block" color="text.secondary">{statusLabel(p)} · Executado: {formatArea(executedArea(p))} · Falta: {formatArea(remainingArea(p))}</Typography>}
               </Box>)}
-              {active && <Button variant="contained" onClick={beginEdit} disabled={!catalog.permissions.edit || active.finalizado_colheita || toPath(active.map_geo_points).length<3}>Editar desenho de {active.id_talhao}</Button>}
               </>}
             </Stack>}
             {saving && <CircularProgress size={24} sx={{mt:2}}/>}
