@@ -11,6 +11,7 @@ import PlantioDonePage from "../plantio-done";
 import ProdutividadePage from "../produtividade-page";
 import FarmBoxPage from "../farmbox-data";
 import ProgramasSection from "../programas/Index";
+import Planner from "../../planner";
 import InsumosProtFarm from "../insumos-prot-farm";
 import InsumosBioPage from "../insumosBio";
 
@@ -31,6 +32,7 @@ import Tooltip from "@mui/material/Tooltip";
 
 import { setUseMulti } from "../../../store/plantio/plantio.actions";
 import { selectUseMulti } from "../../../store/plantio/plantio.selector";
+import { selectIsAdminUser } from "../../../store/user/user.selector";
 
 
 
@@ -54,6 +56,14 @@ const HomeDefensivoPage = (props) => {
 	const [insumosBio, setInsumosBio] = useState(false);
 
 	const [programasOpen, setProgramasOpen] = useState(false);
+	const [plannerOpen, setPlannerOpen] = useState(false);
+	const canAccessPlanner = useSelector(selectIsAdminUser) === true;
+	useEffect(() => {
+		if (!canAccessPlanner && plannerOpen) {
+			setPlannerOpen(false);
+			setisOpenProductsProgram(true);
+		}
+	}, [canAccessPlanner, plannerOpen]);
 
 	const [initialDateForm, setInitialDate] = useState(null);
 	const [finalDateForm, setFinalDateForm] = useState(null);
@@ -89,13 +99,27 @@ const HomeDefensivoPage = (props) => {
 		produtividadePage: "produtividadePage",
 		farmboxData: "farmbox",
 		programas: "programas",
+		planner: "planner",
 		insumosProtFarm: 'insumosProtFarm',
 		insumosBio: 'insumosBio',
 	};
 
 	const handleSelectComponent = (name) => {
+		if (name === "planner" && !canAccessPlanner) return;
 		setIsChangingTable(true);
+		setPlannerOpen(name === "planner");
 		switch (name) {
+			case "planner":
+				setIsOpenProducts(false);
+				setisOpenProductsByDayDinamic(false);
+				setisOpenProductsProgram(false);
+				setIsOpenPlantioPage(false);
+				setIsOpenFarmbox(false);
+				setIsProdutividadePage(false);
+				setProgramasOpen(false);
+				setInsumosProtFarm(false);
+				setInsumosBio(false);
+				break;
 			case "dinamic":
 				setisOpenProductsByDayDinamic(true);
 				setIsOpenFarmbox(false);
@@ -241,6 +265,11 @@ const HomeDefensivoPage = (props) => {
 			selection: programasOpen
 		},
 		{
+			title: "Planejamento de Safra",
+			option: dictComps.planner,
+			selection: plannerOpen
+		},
+		{
 			title: "Insumos PxF",
 			option: dictComps.insumosProtFarm,
 			selection: insumosProtFarm
@@ -289,6 +318,10 @@ const HomeDefensivoPage = (props) => {
 			comp: <ProgramasSection isLoadingHome={isLoadingHome} />
 		},
 		{
+			status: plannerOpen && canAccessPlanner,
+			comp: <Planner />
+		},
+		{
 			status: insumosProtFarm,
 			comp: <InsumosProtFarm isLoadingHome={isLoadingHome} />
 		},
@@ -314,7 +347,7 @@ const HomeDefensivoPage = (props) => {
 						height="42px"
 						alignItems="end"
 					>
-						{buttonTable.map((data, i) => {
+						{buttonTable.filter(data => data.option !== dictComps.planner || canAccessPlanner).map((data, i) => {
 							return (
 								<CustomButton
 									size="small"
