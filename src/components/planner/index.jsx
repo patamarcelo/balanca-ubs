@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ThemeProvider, useTheme } from "@mui/material/styles";
+import { createPlannerTheme } from "./theme";
 import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Divider, FormControl, InputLabel,
   MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
   Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
@@ -21,6 +23,12 @@ function Choice({ label, value, onChange, items, name, disabled = false }) {
 }
 
 export default function Planner() {
+  const parentTheme = useTheme();
+  const plannerTheme = useMemo(() => createPlannerTheme(parentTheme), [parentTheme]);
+  return <ThemeProvider theme={plannerTheme}><PlannerWorkspace /></ThemeProvider>;
+}
+
+function PlannerWorkspace() {
   const [catalog, setCatalog] = useState(empty);
   const [filters, setFilters] = useState(initialFilters);
   const [base, setBase] = useState([]);
@@ -140,7 +148,7 @@ export default function Planner() {
     <Choice label="Cultura" name="cultura" items={catalog.culturas} value={row.cultura_id} onChange={v => patch({ cultura_id:v, variedade_id:"" })} disabled={saving} />
     <Choice label="Variedade" name="variedade" items={variants(row.cultura_id)} value={row.variedade_id} onChange={v => patch({variedade_id:v})} disabled={saving || !row.cultura_id} />
   </Stack>;
-  return <Box sx={{ p: 1, minWidth: 0 }}>
+  return <Box sx={{ p: { xs: 1, md: 2 }, minWidth: 0, bgcolor: "background.default", color: "text.primary", border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
     <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
       <Box><Typography variant="h4" fontWeight="bold">Planejamento de Safra</Typography>
         <Typography color="text.secondary">Mapa base, plantios e subdivisões</Typography></Box>
@@ -169,7 +177,7 @@ export default function Planner() {
               activePlantio={activeId} onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
               cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
           </Paper>
-          <Paper variant="outlined" sx={{p:2,maxHeight:720,overflowY:"auto"}}>
+          <Paper variant="outlined" sx={{p:2,maxHeight:720,overflowY:"auto", bgcolor:"background.paper"}}>
             {edit ? <Stack spacing={1}>
               <Typography variant="h5">Editar {active?.id_talhao}</Typography>
               <Alert severity="info">Arraste os vértices, use os pontos intermediários para adicionar e clique com o botão direito sobre um vértice para excluir.</Alert>
@@ -199,20 +207,20 @@ export default function Planner() {
               <Button variant="contained" disabled={saving || !parts.length || parts.some(p=>!p.variedade_id || !p.id_talhao || String(projeto.id_d).length+p.id_talhao.length>10)} onClick={confirmSplit}>Confirmar divisão</Button>
               <Button disabled={saving} onClick={clearCut}>Cancelar</Button>
             </Stack> : <Stack spacing={1}>
-              <Typography variant="h5">Talhões do projeto ({base.length})</Typography>
-              <Typography color="text.secondary">{selected.length} selecionados · {formatArea(selectedArea)}</Typography>
+              <Typography variant="h5" fontWeight="bold">Talhões do projeto ({base.length})</Typography>
+              <Typography color="text.secondary" sx={{fontWeight:600}}>{selected.length} selecionados · {formatArea(selectedArea)}</Typography>
               <Button variant="contained" onClick={startCreate} disabled={!ready || !validSelected || !catalog.permissions.create || mode==="executado"}>Novo plantio</Button>
               <Button variant="outlined" onClick={startCut} disabled={!ready || selected.length!==1 || !validSelected || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
               <Divider />
-              {base.map(t => <Box key={t.id} sx={{display:"flex",alignItems:"center",gap:1}}>
+              {base.map(t => <Box key={t.id} sx={{display:"flex",alignItems:"center",gap:1, py:.75, px:.5, borderRadius:1, border:"1px solid", borderColor:selected.includes(t.id)?"primary.main":"transparent", bgcolor:selected.includes(t.id)?"action.selected":"transparent"}}>
                 <Checkbox size="small" checked={selected.includes(t.id)} disabled={occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3} onChange={()=>select(t.id)} />
-                <Box sx={{flex:1}}><Typography fontWeight="medium">{t.id_talhao}</Typography><Typography variant="caption">{formatArea(t.area_total)}{toPath(t.map_geo_points).length<3 ? " · Sem polígono" : occupied.has(t.id) ? " · Planejado" : ""}</Typography></Box>
+                <Box sx={{flex:1}}><Typography fontWeight="bold">{t.id_talhao}</Typography><Typography variant="caption" color="text.secondary">{formatArea(t.area_total)}{toPath(t.map_geo_points).length<3 ? " · Sem polígono" : occupied.has(t.id) ? " · Planejado" : ""}</Typography></Box>
               </Box>)}
               <Divider />
-              <Typography variant="h5">Plantios ({plantios.length})</Typography>
-              {plantios.map(p=><Box key={p.id} onClick={()=>selectPlantio(p.id)} sx={{p:1,cursor:"pointer",border:"1px solid",borderColor:activeId===p.id?"primary.main":"divider",borderRadius:1}}>
+              <Typography variant="h5" fontWeight="bold">Plantios ({plantios.length})</Typography>
+              {plantios.map(p=><Box key={p.id} onClick={()=>selectPlantio(p.id)} sx={{p:1,cursor:"pointer",border:"1px solid",borderColor:activeId===p.id?"primary.main":"divider",bgcolor:activeId===p.id?"action.selected":"transparent",borderRadius:1}}>
                 <Typography fontWeight="medium">{p.id_talhao} · {p.cultura || "Sem cultura"}</Typography>
-                <Typography variant="caption">{p.variedade || "Sem variedade"} · {formatArea(p.area_planejamento_plantio)}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
+                <Typography variant="caption" color="text.secondary">{p.variedade || "Sem variedade"} · {formatArea(p.area_planejamento_plantio)}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
               </Box>)}
               {active && <Button variant="contained" onClick={beginEdit} disabled={!catalog.permissions.edit || active.finalizado_colheita || toPath(active.map_geo_points).length<3}>Editar desenho de {active.id_talhao}</Button>}
             </Stack>}
