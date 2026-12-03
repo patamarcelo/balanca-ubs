@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider, useTheme } from "@mui/material/styles";
+import CheckBoxOutlinedIcon from "@mui/icons-material/CheckBoxOutlined";
+import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
+import IndeterminateCheckBoxOutlinedIcon from "@mui/icons-material/IndeterminateCheckBoxOutlined";
 import { createPlannerTheme } from "./theme";
 import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Divider, FormControl, InputLabel,
   MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
@@ -12,6 +15,11 @@ import { formatArea, suggestName, toPath, toPoints } from "./geometry";
 const empty = { projetos: [], safras: [], ciclos: [], culturas: [], variedades: [], permissions: {} };
 const initialFilters = { projeto_id: "", safra_id: "", ciclo_id: "" };
 const emptyCut = { lines: [], current: [] };
+const modeHelp = {
+  base: "Mapa base: contornos e áreas oficiais dos talhões. Selecione os disponíveis para criar plantios ou dividir um talhão.",
+  planejamento: "Planejamento: todos os plantios da safra e ciclo, sobre o mapa base de referência. Crie plantios ou edite os desenhos existentes.",
+  executado: "Executado: somente plantios iniciados ou finalizados da safra e ciclo. Consulte ou edite os desenhos permitidos.",
+};
 
 function Choice({ label, value, onChange, items, name, disabled = false }) {
   return <FormControl size="small" fullWidth disabled={disabled}>
@@ -64,10 +72,13 @@ function PlannerWorkspace() {
   const { projeto_id, safra_id, ciclo_id } = filters;
   const ready = Boolean(projeto_id && safra_id && ciclo_id);
   const projeto = catalog.projetos.find(p => p.id === projeto_id);
-  const visiblePlantios = useMemo(() => mode === "executado" ? plantios.filter(p => p.inicializado_plantio || p.finalizado_plantio || p.finalizado_colheita) : plantios, [plantios, mode]);
+  const visiblePlantios = useMemo(() => mode === "base" ? [] : mode === "executado" ? plantios.filter(p => p.inicializado_plantio || p.finalizado_plantio || p.finalizado_colheita) : plantios, [plantios, mode]);
   const active = visiblePlantios.find(p => p.id === activeId);
-  const selectedRows = base.filter(t => selected.includes(t.id));
   const occupied = useMemo(() => new Set(plantios.flatMap(p => [p.talhao_id, p.talhao_origem_id].filter(Boolean))), [plantios]);
+  const selectableIds = useMemo(() => base.filter(t => !occupied.has(t.id) && toPath(t.map_geo_points).length >= 3).map(t => t.id), [base, occupied]);
+  const selectableSet = useMemo(() => new Set(selectableIds), [selectableIds]);
+  const selectedRows = base.filter(t => selected.includes(t.id) && selectableSet.has(t.id));
+  const allSelected = selectableIds.length > 0 && selectedRows.length === selectableIds.length;
   const selectedArea = selectedRows.reduce((sum, t) => sum + Number(t.area_total || 0), 0);
   const isWorking = Boolean(edit || cut || dialog || saving);
 
@@ -121,10 +132,16 @@ function PlannerWorkspace() {
   const select = id => {
     if (isWorking || loadingPlantios || plantiosFailed || mode === "executado") return;
     if (occupied.has(id)) { setNotice("Talhão com plantio ou subdivisão neste ciclo. Consulte os plantios na lista."); return; }
+    if (!selectableSet.has(id)) return;
     setSelected(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
     setActiveId(null);
   };
-  const selectPlantio = id => { if (!isWorking && !loadingPlantios && !plantiosFailed) { setActiveId(id); setSelected([]); } };
+  const toggleAll = () => {
+    if (isWorking || loadingPlantios || plantiosFailed || mode === "executado") return;
+    setSelected(allSelected ? [] : [...selectableIds]);
+    setActiveId(null);
+  };
+  const selectPlantio = id => { if (mode !== "base" && !isWorking && !loadingPlantios && !plantiosFailed) { setActiveId(id); setSelected([]); } };
   const refreshPlantios = () => { setLoadingPlantios(ready); setRevision(v => v+1); };
   const refresh = () => {
     setError("");
@@ -145,7 +162,7 @@ function PlannerWorkspace() {
   };
   const setEntry = (id, patch) => setEntries(old => old.map(e => e.talhao_id === id ? { ...e, ...patch } : e));
   const applyVariety = () => setEntries(old => old.map(e => ({ ...e, cultura_id: culture, variedade_id: variety })));
-  const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id, area_planejamento_plantio })) }), "Plantios cadastrados com sucesso.", () => setDialog(false));
+  const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id, area_planejamento_plantio })) }), Plantios cadastrados com sucesso.", () => { setDialog(false); setMode("planejamento"); });
 
   const beginEdit = () => {
     if (!active) return;
@@ -160,7 +177,7 @@ function PlannerWorkspace() {
   };
   const saveEdit = () => run(() => plannerApi.edit(active.id, { map_geo_points: toPoints(editPath), modificado: active.modificado, area_mode: areaMode }), "Desenho atualizado. Proteção da geometria marcada.", () => setEdit(null));
   const startCut = () => {
-    setMode("planejamento"); setCut({ ...emptyCut, talhao_id: selected[0] }); setPreview([]); setParts([]);
+    setMode("planejamento"); setCut({ ...emptyCut, talhao_id: selectedRows[0].id }); setPreview([]); setParts([]);
   };
   const clearCut = () => { setCut(null); setPreview([]); setParts([]); };
   const lines = cut ? [...cut.lines, ...(cut.current.length >= 2 ? [cut.current] : [])] : [];
@@ -209,7 +226,7 @@ function PlannerWorkspace() {
           <Chip label={"Área base: "+formatArea(areaTotal)} /><Chip label={loadingPlantios ? "Planejada: consultando..." : plantiosFailed ? "Planejada: indisponível" : "Planejada: "+formatArea(planned)} color="primary" variant="outlined" />
           <Chip label={loadingPlantios ? "Plantada: consultando..." : plantiosFailed ? "Plantada: indisponível" : "Plantada: "+formatArea(actual)} color="success" variant="outlined" />
         </Stack>
-        {!ready && <Alert severity="info" sx={{mb:1}}>Selecione safra e ciclo para cadastrar ou consultar plantios.</Alert>}
+        <Typography variant="body2" color="text.secondary" sx={{mb:1}}>{modeHelp[mode]}{!ready && " Selecione safra e ciclo para cadastrar ou consultar plantios."}</Typography>
         <WorkspaceLayout>
           <Paper variant="outlined" sx={{overflow:"hidden", height:"var(--planner-map-height)", minWidth:0}}>
             <PlannerMap key={projeto_id} base={base} plantios={plantios} projeto={projeto} mode={mode} loadingPlantios={loadingPlantios} selection={selected} onSelect={select}
@@ -247,23 +264,34 @@ function PlannerWorkspace() {
               <Button variant="contained" disabled={saving || !parts.length || parts.some(p=>!p.variedade_id || !p.id_talhao || String(projeto.id_d).length+p.id_talhao.length>10)} onClick={confirmSplit}>Confirmar divisão</Button>
               <Button disabled={saving} onClick={clearCut}>Cancelar</Button>
             </Stack> : <Stack spacing={1}>
+              {mode !== "executado" && <>
               <Typography variant="h5" fontWeight="bold">Talhões do projeto ({base.length})</Typography>
-              <Typography color="text.secondary" sx={{fontWeight:600}}>{selected.length} selecionados · {formatArea(selectedArea)}</Typography>
+              <Typography color="text.secondary" sx={{fontWeight:600}}>{selectedRows.length} selecionados · {formatArea(selectedArea)}</Typography>
+              <Button variant="outlined" fullWidth onClick={toggleAll}
+                disabled={plantiosFailed || isWorking || !selectableIds.length}
+                startIcon={allSelected ? <CheckBoxOutlinedIcon /> : selectedRows.length ? <IndeterminateCheckBoxOutlinedIcon /> : <CheckBoxOutlineBlankIcon />}>
+                {allSelected ? "Desmarcar todos" : `Selecionar todos (${selectableIds.length})`}
+              </Button>
               <Button variant="contained" onClick={startCreate} disabled={plantiosFailed || !ready || !validSelected || !catalog.permissions.create || mode==="executado"}>Novo plantio</Button>
-              <Button variant="outlined" onClick={startCut} disabled={plantiosFailed || !ready || selected.length!==1 || !validSelected || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
+              <Button variant="outlined" onClick={startCut} disabled={plantiosFailed || !ready || selectedRows.length!==1 || !validSelected || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
+              {selectableIds.length < base.length && <Typography variant="caption" color="text.secondary">{selectableIds.length} disponíveis para seleção. Talhões ocupados ou sem polígono ficam de fora.</Typography>}
               <Divider />
               {base.map(t => <Box key={t.id} sx={{display:"flex",alignItems:"center",gap:1, py:.75, px:.5, borderRadius:1, border:"1px solid", borderColor:selected.includes(t.id)?"primary.main":"transparent", bgcolor:selected.includes(t.id)?"action.selected":"transparent"}}>
                 <Checkbox size="small" checked={selected.includes(t.id)} disabled={plantiosFailed || occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3} onChange={()=>select(t.id)} />
                 <Box sx={{flex:1}}><Typography fontWeight="bold">{t.id_talhao}</Typography><Typography variant="caption" color="text.secondary">{formatArea(t.area_total)}{toPath(t.map_geo_points).length<3 ? " · Sem polígono" : occupied.has(t.id) ? " · Planejado" : ""}</Typography></Box>
               </Box>)}
-              <Divider />
+              </>}
+              {mode !== "base" && <>
+              {mode !== "executado" && <Divider />}
               <Typography variant="h5" fontWeight="bold">{mode === "executado" ? "Plantios executados" : "Plantios"} ({visiblePlantios.length})</Typography>
+              {!plantiosFailed && visiblePlantios.length === 0 && <Alert severity="info">{!ready ? "Selecione a safra e o ciclo." : mode === "executado" ? "Nenhum plantio iniciado ou finalizado nesta safra e ciclo." : "Nenhum plantio cadastrado nesta safra e ciclo. Selecione talhões disponíveis para começar."}</Alert>}
               {mode === "executado" && <Typography variant="caption" color="text.secondary">Somente plantios iniciados ou finalizados nesta safra e ciclo.</Typography>}
               {visiblePlantios.map(p=><Box key={p.id} onClick={()=>selectPlantio(p.id)} sx={{p:1,cursor:"pointer",border:"1px solid",borderColor:activeId===p.id?"primary.main":"divider",bgcolor:activeId===p.id?"action.selected":"transparent",borderRadius:1}}>
                 <Typography fontWeight="medium">{p.id_talhao} · {p.cultura || "Sem cultura"}</Typography>
                 <Typography variant="caption" color="text.secondary">{p.variedade || "Sem variedade"} · {formatArea(p.area_planejamento_plantio)}{p.farmbox_update_geometry ? "" : " · Geometria local"}</Typography>
               </Box>)}
               {active && <Button variant="contained" onClick={beginEdit} disabled={!catalog.permissions.edit || active.finalizado_colheita || toPath(active.map_geo_points).length<3}>Editar desenho de {active.id_talhao}</Button>}
+              </>}
             </Stack>}
             {saving && <CircularProgress size={24} sx={{mt:2}}/>}
           </Paper>

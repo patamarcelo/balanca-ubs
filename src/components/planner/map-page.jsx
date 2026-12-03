@@ -134,6 +134,7 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
   if (loadError) return <Alert severity="error">Não foi possível carregar o Google Maps.</Alert>;
   if (!isLoaded) return <MapLoading label="Carregando Google Maps..." />;
   const displayed = mode === "executado" ? plantios.filter(p => p.inicializado_plantio || p.finalizado_plantio || p.finalizado_colheita) : mode === "base" ? [] : plantios;
+  const coveredBase = new Set(displayed.flatMap(row => [row.talhao_id, row.talhao_origem_id].filter(Boolean)));
   return <Box sx={{ position:"relative", height:"100%", width:"100%" }} aria-busy={!tilesReady && !slowTiles}>
     <GoogleMap mapContainerStyle={mapStyle} center={initialCenter} zoom={13}
     onLoad={setMap} onUnmount={() => setMap(null)} options={mapOptions}
@@ -144,8 +145,9 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
       if (path.length < 3) return null;
       const selected = selection.includes(t.id);
       return <PolygonF key={"base-" + t.id} path={path}
-        options={{ fillColor: selected ? "#7bc8ff" : "#c0c6ce", fillOpacity: selected ? .4 : .14,
-          strokeColor: selected ? "#64b5f6" : "#fff", strokeWeight: selected ? 3 : 1.5, clickable: !edit && !cut, zIndex: 1 }}
+        options={{ fillColor: selected ? "#7bc8ff" : "#c0c6ce", fillOpacity: selected ? .4 : mode === "base" ? .14 : mode === "planejamento" ? .06 : 0,
+          strokeColor: selected ? "#64b5f6" : mode === "base" ? "#fff" : "#cbd5e1", strokeOpacity: mode === "executado" ? .35 : 1,
+          strokeWeight: selected ? 3 : mode === "base" ? 1.5 : 1, clickable: mode !== "executado" && !edit && !cut, zIndex: 1 }}
         onClick={() => onSelect(t.id)} />;
     })}
     {displayed.map(p => {
@@ -157,11 +159,19 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
         strokeWeight: activePlantio === p.id ? 4 : 2, clickable: !edit && !cut, zIndex: 5,
       }} onClick={() => onPlantio(p.id)} />;
     })}
-    {!cut && !edit && base.map(t => {
+    {!cut && !edit && mode !== "executado" && base.map(t => {
+      if (coveredBase.has(t.id) || toPath(t.map_geo_points).length < 3) return null;
       const pos = centerOf(t);
       if (!pos) return null;
       return <MarkerF key={"label-"+t.id} position={pos} label={{ text: t.id_talhao, color: "#fff", fontWeight: "bold", fontSize: "12px" }}
         icon={{ path: window.google.maps.SymbolPath.CIRCLE, scale: 0 }} onClick={() => onSelect(t.id)} />;
+    })}
+    {!cut && !edit && displayed.map(row => {
+      const position = centerOf(row);
+      if (!position || toPath(row.map_geo_points).length < 3) return null;
+      return <OverlayViewF key={"plantio-label-"+row.id} position={position} mapPaneName="floatPane">
+        <Box sx={{transform:"translate(-50%,-50%)",whiteSpace:"nowrap",color:"#fff",bgcolor:"rgba(19,43,61,.85)",px:.75,py:.25,borderRadius:1,fontSize:12,fontWeight:700,pointerEvents:"none"}}>{row.id_talhao}</Box>
+      </OverlayViewF>;
     })}
     {edit && <EditablePolygon key={edit.key} initialPath={edit.path} onChange={onEditPath} />}
     {cut && [...cut.lines, cut.current].filter(l => l.length).map((path,i) =>
