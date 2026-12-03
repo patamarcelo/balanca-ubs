@@ -268,7 +268,7 @@ function PlannerWorkspace() {
   };
   const setEntry = (id, patch) => setEntries(old => old.map(e => e.talhao_id === id ? { ...e, ...patch } : e));
   const applyVariety = () => setEntries(old => old.map(e => ({ ...e, cultura_id: culture, variedade_id: variety })));
-  const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id, area_planejamento_plantio })) }), "Plantios cadastrados com sucesso.", () => { setDialog(false); setMode("planejamento"); });
+  const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id: variedade_id || null, area_planejamento_plantio })) }), "Plantios cadastrados com sucesso.", () => { setDialog(false); setMode("planejamento"); });
 
   const beginEdit = () => {
     if (!active || isWorking || !catalog.permissions.edit || active.finalizado_colheita || loadingPlantios || plantiosFailed) return;
@@ -371,9 +371,9 @@ function PlannerWorkspace() {
   const validSelected = !hasFilters && selectedRows.length && selectedRows.every(t => toPath(t.map_geo_points).length >= 3);
 
   const variants = id => catalog.variedades.filter(v => v.cultura_id === id);
-  const varietyFields = (row, patch) => <Stack direction="row" spacing={1}>
-    <Choice label="Cultura" name="cultura" items={catalog.culturas} value={row.cultura_id} onChange={v => patch({ cultura_id:v, variedade_id:"" })} disabled={saving} />
-    <Choice label="Variedade" name="variedade" items={variants(row.cultura_id)} value={row.variedade_id} onChange={v => patch({variedade_id:v})} disabled={saving || !row.cultura_id} />
+  const varietyFields = (row, patch, optional = false) => <Stack direction="row" spacing={1}>
+    <Choice label="Cultura" name="cultura" emptyLabel={optional ? "Sem Cultura" : "Selecionar"} showEmpty={optional} items={catalog.culturas} value={row.cultura_id} onChange={v => patch({ cultura_id:v, variedade_id:"" })} disabled={saving} />
+    <Choice label="Variedade" name="variedade" emptyLabel={optional ? "Sem Variedade" : "Selecionar"} showEmpty={optional} items={variants(row.cultura_id)} value={row.variedade_id} onChange={v => patch({variedade_id:v})} disabled={saving || !row.cultura_id} />
   </Stack>;
   return <Box sx={{ p: { xs: 1, md: 1 }, minWidth: 0, bgcolor: theme=>theme.palette.mode==="dark"?"#102536":theme.palette.background.default, color: "text.primary", border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
     <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} gap={1}>
@@ -582,12 +582,12 @@ function PlannerWorkspace() {
         {error && <Alert severity="error" sx={{mb:2}}>{error}</Alert>}
         <Stack spacing={2} pt={1}>
           <Stack direction={{xs:"column",md:"row"}} spacing={1}>
-            <Choice label="Cultura em lote" name="cultura" items={catalog.culturas} value={culture} onChange={v=>{setCulture(v);setVariety("");}} disabled={saving}/>
-            <Choice label="Variedade em lote" name="variedade" items={variants(culture)} value={variety} onChange={setVariety} disabled={saving || !culture}/>
-            <Button onClick={applyVariety} disabled={saving || !variety}>Aplicar a todos</Button>
+            <Choice label="Cultura em lote" name="cultura" emptyLabel="Sem Cultura" showEmpty items={catalog.culturas} value={culture} onChange={v=>{setCulture(v);setVariety("");}} disabled={saving}/>
+            <Choice label="Variedade em lote" name="variedade" emptyLabel="Sem Variedade" showEmpty items={variants(culture)} value={variety} onChange={setVariety} disabled={saving || !culture}/>
+            <Button onClick={applyVariety} disabled={saving || (!!culture && !variety)}>Aplicar a todos</Button>
           </Stack>
           {entries.map(e=><Box key={e.talhao_id} sx={{display:"grid",gridTemplateColumns:{xs:"1fr",md:"80px 1fr 140px"},alignItems:"center",gap:1}}>
-            <Typography fontWeight="bold">{e.name}</Typography>{varietyFields(e,patch=>setEntry(e.talhao_id,patch))}
+            <Typography fontWeight="bold">{e.name}</Typography>{varietyFields(e,patch=>setEntry(e.talhao_id,patch),true)}
             <TextField label="Área (ha)" size="small" type="number" inputProps={{min:0.01,step:0.01}} value={e.area_planejamento_plantio} disabled={saving}
               onChange={event=>setEntry(e.talhao_id,{area_planejamento_plantio:event.target.value})}/>
           </Box>)}
@@ -595,7 +595,7 @@ function PlannerWorkspace() {
         </Stack>
       </DialogContent>
       <DialogActions><Button disabled={saving} onClick={()=>setDialog(false)}>Cancelar</Button>
-        <Button variant="contained" disabled={saving || !entries.length || entries.some(e=>!e.variedade_id || !(Number(e.area_planejamento_plantio)>0))} onClick={create}>Criar plantios</Button></DialogActions>
+        <Button variant="contained" disabled={saving || !entries.length || entries.some(e=>(!!e.cultura_id && !e.variedade_id) || !(Number(e.area_planejamento_plantio)>0))} onClick={create}>Criar plantios</Button></DialogActions>
     </Dialog>
   </Box>;
 }
