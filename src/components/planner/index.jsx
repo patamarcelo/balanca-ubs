@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider, useTheme } from "@mui/material/styles";
 import CheckBoxOutlinedIcon from "@mui/icons-material/CheckBoxOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
 import IndeterminateCheckBoxOutlinedIcon from "@mui/icons-material/IndeterminateCheckBoxOutlined";
 import { createPlannerTheme } from "./theme";
-import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Divider, FormControl, InputLabel,
+import { Alert, Box, Button, ButtonBase, Checkbox, Collapse, CircularProgress, Divider, FormControl, InputLabel,
   MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
   Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
 import { plannerApi, errorMessage } from "./api";
@@ -108,6 +109,7 @@ function PlannerWorkspace() {
   const [selected, setSelected] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [mode, setMode] = useState("planejamento");
+  const [controlsExpanded, setControlsExpanded] = useState(true);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [loadingBase, setLoadingBase] = useState(false);
   const [loadingPlantios, setLoadingPlantios] = useState(false);
@@ -302,8 +304,24 @@ function PlannerWorkspace() {
         onClick={catalogFailed ? () => setCatalogRevision(v => v+1) : refresh}>{catalogFailed ? "Tentar novamente" : "Atualizar"}</Button>
     </Stack>
     <WorkspaceLayout>
-      <Paper variant="outlined" sx={{gridArea:"controls",p:1.25,minWidth:0,minHeight:0,overflowY:{lg:"auto"},maxHeight:{lg:"calc(var(--planner-map-height) * .65)"},bgcolor:"background.paper"}}>
-        <Stack spacing={1.25}>
+      <Paper variant="outlined" sx={{gridArea:"controls",minWidth:0,minHeight:0,overflow:"hidden",display:"flex",flexDirection:"column",
+        maxHeight:{lg:"calc(var(--planner-map-height) * .65)"},bgcolor:"background.paper"}}>
+        <ButtonBase onClick={()=>setControlsExpanded(open=>!open)} aria-expanded={controlsExpanded} aria-controls="planner-filter-panel"
+          sx={{width:"100%",px:1.25,py:.75,display:"flex",justifyContent:"space-between",gap:1,textAlign:"left",flexShrink:0,
+            "&:hover":{bgcolor:"action.hover"},"&.Mui-focusVisible":{outline:"2px solid",outlineColor:"primary.main",outlineOffset:-2}}}>
+          <Box sx={{minWidth:0,flex:1}}>
+            <Typography variant="body2" fontWeight="bold">Filtros e indicadores</Typography>
+            {!controlsExpanded && <Typography variant="caption" color="text.secondary" display="block" noWrap>
+              {[projeto?.nome?.replace(/^Projeto\s+/i,""),catalog.safras.find(row=>row.id===safra_id)?.safra,
+                ciclo_id ? "Ciclo "+(catalog.ciclos.find(row=>row.id===ciclo_id)?.ciclo || "") : "",
+                {base:"Mapa base",planejamento:"Planejamento",executado:"Executado"}[mode],
+                hasFilters ? "Filtro ativo" : ""].filter(Boolean).join(" · ")}
+            </Typography>}
+          </Box>
+          <ExpandMoreRoundedIcon sx={{flexShrink:0,transform:controlsExpanded?"rotate(180deg)":"rotate(0deg)",transition:"transform 180ms"}} />
+        </ButtonBase>
+        <Collapse in={controlsExpanded} timeout={180} sx={{minHeight:0,flexShrink:1,"&.MuiCollapse-entered":{overflowY:"auto"}}}>
+          <Stack id="planner-filter-panel" spacing={1} sx={{px:1.25,pb:1.25,pt:.5}}>
     {loadingCatalog ? <CatalogSkeleton /> : <Box sx={{ display:"grid", gridTemplateColumns:"repeat(2,minmax(0,1fr))", gap: 1, pt:.5 }}>
       <Box sx={{gridColumn:"1 / -1"}}><Choice label="Projeto" name="nome" formatLabel={value => String(value || "").replace(/^Projeto\s+/i, "").trim() || value} items={catalog.projetos} value={projeto_id} onChange={v => chooseFilter("projeto_id",v)} disabled={isWorking} /></Box>
       <Choice label="Safra" name="safra" items={catalog.safras} value={safra_id} onChange={v => chooseFilter("safra_id",v)} disabled={isWorking} />
@@ -313,18 +331,22 @@ function PlannerWorkspace() {
         <Choice label="Variedade" name="nome" items={availableVarieties} value={effectiveVariety} onChange={changeVarietyFilter} emptyLabel="Todas" showEmpty disabled={isWorking||!ready||loadingPlantios||plantiosFailed||!availableVarieties.length}/>
       </>}
     </Box>}
-        {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
-        {notice && <Alert severity="info" onClose={() => setNotice("")}>{notice}</Alert>}
         {!loadingCatalog && !catalogFailed && projeto_id && !baseFailed && <>
           <ToggleButtonGroup exclusive fullWidth size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); setSelected([]);setActiveId(null);if(v==="base"){setCultureFilter("");setVarietyFilter("");}}}}>
             <ToggleButton value="base">Mapa base</ToggleButton><ToggleButton value="planejamento">Planejamento</ToggleButton><ToggleButton value="executado">Executado</ToggleButton>
           </ToggleButtonGroup>
-          <Box sx={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:.75,
-            "& .MuiChip-root":{width:"100%",height:27,justifyContent:"flex-start",fontSize:11},
-            "& .MuiChip-label":{px:1}}}>
-          <Chip label={"Área base: "+formatArea(areaTotal)} /><Chip label={loadingPlantios ? "Planejada: consultando..." : plantiosFailed ? "Planejada: indisponível" : "Planejada: "+formatArea(planned)} color="primary" variant="outlined" />
-          <Chip label={loadingPlantios ? "Executado: consultando..." : plantiosFailed ? "Executado: indisponível" : "Executado: "+formatArea(actual)} color="success" variant="outlined" />
-          <Chip label={loadingPlantios ? "Falta plantar: consultando..." : plantiosFailed ? "Falta plantar: indisponível" : "Falta plantar: "+formatArea(remaining)} variant="outlined" sx={{color:"text.primary",borderColor:"divider"}} />
+          <Box sx={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:.5}}>
+            {[
+              ["Área base",formatArea(areaTotal),"text.primary"],
+              ["Planejada",loadingPlantios?"...":plantiosFailed?"—":formatArea(planned),"primary.main"],
+              ["Executado",loadingPlantios?"...":plantiosFailed?"—":formatArea(actual),"success.main"],
+              ["Falta plantar",loadingPlantios?"...":plantiosFailed?"—":formatArea(remaining),"text.primary"],
+            ].map(([label,value,color])=><Box key={label} title={label+": "+(value==="..."?"Consultando":value==="—"?"Indisponível":value)}
+              sx={{minWidth:0,border:"1px solid",borderColor:"divider",borderRadius:0,px:.4,py:.5,textAlign:"center",bgcolor:"background.default"}}>
+              <Typography component="div" sx={{fontSize:10,lineHeight:1.25,color:"text.secondary",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{label}</Typography>
+              <Typography component="div" sx={{fontSize:"clamp(9px,.7vw,11px)",lineHeight:1.5,fontWeight:700,color,fontVariantNumeric:"tabular-nums",
+                overflowWrap:"anywhere"}}>{value}</Typography>
+            </Box>)}
           </Box>
           <Box sx={{display:"grid",gridTemplateColumns:"1fr 1fr 1.4fr",gap:.75}}>
           {[["kml","Exportar KML com cores de execução",faPlane],["pdf","Exportar PDF do mapa",faFilePdf],["table","Exportar PDF com tabela dos talhões",faFilePdf]].map(([kind,label,icon])=>
@@ -333,7 +355,12 @@ function PlannerWorkspace() {
           </Box>
           <Typography variant="caption" color="text.secondary">{!ready?"Selecione safra e ciclo para consultar plantios.":mode==="executado"?"Branco: a plantar ou sem cultura/variedade. Tom claro: em plantio. Cor original: concluído.":mode==="base"?"Contornos e áreas oficiais dos talhões.":"Plantios da safra e ciclo selecionados."}{hasFilters && ` ${visiblePlantios.length} de ${plantios.length} plantios. Totais e exportações filtrados.`}</Typography>
         </>}
-        </Stack>
+          </Stack>
+        </Collapse>
+        {(error || notice) && <Stack spacing={.5} sx={{px:1.25,pb:1,minHeight:0,overflowY:"auto"}}>
+          {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
+          {notice && <Alert severity="info" onClose={() => setNotice("")}>{notice}</Alert>}
+        </Stack>}
       </Paper>
           <Paper variant="outlined" sx={{gridArea:"map",position:"relative",overflow:"hidden",height:{xs:"var(--planner-map-height)",lg:"100%"},minHeight:0,minWidth:0}}>
             {loadingCatalog || loadingBase ? <MapLoading label={loadingCatalog?"Carregando opções...":"Carregando talhões do projeto..."} /> : catalogFailed || baseFailed || !projeto_id ? <Box sx={{height:"100%",display:"grid",placeItems:"center",p:2}}><Typography color="text.secondary" textAlign="center">{catalogFailed?"Não foi possível carregar as opções.":baseFailed?"Não foi possível consultar o mapa base. Clique em Atualizar.":"Selecione um projeto para visualizar o mapa."}</Typography></Box> : <>

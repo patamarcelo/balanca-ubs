@@ -8,7 +8,7 @@ import { PlotLabel } from "./plot-label";
 
 const mapStyle = { width: "100%", height: "100%" };
 const fallbackCenter = { lat: -5, lng: -48 };
-const options = { mapTypeId: "satellite", streetViewControl: false, fullscreenControl: true, clickableIcons: false };
+const options = { mapTypeId: "satellite", mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false };
 
 function centerOf(row) {
   const center = row.map_centro_id;
