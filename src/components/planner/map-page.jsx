@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { GoogleMap, PolygonF, PolylineF, MarkerF, useJsApiLoader } from "@react-google-maps/api";
-import { Alert, Box, CircularProgress } from "@mui/material";
+import { Alert, Box } from "@mui/material";
+import { MapLoading } from "./loading";
 import { toPath } from "./geometry";
 
-const mapStyle = { width: "100%", height: "100%", minHeight: 520 };
+const mapStyle = { width: "100%", height: "100%" };
 const fallbackCenter = { lat: -5, lng: -48 };
 const options = { mapTypeId: "satellite", streetViewControl: false, fullscreenControl: true, clickableIcons: false };
 
@@ -44,8 +45,17 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
   edit, onEditPath, cut, onCutPoint, preview }) {
   const { isLoaded, loadError } = useJsApiLoader({ id: "google-map-script", googleMapsApiKey: process.env.REACT_APP_GOOGLE_MAPS_KEY });
   const [map, setMap] = useState(null);
+  const [tilesReady, setTilesReady] = useState(false);
+  const [slowTiles, setSlowTiles] = useState(false);
+  const viewportReady = useRef(false);
+  const initialCenter = useMemo(() => centerOf(projeto || {}) || fallbackCenter, [projeto]);
+  const cutting = Boolean(cut);
+  const mapOptions = useMemo(() => ({ ...options, draggableCursor: cutting ? "crosshair" : undefined }), [cutting]);
   useEffect(() => {
     if (!map || !isLoaded) return;
+    viewportReady.current = false;
+    setTilesReady(false);
+    setSlowTiles(false);
     const bounds = new window.google.maps.LatLngBounds();
     const rows = base.length ? base : plantios;
     rows.forEach(r => toPath(r.map_geo_points).forEach(p => bounds.extend(p)));
@@ -55,12 +65,18 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
       if (center) map.setCenter(center);
       map.setZoom(Number(projeto?.map_zoom) || 13);
     }
-  }, [map, isLoaded, projeto?.id, base, plantios]); // data refresh and project changes only
+    viewportReady.current = true;
+    // Avoid leaving a loader over an otherwise usable map indefinitely.
+    const timer = window.setTimeout(() => setSlowTiles(true), 15000);
+    return () => { viewportReady.current = false; window.clearTimeout(timer); };
+  }, [map, isLoaded, projeto, base, plantios]);
   if (loadError) return <Alert severity="error">Não foi possível carregar o Google Maps.</Alert>;
-  if (!isLoaded) return <Box sx={{ minHeight: 520, display: "grid", placeItems: "center" }}><CircularProgress /></Box>;
+  if (!isLoaded) return <MapLoading label="Carregando Google Maps..." />;
   const displayed = mode === "executado" ? plantios.filter(p => p.inicializado_plantio || p.finalizado_plantio || p.finalizado_colheita) : mode === "base" ? [] : plantios;
-  return <GoogleMap mapContainerStyle={mapStyle} center={centerOf(projeto || {}) || fallbackCenter} zoom={13}
-    onLoad={setMap} onUnmount={() => setMap(null)} options={{ ...options, draggableCursor: cut ? "crosshair" : undefined }}
+  return <Box sx={{ position:"relative", height:"100%", width:"100%" }} aria-busy={!tilesReady && !slowTiles}>
+    <GoogleMap mapContainerStyle={mapStyle} center={initialCenter} zoom={13}
+    onLoad={setMap} onUnmount={() => setMap(null)} options={mapOptions}
+    onTilesLoaded={() => { if (viewportReady.current) setTilesReady(true); }}
     onClick={e => cut && e.latLng && onCutPoint({ lat: e.latLng.lat(), lng: e.latLng.lng() })}>
     {base.map(t => {
       const path = toPath(t.map_geo_points);
@@ -93,5 +109,10 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
       options={{ fillColor: ["#44a66c","#e1b84f","#4f9fc9","#ba80c7"][i%4], fillOpacity: .6, strokeColor: "#fff", strokeWeight: 2, clickable: false, zIndex: 20 }} />)}
     {preview.map((p,i) => centerOf(p) && <MarkerF key={"preview-marker-"+i} position={centerOf(p)}
       label={{ text: String(i+1), fontWeight: "bold", color: "#fff" }} icon={{ path: window.google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: "#244c3a", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 1 }} />)}
-  </GoogleMap>;
+    </GoogleMap>
+    {!tilesReady && !slowTiles && <MapLoading overlay label="Plotando talhões e carregando imagem de satélite..." />}
+    {!tilesReady && slowTiles && <Alert severity="info" sx={{position:"absolute", bottom:40, left:12, right:12, zIndex:2, pointerEvents:"none"}}>
+      A imagem de satélite está demorando para carregar. O mapa continua disponível.
+    </Alert>}
+  </Box>;
 }

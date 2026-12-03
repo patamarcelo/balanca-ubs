@@ -6,6 +6,7 @@ import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Divider, FormCont
   Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
 import { plannerApi, errorMessage } from "./api";
 import PlannerMap from "./map-page";
+import { CatalogSkeleton, WorkspaceSkeleton, WorkspaceLayout } from "./loading";
 import { formatArea, suggestName, toPath, toPoints } from "./geometry";
 
 const empty = { projetos: [], safras: [], ciclos: [], culturas: [], variedades: [], permissions: {} };
@@ -36,7 +37,10 @@ function PlannerWorkspace() {
   const [selected, setSelected] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [mode, setMode] = useState("planejamento");
-  const [loading, setLoading] = useState(true);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [loadingData, setLoadingData] = useState(false);
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const [catalogRevision, setCatalogRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -63,27 +67,31 @@ function PlannerWorkspace() {
 
   useEffect(() => {
     let alive = true;
+    setLoadingCatalog(true); setCatalogFailed(false); setError("");
     plannerApi.options().then(data => {
-      if (!alive) return;
-      setCatalog(data);
-      setLoading(false);
-    }).catch(e => { if (alive) { setError(errorMessage(e)); setLoading(false); } });
+      if (alive) setCatalog(data);
+    }).catch(e => {
+      if (alive) { setCatalogFailed(true); setError(errorMessage(e)); }
+    }).finally(() => { if (alive) setLoadingCatalog(false); });
     return () => { alive = false; };
-  }, []);
+  }, [catalogRevision]);
   useEffect(() => {
     const seq = ++generation.current;
     setBase([]); setPlantios([]); setSelected([]); setActiveId(null);
-    if (!projeto_id) return;
-    setLoading(true); setError("");
+    if (!projeto_id) { setLoadingData(false); return; }
+    setLoadingData(true); setError("");
     Promise.all([plannerApi.base(projeto_id), ready ? plannerApi.plantios({ projeto_id, safra_id, ciclo_id }) : Promise.resolve({ plantios: [] })])
       .then(([b,p]) => { if (seq === generation.current) { setBase(b.talhoes); setPlantios(p.plantios); } })
       .catch(e => { if (seq === generation.current) setError(errorMessage(e)); })
-      .finally(() => { if (seq === generation.current) setLoading(false); });
+      .finally(() => { if (seq === generation.current) setLoadingData(false); });
     return () => { generation.current++; };
   }, [projeto_id, safra_id, ciclo_id, ready, revision]);
 
   const chooseFilter = (key, value) => {
-    setError(""); setNotice(""); setFilters(old => ({ ...old, [key]: value }));
+    if (filters[key] === value) return;
+    setError(""); setNotice("");
+    setLoadingData(Boolean(key === "projeto_id" ? value : projeto_id));
+    setFilters(old => ({ ...old, [key]: value }));
   };
   const select = id => {
     if (isWorking || mode === "executado") return;
@@ -92,7 +100,7 @@ function PlannerWorkspace() {
     setActiveId(null);
   };
   const selectPlantio = id => { if (!isWorking) { setActiveId(id); setSelected([]); } };
-  const refresh = () => setRevision(v => v+1);
+  const refresh = () => { setLoadingData(true); setRevision(v => v+1); };
   const run = async (operation, success, close) => {
     setSaving(true); setError(""); setNotice("");
     try {
@@ -152,16 +160,17 @@ function PlannerWorkspace() {
     <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
       <Box><Typography variant="h4" fontWeight="bold">Planejamento de Safra</Typography>
         <Typography color="text.secondary">Mapa base, plantios e subdivisões</Typography></Box>
-      <Button variant="outlined" disabled={isWorking || loading || !projeto_id} onClick={refresh}>Atualizar</Button>
+      <Button variant="outlined" disabled={isWorking || loadingCatalog || loadingData || (!projeto_id && !catalogFailed)}
+        onClick={catalogFailed ? () => setCatalogRevision(v => v+1) : refresh}>{catalogFailed ? "Tentar novamente" : "Atualizar"}</Button>
     </Stack>
-    <Box sx={{ display:"grid", gridTemplateColumns:{xs:"1fr",md:"2fr 1fr 1fr"}, gap: 1, mb: 2 }}>
+    {loadingCatalog ? <CatalogSkeleton /> : <Box sx={{ display:"grid", gridTemplateColumns:{xs:"1fr",md:"2fr 1fr 1fr"}, gap: 1, mb: 2 }}>
       <Choice label="Projeto" name="nome" items={catalog.projetos} value={projeto_id} onChange={v => chooseFilter("projeto_id",v)} disabled={isWorking} />
       <Choice label="Safra" name="safra" items={catalog.safras} value={safra_id} onChange={v => chooseFilter("safra_id",v)} disabled={isWorking} />
       <Choice label="Ciclo" name="ciclo" items={catalog.ciclos} value={ciclo_id} onChange={v => chooseFilter("ciclo_id",v)} disabled={isWorking} />
-    </Box>
+    </Box>}
     {error && <Alert severity="error" onClose={() => setError("")} sx={{mb:1}}>{error}</Alert>}
     {notice && <Alert severity="info" onClose={() => setNotice("")} sx={{mb:1}}>{notice}</Alert>}
-    {loading ? <Box sx={{p:5,textAlign:"center"}}><CircularProgress /></Box> : !projeto_id ? <Alert severity="info">Selecione um projeto para visualizar seu mapa base.</Alert> :
+    {loadingCatalog || catalogFailed ? null : loadingData ? <WorkspaceSkeleton /> : !projeto_id ? <Alert severity="info">Selecione um projeto para visualizar seu mapa base.</Alert> :
       <>
         <Stack direction="row" flexWrap="wrap" spacing={1} alignItems="center" mb={1}>
           <ToggleButtonGroup exclusive size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); setSelected([]);setActiveId(null);}}}>
@@ -171,13 +180,13 @@ function PlannerWorkspace() {
           <Chip label={"Plantada: "+formatArea(actual)} color="success" variant="outlined" />
         </Stack>
         {!ready && <Alert severity="info" sx={{mb:1}}>Selecione safra e ciclo para cadastrar ou consultar plantios.</Alert>}
-        <Box sx={{ display:"grid", gridTemplateColumns:{xs:"1fr",lg:"minmax(0, 1fr) 340px"}, gap:1, alignItems:"start" }}>
-          <Paper variant="outlined" sx={{overflow:"hidden", minHeight:520}}>
+        <WorkspaceLayout>
+          <Paper variant="outlined" sx={{overflow:"hidden", height:"var(--planner-map-height)", minWidth:0}}>
             <PlannerMap base={base} plantios={plantios} projeto={projeto} mode={mode} selection={selected} onSelect={select}
               activePlantio={activeId} onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
               cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
           </Paper>
-          <Paper variant="outlined" sx={{p:2,maxHeight:720,overflowY:"auto", bgcolor:"background.paper"}}>
+          <Paper variant="outlined" sx={{p:2,minHeight:0,maxHeight:{xs:720,lg:"var(--planner-map-height)"},height:{lg:"var(--planner-map-height)"},boxSizing:"border-box",overflowY:"auto", bgcolor:"background.paper"}}>
             {edit ? <Stack spacing={1}>
               <Typography variant="h5">Editar {active?.id_talhao}</Typography>
               <Alert severity="info">Arraste os vértices, use os pontos intermediários para adicionar e clique com o botão direito sobre um vértice para excluir.</Alert>
@@ -226,7 +235,7 @@ function PlannerWorkspace() {
             </Stack>}
             {saving && <CircularProgress size={24} sx={{mt:2}}/>}
           </Paper>
-        </Box>
+        </WorkspaceLayout>
       </>}
     <Dialog open={dialog} onClose={()=>!saving&&setDialog(false)} maxWidth="md" fullWidth>
       <DialogTitle>Novo planejamento · {entries.length} talhões</DialogTitle>
