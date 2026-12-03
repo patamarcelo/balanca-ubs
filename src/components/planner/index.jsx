@@ -413,19 +413,6 @@ function PlannerWorkspace() {
           <ToggleButtonGroup exclusive fullWidth size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); if(v==="base"||mode==="base"){setSelected([]);setSelectedPlantioIds([]);}if(v==="base"){setCultureFilter([]);setVarietyFilter([]);}}}}>
             <ToggleButton value="base">Mapa base</ToggleButton><ToggleButton value="planejamento">Planejamento</ToggleButton><ToggleButton value="executado">Executado</ToggleButton>
           </ToggleButtonGroup>
-          <Box sx={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:.5}}>
-            {[
-              ["Área base",formatArea(areaTotal),"text.primary"],
-              ["Planejada",loadingPlantios?"...":plantiosFailed?"—":formatArea(planned),"primary.main"],
-              ["Executado",loadingPlantios?"...":plantiosFailed?"—":formatArea(actual),"success.main"],
-              ["Falta plantar",loadingPlantios?"...":plantiosFailed?"—":formatArea(remaining),"text.primary"],
-            ].map(([label,value,color])=><Box key={label} title={label+": "+(value==="..."?"Consultando":value==="—"?"Indisponível":value)}
-              sx={{minWidth:0,border:"1px solid",borderColor:"divider",borderRadius:0,px:.4,py:.5,textAlign:"center",bgcolor:"background.default"}}>
-              <Typography component="div" sx={{fontSize:10,lineHeight:1.25,color:"text.secondary",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{label}</Typography>
-              <Typography component="div" sx={{fontSize:"clamp(9px,.7vw,11px)",lineHeight:1.5,fontWeight:700,color,fontVariantNumeric:"tabular-nums",
-                overflowWrap:"anywhere"}}>{value}</Typography>
-            </Box>)}
-          </Box>
           <Box sx={{display:"grid",gridTemplateColumns:"1fr 1fr 1.4fr",gap:.75}}>
           {[["kml","Exportar KML conforme mapa e seleção",faPlane],["pdf","Exportar PDF do mapa",faFilePdf],["table","Exportar PDF com tabela dos talhões",faFilePdf]].map(([kind,label,icon])=>
             <Tooltip key={kind} title={label}><span style={{display:"flex",minWidth:0}}><Button fullWidth size="small" variant="outlined" disabled={!canExport} onClick={()=>exportFile(kind)}
@@ -445,38 +432,63 @@ function PlannerWorkspace() {
             <PlannerMap key={projeto_id} base={base} plantios={plantios} mapRows={exportData} projeto={projeto} mode={mode} loadingPlantios={loadingPlantios} onSelect={select}
               onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
               cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
-            {active && !isWorking && !loadingPlantios && !plantiosFailed && (canSplitPlantio ||
-              (catalog.permissions.edit && !active.finalizado_colheita && toPath(active.map_geo_points).length>=3)) &&
-              <Stack direction="row" justifyContent="center" gap={1} flexWrap="wrap"
-                sx={{position:"absolute",bottom:36,left:"50%",transform:"translateX(-50%)",zIndex:5,width:"max-content",maxWidth:"calc(100% - 80px)"}}>
-                {catalog.permissions.edit&&!active.finalizado_colheita&&toPath(active.map_geo_points).length>=3&&
-                  <Button variant="contained" onClick={beginEdit} startIcon={<EditOutlinedIcon/>} sx={{boxShadow:5,borderRadius:6}}>Editar desenho de {active.id_talhao}</Button>}
-                {canSplitPlantio&&<Button variant="contained" color="secondary" onClick={()=>startCut(active)} startIcon={<ContentCutOutlinedIcon/>}
-                  sx={{boxShadow:5,borderRadius:6}}>Subdividir {active.id_talhao}</Button>}
-              </Stack>}
-            {!isWorking && !loadingPlantios && !plantiosFailed && mode!=="base" && selectedPlantios.length>1 &&
-              <Paper elevation={6} sx={{position:"absolute",top:12,left:12,zIndex:5,
-                maxWidth:"calc(100% - 24px)",p:1,border:"1px solid",borderColor:"divider",borderRadius:1.5}}>
-                <Stack spacing={.75}>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} flexWrap="wrap">
-                    <Typography role="status" variant="body2" fontWeight={700}>{selectedPlantios.length} talhões selecionados</Typography>
-                    <Button color="error" variant="outlined" size="small" startIcon={<ClearAllRoundedIcon/>}
-                      onClick={()=>setSelectedPlantioIds([])} sx={{whiteSpace:"nowrap",flexShrink:0}}>Limpar seleção</Button>
+            <Stack spacing={.5} sx={{position:"absolute",top:8,left:8,zIndex:5,width:360,
+              maxWidth:"calc(100% - 16px)",pointerEvents:"none"}}>
+              <Paper elevation={4} sx={{p:.5,border:"1px solid",borderColor:"divider",borderRadius:1,
+                bgcolor:"background.paper",backgroundImage:"none"}}>
+                <Box sx={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:.5}}>
+            {[
+              ["Área base",formatArea(areaTotal),"text.primary"],
+              ["Planejada",loadingPlantios?"...":plantiosFailed?"—":formatArea(planned),"primary.main"],
+              ["Executado",loadingPlantios?"...":plantiosFailed?"—":formatArea(actual),"success.main"],
+              ["Falta plantar",loadingPlantios?"...":plantiosFailed?"—":formatArea(remaining),"text.primary"],
+            ].map(([label,value,color])=><Box key={label} title={label+": "+(value==="..."?"Consultando":value==="—"?"Indisponível":value)}
+              sx={{minWidth:0,border:"1px solid",borderColor:"divider",borderRadius:0,px:.4,py:.5,textAlign:"center",bgcolor:"background.default"}}>
+              <Typography component="div" sx={{fontSize:10,lineHeight:1.25,color:"text.secondary",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{label}</Typography>
+              <Typography component="div" sx={{fontSize:"clamp(9px,.7vw,11px)",lineHeight:1.5,fontWeight:700,color,fontVariantNumeric:"tabular-nums",
+                overflowWrap:"anywhere"}}>{value}</Typography>
+            </Box>)}
+          </Box>
+              </Paper>
+              {!isWorking&&!loadingPlantios&&!plantiosFailed&&(mode==="base"?selectedRows.length>0:selectedPlantios.length>0)&&
+                <Paper elevation={4} sx={{p:.65,border:"1px solid",borderColor:"divider",borderRadius:1,
+                  bgcolor:"background.paper",backgroundImage:"none"}}>
+                  <Stack spacing={.5}>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" gap={.5}>
+                      <Typography role="status" variant="caption" fontWeight={700} sx={{minWidth:0}}>
+                        {mode==="base"?
+                          (selectedRows.length===1?selectedRows[0].id_talhao:selectedRows.length+" talhões selecionados"):
+                          (active?active.id_talhao:selectedPlantios.length+" talhões selecionados")}
+                      </Typography>
+                      <Button color="error" variant="outlined" size="small" startIcon={<ClearAllRoundedIcon sx={{fontSize:"15px !important"}}/>}
+                        onClick={()=>mode==="base"?setSelected([]):setSelectedPlantioIds([])}
+                        sx={{pointerEvents:"auto",minHeight:25,py:0,px:.65,fontSize:10,whiteSpace:"nowrap",flexShrink:0,
+                          "& .MuiButton-startIcon":{mr:.4,ml:0}}}>Limpar seleção</Button>
+                    </Stack>
+                    <Box sx={{display:"grid",gridTemplateColumns:mode==="executado"?"repeat(3,minmax(0,1fr))":"minmax(0,1fr)",gap:.5}}>
+                      {[
+                        [mode==="base"?"Área selecionada":"Área planejada",mode==="base"?selectedArea:selectedProgress.planned,"primary.main"],
+                        ...(mode==="executado"?[["Executada",selectedProgress.executed,"success.main"],["Falta plantar",selectedProgress.remaining,"text.primary"]]:[]),
+                      ].map(([label,value,color])=><Box key={label} title={label+": "+formatArea(value)}
+                        sx={{border:"1px solid",borderColor:"divider",bgcolor:"background.default",px:.4,py:.3,textAlign:"center",minWidth:0}}>
+                        <Typography component="div" sx={{fontSize:10,lineHeight:1.25,color:"text.secondary"}}>{label}</Typography>
+                        <Typography component="div" fontWeight={700} color={color} sx={{fontSize:11,lineHeight:1.4,fontVariantNumeric:"tabular-nums",overflowWrap:"anywhere"}}>{formatArea(value)}</Typography>
+                      </Box>)}
+                    </Box>
+                    {active&&(canSplitPlantio||(catalog.permissions.edit&&!active.finalizado_colheita&&toPath(active.map_geo_points).length>=3))&&
+                      <Stack direction="row" gap={.5} flexWrap="wrap" sx={{pointerEvents:"auto"}}>
+                        {catalog.permissions.edit&&!active.finalizado_colheita&&toPath(active.map_geo_points).length>=3&&
+                          <Button variant="contained" size="small" onClick={beginEdit} startIcon={<EditOutlinedIcon/>}
+                            sx={{flex:1,minHeight:28,py:.25,px:.75,fontSize:11,whiteSpace:"nowrap"}}>Editar desenho</Button>}
+                        {canSplitPlantio&&<Button variant="contained" color="secondary" size="small" onClick={()=>startCut(active)} startIcon={<ContentCutOutlinedIcon/>}
+                          sx={{flex:1,minHeight:28,py:.25,px:.75,fontSize:11,whiteSpace:"nowrap"}}>Subdividir</Button>}
+                      </Stack>}
                   </Stack>
-                  <Box sx={{display:"grid",gridTemplateColumns:mode==="executado"?"repeat(3,minmax(0,1fr))":"minmax(0,1fr)",gap:.5}}>
-                    {[
-                      ["Área planejada",selectedProgress.planned,"primary.main"],
-                      ...(mode==="executado"?[["Executada",selectedProgress.executed,"success.main"],["Falta plantar",selectedProgress.remaining,"text.primary"]]:[]),
-                    ].map(([label,value,color])=><Box key={label} sx={{border:"1px solid",borderColor:"divider",bgcolor:"background.default",px:.75,py:.4,textAlign:"center",minWidth:0}}>
-                      <Typography component="div" variant="caption" color="text.secondary">{label}</Typography>
-                      <Typography component="div" fontWeight={700} color={color} sx={{fontSize:12,fontVariantNumeric:"tabular-nums"}}>{formatArea(value)}</Typography>
-                    </Box>)}
-                  </Box>
-                </Stack>
-              </Paper>}
+                </Paper>}
+            </Stack>
             </>}
           </Paper>
-      <Paper variant="outlined" sx={{gridArea:"list",p:1.25,minWidth:0,minHeight:0,height:{lg:"100%"},maxHeight:{xs:640,lg:"none"},boxSizing:"border-box",overflowY:"auto",bgcolor:"background.paper"}}>
+      <Paper variant="outlined" sx={{gridArea:"list",p:1.25,minWidth:0,minHeight:0,height:{lg:"100%"},maxHeight:{xs:640,lg:"none"},boxSizing:"border-box",overflowY:"auto",backgroundColor:theme=>theme.palette.mode==="dark"?"#132b3d":"#f3f7fa",backgroundImage:"none"}}>
         {loadingCatalog || loadingBase ? <Stack spacing={1} alignItems="center" py={3}><CircularProgress size={24}/><Typography color="text.secondary">Carregando talhões...</Typography></Stack> : catalogFailed || baseFailed || !projeto_id ? <Typography color="text.secondary" textAlign="center" py={2}>A listagem será exibida após carregar o projeto.</Typography> : <>
             {loadingPlantios ? <Stack role="status" spacing={2} alignItems="center" py={3}><CircularProgress size={26} /><Typography color="text.secondary">Consultando plantios da safra e ciclo...</Typography></Stack> : edit ? <Stack spacing={1}>
               <Typography variant="h5">Editar {active?.id_talhao}</Typography>
