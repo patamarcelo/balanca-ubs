@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GoogleMap, PolygonF, PolylineF, MarkerF, useJsApiLoader } from "@react-google-maps/api";
-import { Alert, Box } from "@mui/material";
+import { GoogleMap, PolygonF, PolylineF, MarkerF, OverlayViewF, useJsApiLoader } from "@react-google-maps/api";
+import { Alert, Box, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { MapLoading } from "./loading";
 import { toPath } from "./geometry";
 
@@ -42,7 +42,7 @@ function EditablePolygon({ initialPath, onChange }) {
 }
 
 export default function PlannerMap({ base, plantios, projeto, mode, selection, onSelect, activePlantio, onPlantio,
-  edit, onEditPath, cut, onCutPoint, preview }) {
+  edit, onEditPath, cut, onCutPoint, preview, loadingPlantios = false }) {
   const { isLoaded, loadError } = useJsApiLoader({ id: "google-map-script", googleMapsApiKey: process.env.REACT_APP_GOOGLE_MAPS_KEY });
   const [map, setMap] = useState(null);
   const [tilesReady, setTilesReady] = useState(false);
@@ -57,7 +57,7 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
     setTilesReady(false);
     setSlowTiles(false);
     const bounds = new window.google.maps.LatLngBounds();
-    const rows = base.length ? base : plantios;
+    const rows = base;
     rows.forEach(r => toPath(r.map_geo_points).forEach(p => bounds.extend(p)));
     if (!bounds.isEmpty()) map.fitBounds(bounds, 35);
     else {
@@ -69,7 +69,7 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
     // Avoid leaving a loader over an otherwise usable map indefinitely.
     const timer = window.setTimeout(() => setSlowTiles(true), 15000);
     return () => { viewportReady.current = false; window.clearTimeout(timer); };
-  }, [map, isLoaded, projeto, base, plantios]);
+  }, [map, isLoaded, projeto, base]);
   if (loadError) return <Alert severity="error">Não foi possível carregar o Google Maps.</Alert>;
   if (!isLoaded) return <MapLoading label="Carregando Google Maps..." />;
   const displayed = mode === "executado" ? plantios.filter(p => p.inicializado_plantio || p.finalizado_plantio || p.finalizado_colheita) : mode === "base" ? [] : plantios;
@@ -105,12 +105,20 @@ export default function PlannerMap({ base, plantios, projeto, mode, selection, o
     {edit && <EditablePolygon key={edit.key} initialPath={edit.path} onChange={onEditPath} />}
     {cut && [...cut.lines, cut.current].filter(l => l.length).map((path,i) =>
       <PolylineF key={i} path={path} options={{ strokeColor: "#fff", strokeWeight: 3, clickable: false, zIndex: 40 }} />)}
+    {cut && [...cut.lines, cut.current].flatMap((path,lineIndex) => path.map((position,pointIndex) =>
+      <OverlayViewF key={`cut-point-${lineIndex}-${pointIndex}`} position={position} mapPaneName="floatPane">
+        <Box sx={{transform:"translate(-50%, -50%)",width:23,height:23,display:"grid",placeItems:"center",borderRadius:"50%",
+          bgcolor:"#94e2cd",color:"#102b27",border:"2px solid #fff",boxShadow:"0 1px 5px #000",fontSize:12,fontWeight:800,pointerEvents:"none"}}>
+          {cut.lines.slice(0,lineIndex).reduce((sum,line)=>sum+line.length,0)+pointIndex+1}
+        </Box>
+      </OverlayViewF>))}
     {preview.map((p,i) => <PolygonF key={"preview-"+i} path={toPath(p.map_geo_points)}
       options={{ fillColor: ["#44a66c","#e1b84f","#4f9fc9","#ba80c7"][i%4], fillOpacity: .6, strokeColor: "#fff", strokeWeight: 2, clickable: false, zIndex: 20 }} />)}
     {preview.map((p,i) => centerOf(p) && <MarkerF key={"preview-marker-"+i} position={centerOf(p)}
       label={{ text: String(i+1), fontWeight: "bold", color: "#fff" }} icon={{ path: window.google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: "#244c3a", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 1 }} />)}
     </GoogleMap>
     {!tilesReady && !slowTiles && <MapLoading overlay label="Plotando talhões e carregando imagem de satélite..." />}
+    {loadingPlantios && <Paper role="status" variant="outlined" sx={{position:"absolute",top:12,left:"50%",transform:"translateX(-50%)",zIndex:4,p:1,pointerEvents:"none",maxWidth:"90%"}}><Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={18}/><Typography variant="body2">Atualizando plantios...</Typography></Stack></Paper>}
     {!tilesReady && slowTiles && <Alert severity="info" sx={{position:"absolute", bottom:40, left:12, right:12, zIndex:2, pointerEvents:"none"}}>
       A imagem de satélite está demorando para carregar. O mapa continua disponível.
     </Alert>}
