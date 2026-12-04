@@ -70,7 +70,10 @@ function drawMap(pdf, rows, box) {
     const lat=Number(row.center?.lat ?? row.center?.latitude),lng=Number(row.center?.lng ?? row.center?.longitude);
     const pt=Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:row.path[0];
     const [x,y]=project(pt);
-    pdf.setTextColor(30,45,55);pdf.text(String(row.name),x,y,{align:"center"});
+    // Use the actual opaque PDF fill to choose the highest-contrast label.
+    const fill=Color(row.color),dark=Color("#1e2d37"),light=Color("#ffffff");
+    pdf.setTextColor(...rgb(fill.contrast(light)>=fill.contrast(dark)?light:dark));
+    pdf.text(String(row.name),x,y,{align:"center"});
   });
   return rows.length-included.length;
 }
@@ -82,13 +85,13 @@ const areaCell = value => Number(value || 0).toLocaleString("pt-BR", {
 });
 function tableData(row, isBase) {
   const name=String(row.name)+(hasPolygon(row)?"":"*");
-  return isBase ? [name,areaCell(row.planned),hasPolygon(row)?"Disponível":"Sem contorno"] :
+  return isBase ? [name,areaCell(row.planned)] :
     [name,[row.culture,row.variety].filter(Boolean).join(" / ") || "-",row.status,
       areaCell(row.planned),areaCell(row.executed),areaCell(row.remaining)];
 }
 function measureTable(pdf, rows, width, height, blocks, font, isBase) {
-  const widths=(isBase?[.28,.31,.41]:[.11,.32,.17,.133,.133,.134]).map(n=>n*width);
-  const header=isBase?["Talhão","Área (ha)","Geometria"]:["Talhão","Cultura / variedade","Status","Plan. (ha)","Exec. (ha)","Falta (ha)"];
+  const widths=(isBase?[28/59,31/59]:[.11,.32,.17,.133,.133,.134]).map(n=>n*width);
+  const header=isBase?["Talhão","Área (ha)"]:["Talhão","Cultura / variedade","Status","Plan. (ha)","Exec. (ha)","Falta (ha)"];
   const padding=.48, lineHeight=font*mmPerPoint*1.12;
   const measure = (cells, bold) => {
     pdf.setFont("helvetica",bold?"bold":"normal");pdf.setFontSize(font);
@@ -136,7 +139,9 @@ function fieldLayout(rows,isBase) {
     const pdf=new jsPDF({orientation:"landscape",unit:"mm",format});
     const w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight();
     const gap=4, available=w-20;
-    const tableWidth=blocks===1?Math.min(isBase?100:139,available*.51):Math.min(150,(available*.66-gap*(blocks-1))/blocks);
+    const originalWidth=blocks===1?Math.min(isBase?100:139,available*.51):Math.min(150,(available*.66-gap*(blocks-1))/blocks);
+    // Base report: remove geometry and halve both remaining column widths.
+    const tableWidth=isBase?originalWidth*.295:originalWidth;
     for(const font of [8.5,8,7.5,7]) {
       const table=measureTable(pdf,rows,tableWidth,h-53,blocks,font,isBase);
       if(!table) continue;
