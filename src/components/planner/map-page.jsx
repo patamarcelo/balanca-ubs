@@ -113,6 +113,7 @@ export default function PlannerMap({ base, plantios, mapRows, projeto, mode, onS
   const [slowTiles, setSlowTiles] = useState(false);
   const viewportReady = useRef(false);
   const fittedPlantios = useRef(false);
+  const focusedBaseEdit = useRef(null);
   const initialCenter = useMemo(() => centerOf(projeto || {}) || fallbackCenter, [projeto]);
   const cutting = Boolean(cut);
   const editing = Boolean(edit);
@@ -148,6 +149,27 @@ export default function PlannerMap({ base, plantios, mapRows, projeto, mode, onS
     overlapPaths(focusConflict.geometria).forEach(rings=>rings.forEach(ring=>ring.forEach(p=>bounds.extend(p))));
     if (!bounds.isEmpty()) map.fitBounds(bounds, 80);
   }, [map,isLoaded,focusConflict]);
+  // Fit once when entering a base edit, not when dragging vertices, restoring
+  // the drawing or applying a trim preview (which remount the editable polygon).
+  useEffect(() => {
+    if (edit?.kind !== "base") {
+      focusedBaseEdit.current = null;
+      return;
+    }
+    if (!map || !isLoaded) return;
+    if (focusedBaseEdit.current?.map === map && focusedBaseEdit.current?.id === edit.id) return;
+    const bounds = new window.google.maps.LatLngBounds();
+    edit.path.forEach(point => bounds.extend(point));
+    if (bounds.isEmpty()) return;
+    focusedBaseEdit.current = { map, id: edit.id };
+    const width = map.getDiv().clientWidth;
+    const height = map.getDiv().clientHeight;
+    // Leave space for the existing map indicators without sacrificing
+    // the whole viewport on smaller screens.
+    const horizontal = Math.min(70, Math.max(20, Math.floor(width * .12)));
+    const vertical = Math.min(100, Math.max(20, Math.floor(height * .16)));
+    map.fitBounds(bounds, {top:vertical,right:horizontal,bottom:horizontal,left:horizontal});
+  }, [map, isLoaded, edit]);
   if (loadError) return <Alert severity="error">Não foi possível carregar o Google Maps.</Alert>;
   if (!isLoaded) return <MapLoading label="Carregando Google Maps..." />;
   return <Box sx={{ position:"relative", height:"100%", width:"100%" }} aria-busy={!tilesReady && !slowTiles}>
