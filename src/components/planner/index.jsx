@@ -145,6 +145,12 @@ function PlannerWorkspace() {
   const [entries, setEntries] = useState([]);
   const [edit, setEdit] = useState(null);
   const [editPath, setEditPath] = useState([]);
+  const [diagnostic, setDiagnostic] = useState(null);
+  const [diagnosing, setDiagnosing] = useState(false);
+  const [focusConflict, setFocusConflict] = useState(null);
+  const [basePreview, setBasePreview] = useState(null);
+  const diagnosticSeq = useRef(0);
+  const previewSeq = useRef(0);
   const [areaMode, setAreaMode] = useState("none");
   const [cut, setCut] = useState(null);
   const [preview, setPreview] = useState([]);
@@ -177,7 +183,7 @@ function PlannerWorkspace() {
   const selectedRows = base.filter(t => selected.includes(t.id) && selectableSet.has(t.id));
   const allSelected = selectableIds.length > 0 && selectedRows.length === selectableIds.length;
   const selectedArea = selectedRows.reduce((sum, t) => sum + Number(t.area_total || 0), 0);
-  const isWorking = Boolean(edit || cut || dialog || saving || exporting);
+  const isWorking = Boolean(edit || cut || dialog || saving || exporting || diagnosing);
   const canSplitPlantio = Boolean(active && catalog.permissions.split_plantio && !active.finalizado_colheita && !(Number(active.area_parcial)>0) && !(Number(active.veiculos_carregados)>0) && toPath(active.map_geo_points).length>=3 && Number(active.area_planejamento_plantio)>0);
 
   useEffect(() => {
@@ -192,6 +198,7 @@ function PlannerWorkspace() {
   }, [catalogRevision]);
   useEffect(() => {
     const seq = ++baseGeneration.current;
+    diagnosticSeq.current++; setDiagnostic(null); setFocusConflict(null); setDiagnosing(false);
     setBase([]); setBaseFailed(false);
     if (!projeto_id) { setLoadingBase(false); return; }
     setLoadingBase(true);
@@ -276,7 +283,60 @@ function PlannerWorkspace() {
     if (path.length < 3) { setError("Plantio sem contorno válido."); return; }
     setAreaMode("none"); setEditPath(path); setEdit({ id: active.id, path, key: Date.now() });
   };
+  const beginBaseEdit = row => {
+    if (!row || isWorking || !catalog.permissions.edit_base) return;
+    const path = toPath(row.map_geo_points);
+    if (path.length < 3) { setError("Talhão sem contorno válido."); return; }
+    setError(""); setBasePreview(null); setFocusConflict(null);
+    setEditPath(path); setEdit({ id: row.id, kind: "base", row, path, key: Date.now() });
+  };
+  const diagnoseBase = async () => {
+    const seq = ++diagnosticSeq.current;
+    setDiagnosing(true); setError(""); setFocusConflict(null); setDiagnostic(null);
+    try {
+      const data = await plannerApi.baseOverlaps(projeto_id);
+      if (seq === diagnosticSeq.current) setDiagnostic(data);
+    } catch (e) { if (seq === diagnosticSeq.current) setError(errorMessage(e)); }
+    finally { if (seq === diagnosticSeq.current) setDiagnosing(false); }
+  };
+  const basePayload = (recortar=false) => ({map_geo_points:toPoints(editPath),modificado:edit.row.modificado,recortar});
+  // Debounced authoritative preview; ignore late responses after any edit/cancel.
+  useEffect(() => {
+    if (edit?.kind !== "base" || editPath.length < 3 || saving) return;
+    const seq = ++previewSeq.current;
+    const timer = setTimeout(() => {
+      plannerApi.previewBase(edit.id, {map_geo_points:toPoints(editPath),modificado:edit.row.modificado})
+        .then(data => { if (seq === previewSeq.current) setBasePreview(data); })
+        .catch(e => { if (seq === previewSeq.current) setBasePreview({error:errorMessage(e)}); });
+    }, 400);
+    return () => { clearTimeout(timer); previewSeq.current++; };
+  }, [edit, editPath, saving]);
+  const changeEditPath = path => { previewSeq.current++; setBasePreview(null); setEditPath(path); };
+  const trimBase = async () => {
+    if (!window.confirm("Remover do talhão selecionado todas as áreas sobrepostas? O recorte será apenas uma prévia até salvar.")) return;
+    setSaving(true); setError("");
+    try {
+      const data = await plannerApi.previewBase(edit.id, basePayload(true));
+      const path = toPath(data.geometria.map_geo_points);
+      setEditPath(path); setEdit(old => ({...old,path,key:Date.now()})); setBasePreview(data);
+    } catch (e) { setError(errorMessage(e)); } finally { setSaving(false); }
+  };
+  const saveBase = async () => {
+    if (!basePreview || basePreview.error || basePreview.conflitos.length || saving) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const data = await plannerApi.editBase(edit.id, basePayload());
+      setBase(old => old.map(t => t.id === data.talhao.id ? data.talhao : t));
+      setEdit(null); setBasePreview(null); setFocusConflict(null);
+      setNotice("Contorno base atualizado. Área oficial e plantios preservados.");
+      await diagnoseBase();
+    } catch(e) { setError(errorMessage(e)); } finally { setSaving(false); }
+  };
   const restoreEdit = () => {
+    if (edit?.kind === "base") {
+      const path = toPath(edit.row.map_geo_points);
+      changeEditPath(path); setEdit(e => ({...e,path,key:Date.now()})); return;
+    }
     const original = base.find(t => t.id === active?.talhao_id);
     const path = toPath(original?.map_geo_points || active?.map_geo_points);
     setEditPath(path); setEdit(e => ({ ...e, path, key: Date.now() }));
@@ -430,7 +490,9 @@ function PlannerWorkspace() {
           <Paper variant="outlined" sx={{gridArea:"map",position:"relative",overflow:"hidden",height:{xs:"var(--planner-map-height)",lg:"100%"},minHeight:0,minWidth:0}}>
             {loadingCatalog || loadingBase ? <MapLoading label={loadingCatalog?"Carregando opções...":"Carregando talhões do projeto..."} /> : catalogFailed || baseFailed || !projeto_id ? <Box sx={{height:"100%",display:"grid",placeItems:"center",p:2}}><Typography color="text.secondary" textAlign="center">{catalogFailed?"Não foi possível carregar as opções.":baseFailed?"Não foi possível consultar o mapa base. Clique em Atualizar.":"Selecione um projeto para visualizar o mapa."}</Typography></Box> : <>
             <PlannerMap key={projeto_id} base={base} plantios={plantios} mapRows={exportData} projeto={projeto} mode={mode} loadingPlantios={loadingPlantios} onSelect={select}
-              onPlantio={selectPlantio} edit={edit} onEditPath={setEditPath}
+              onPlantio={selectPlantio} edit={edit} onEditPath={changeEditPath}
+              conflicts={mode==="base"?(edit?.kind==="base"?(basePreview?.conflitos||[]):(diagnostic?.conflitos||[])):[]}
+              focusConflict={mode==="base"?focusConflict:null}
               cut={cut} onCutPoint={p => { if (!saving) {invalidatePreview();setCut(old => ({...old,current:[...old.current,p]}));} }} preview={preview} />
             <Stack spacing={.5} sx={{position:"absolute",top:8,left:8,zIndex:5,width:360,
               maxWidth:"calc(100% - 16px)",pointerEvents:"none"}}>
@@ -490,18 +552,27 @@ function PlannerWorkspace() {
           </Paper>
       <Paper variant="outlined" sx={{gridArea:"list",p:1.25,minWidth:0,minHeight:0,height:{lg:"100%"},maxHeight:{xs:640,lg:"none"},boxSizing:"border-box",overflowY:"auto",backgroundColor:theme=>theme.palette.mode==="dark"?"#132b3d":"#f3f7fa",backgroundImage:"none"}}>
         {loadingCatalog || loadingBase ? <Stack spacing={1} alignItems="center" py={3}><CircularProgress size={24}/><Typography color="text.secondary">Carregando talhões...</Typography></Stack> : catalogFailed || baseFailed || !projeto_id ? <Typography color="text.secondary" textAlign="center" py={2}>A listagem será exibida após carregar o projeto.</Typography> : <>
-            {loadingPlantios ? <Stack role="status" spacing={2} alignItems="center" py={3}><CircularProgress size={26} /><Typography color="text.secondary">Consultando plantios da safra e ciclo...</Typography></Stack> : edit ? <Stack spacing={1}>
-              <Typography variant="h5">Editar {active?.id_talhao}</Typography>
+            {loadingPlantios && mode!=="base" ? <Stack role="status" spacing={2} alignItems="center" py={3}><CircularProgress size={26} /><Typography color="text.secondary">Consultando plantios da safra e ciclo...</Typography></Stack> : edit ? <Stack spacing={1}>
+              <Typography variant="h5">Editar {edit.kind==="base"?edit.row.id_talhao:active?.id_talhao}</Typography>
               <Alert severity="info">Arraste os vértices para mover e os pontos intermediários para adicionar. Para excluir, dê duplo clique no vértice ou selecione-o com um clique e pressione Delete/Backspace. O botão direito também funciona.</Alert>
               <Typography>{editPath.length} vértices</Typography>
-              <FormControl size="small"><InputLabel sx={compactLabelSx}>Atualizar área</InputLabel>
+              {edit.kind==="base"?<>
+                <Alert severity="info">Somente o contorno e o centro do talhão base serão atualizados. A área oficial e os plantios não serão alterados.</Alert>
+                <Typography variant="body2">Área oficial: {formatArea(edit.row.area_total)}</Typography>
+                {basePreview?.error?<Alert severity="error">{basePreview.error}</Alert>:basePreview?<>
+                  <Typography variant="body2">Geometria anterior: {formatArea(basePreview.area_anterior_m2/10000)} · Nova: {formatArea(basePreview.area_nova_m2/10000)}</Typography>
+                  <Alert severity={basePreview.conflitos.length?"error":"success"}>{basePreview.conflitos.length?basePreview.conflitos.map(c=>c.talhoes[1].nome+" ("+c.area_m2.toLocaleString("pt-BR")+" m²)").join(" · "):"Sem sobreposição no contorno."}</Alert>
+                  {!!basePreview.invalidos.length&&<Alert severity="warning">Talhões sem geometria válida não foram verificados.</Alert>}
+                  <Button color="warning" variant="outlined" disabled={saving||!basePreview.conflitos.length} onClick={trimBase}>Remover sobreposições (prévia)</Button>
+                </>:<Typography variant="caption">Validando contorno...</Typography>}
+              </>:<FormControl size="small"><InputLabel sx={compactLabelSx}>Atualizar área</InputLabel>
                 <PlannerSelect label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving}>
                   <MenuItem value="none">Somente geometria</MenuItem><MenuItem value="planned">Área planejada</MenuItem>
                   {active?.inicializado_plantio && <MenuItem value="planted">Área plantada</MenuItem>}
                 </PlannerSelect>
-              </FormControl>
+              </FormControl>}
               <Button onClick={restoreEdit} disabled={saving}>Restaurar desenho de referência</Button>
-              <Button variant="contained" onClick={saveEdit} disabled={saving || editPath.length<3}>Salvar desenho</Button>
+              <Button variant="contained" onClick={edit.kind==="base"?saveBase:saveEdit} disabled={saving || editPath.length<3 || (edit.kind==="base"&&(!basePreview||basePreview.error||basePreview.conflitos.length>0))}>Salvar desenho</Button>
               <Button onClick={()=>setEdit(null)} disabled={saving}>Cancelar</Button>
             </Stack> : cut ? <Stack spacing={1}>
               <Typography variant="h5">{cut.plantio_id?"Subdividir plantio":"Dividir talhão"} · {cut.originName}</Typography>
@@ -542,6 +613,20 @@ function PlannerWorkspace() {
             </Stack> : <Stack spacing={1}>
               {mode === "base" && <>
               <Typography variant="h5" fontWeight="bold">Talhões do projeto ({base.length})</Typography>
+              <Button variant="outlined" color={diagnostic?.conflitos.length?"error":"primary"} disabled={isWorking} onClick={diagnoseBase}>{diagnosing?"Verificando...":"Verificar sobreposições"}</Button>
+              {diagnostic&&<Stack spacing={.5}>
+                <Alert severity={diagnostic.conflitos.length?"error":diagnostic.invalidos.length?"warning":"success"}>{diagnostic.conflitos.length} conflito(s) acima de {diagnostic.tolerancia_m2} m².</Alert>
+                {!!diagnostic.invalidos.length&&<Alert severity="warning">Não verificados: {diagnostic.invalidos.map(t=>t.nome).join(", ")}</Alert>}
+                {diagnostic.conflitos.map((c,i)=><Box key={i} sx={{border:"1px solid",borderColor:"error.main",borderRadius:1,p:.75}}>
+                  <Typography fontWeight={700} variant="body2">{c.talhoes.map(t=>t.nome).join(" × ")}</Typography>
+                  <Typography variant="caption">{c.area_m2.toLocaleString("pt-BR")} m² · {formatArea(c.area_m2/10000)}</Typography>
+                  <Stack direction="row" flexWrap="wrap" gap={.5}>
+                    <Button size="small" onClick={()=>setFocusConflict({...c})}>Localizar</Button>
+                    {catalog.permissions.edit_base&&c.talhoes.map(t=><Button key={t.id} size="small" onClick={()=>beginBaseEdit(base.find(b=>b.id===t.id))}>Editar {t.nome}</Button>)}
+                  </Stack>
+                </Box>)}
+                <Button size="small" onClick={()=>{setDiagnostic(null);setFocusConflict(null);}}>Ocultar conflitos</Button>
+              </Stack>}
               <Typography color="text.secondary" sx={{fontWeight:600}}>{selectedRows.length} selecionados · {formatArea(selectedArea)}</Typography>
               <Button variant="outlined" fullWidth onClick={toggleAll}
                 disabled={plantiosFailed || isWorking || !selectableIds.length}
@@ -558,7 +643,7 @@ function PlannerWorkspace() {
               <PlotGrid minCardWidth={148}>
               {base.map(t => <BasePlotCard key={t.id} row={t} selected={selected.includes(t.id)} occupied={occupied.has(t.id)}
                 disabled={isWorking || plantiosFailed || occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3}
-                onChange={()=>select(t.id)} />)}
+                onChange={()=>select(t.id)} onEdit={catalog.permissions.edit_base&&!isWorking&&toPath(t.map_geo_points).length>=3?()=>beginBaseEdit(t):null} />)}
               </PlotGrid>
               </>}
               {mode !== "base" && <>

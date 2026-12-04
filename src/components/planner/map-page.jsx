@@ -96,8 +96,16 @@ function EditablePolygon({ initialPath, onChange, fillColor = "#45a772" }) {
   </>;
 }
 
+// GeoJSON uses longitude/latitude. Preserve holes and multipart intersections.
+function overlapPaths(geometry) {
+  if (!geometry) return [];
+  if (geometry.type==="GeometryCollection") return geometry.geometries.flatMap(overlapPaths);
+  const polygons = geometry.type==="Polygon"?[geometry.coordinates]:geometry.type==="MultiPolygon"?geometry.coordinates:[];
+  return polygons.map(rings=>rings.map(ring=>ring.map(([lng,lat])=>({lat,lng}))));
+}
+
 export default function PlannerMap({ base, plantios, mapRows, projeto, mode, onSelect, onPlantio,
-  edit, onEditPath, cut, onCutPoint, preview, loadingPlantios = false }) {
+  edit, onEditPath, cut, onCutPoint, preview, loadingPlantios = false, conflicts = [], focusConflict = null }) {
   const { isLoaded, loadError } = useJsApiLoader({ id: "google-map-script", googleMapsApiKey: process.env.REACT_APP_GOOGLE_MAPS_KEY });
   const [map, setMap] = useState(null);
   const [zoom, setZoom] = useState(13);
@@ -134,6 +142,12 @@ export default function PlannerMap({ base, plantios, mapRows, projeto, mode, onS
     plantios.forEach(row => toPath(row.map_geo_points).forEach(point => bounds.extend(point)));
     if (!bounds.isEmpty()) { fittedPlantios.current = true; map.fitBounds(bounds, 35); }
   }, [map, isLoaded, base, plantios]);
+  useEffect(() => {
+    if (!map || !isLoaded || !focusConflict) return;
+    const bounds = new window.google.maps.LatLngBounds();
+    overlapPaths(focusConflict.geometria).forEach(rings=>rings.forEach(ring=>ring.forEach(p=>bounds.extend(p))));
+    if (!bounds.isEmpty()) map.fitBounds(bounds, 80);
+  }, [map,isLoaded,focusConflict]);
   if (loadError) return <Alert severity="error">Não foi possível carregar o Google Maps.</Alert>;
   if (!isLoaded) return <MapLoading label="Carregando Google Maps..." />;
   return <Box sx={{ position:"relative", height:"100%", width:"100%" }} aria-busy={!tilesReady && !slowTiles}>
@@ -143,10 +157,10 @@ export default function PlannerMap({ base, plantios, mapRows, projeto, mode, onS
     onTilesLoaded={() => { if (viewportReady.current) setTilesReady(true); }}
     onClick={e => cut && e.latLng && onCutPoint({ lat: e.latLng.lat(), lng: e.latLng.lng() })}>
     {mapRows.map(row=>{
-      if(row.path.length<3 || (row.kind==="plantio"&&edit?.id===row.id))return null;
+      if(row.path.length<3 || (edit?.id===row.id && row.kind===(edit.kind==="base"?"base":"plantio")))return null;
       const canClick=!edit&&!cut&&(row.kind==="base"?mode==="base":row.filterMatch);
       return <PolygonF key={row.kind+"-"+row.id} path={row.path} options={{
-        fillColor:row.color,fillOpacity:row.opacity,strokeColor:row.strokeColor,
+        fillColor:row.color,fillOpacity:row.opacity,strokeColor:conflicts.some(c=>c.talhoes.some(t=>t.id===row.id))&&row.kind==="base"?"#ffca28":row.strokeColor,
         strokeWeight:row.selected?4:row.kind==="base"?1.5:2,clickable:canClick,zIndex:row.kind==="base"?1:5,
       }} onClick={()=>row.kind==="base"?onSelect(row.id):onPlantio(row.id)}/>;
     })}
@@ -159,7 +173,9 @@ export default function PlannerMap({ base, plantios, mapRows, projeto, mode, onS
         icon={{path:window.google.maps.SymbolPath.CIRCLE,scale:0}} clickable={row.kind==="base"?mode==="base":row.filterMatch}
         onClick={()=>row.kind==="base"?onSelect(row.id):onPlantio(row.id)}/>;
     })}
-    {edit && <EditablePolygon key={edit.key} initialPath={edit.path} onChange={onEditPath} fillColor={cultureColor(plantios.find(p=>p.id===edit.id)||{}).toLowerCase()==="#ffffff"?"#ffffff":"#45a772"} />}
+    {conflicts.flatMap((c,i)=>overlapPaths(c.geometria).map((paths,j)=>
+      <PolygonF key={`overlap-${i}-${j}`} paths={paths} options={{fillColor:"#ff2020",fillOpacity:.8,strokeColor:"#ff4444",strokeWeight:3,clickable:false,zIndex:50}}/>))}
+    {edit && <EditablePolygon key={edit.key} initialPath={edit.path} onChange={onEditPath} fillColor={edit.kind==="base"?"#60a5fa":cultureColor(plantios.find(p=>p.id===edit.id)||{}).toLowerCase()==="#ffffff"?"#ffffff":"#45a772"} />}
     {cut && [...cut.lines, cut.current].filter(l => l.length).map((path,i) =>
       <PolylineF key={i} path={path} options={{ strokeColor: "#fff", strokeWeight: 3, clickable: false, zIndex: 40 }} />)}
     {cut && [...cut.lines, cut.current].flatMap((path,lineIndex) => path.map((position,pointIndex) =>

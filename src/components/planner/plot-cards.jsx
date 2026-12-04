@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
-import { Box, ButtonBase, Checkbox, Stack, Typography } from "@mui/material";
+import { Box, ButtonBase, Checkbox, IconButton, Stack, Typography } from "@mui/material";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { getCropIcon } from "./crop-icons";
 import { toPath, formatArea } from "./geometry";
@@ -52,7 +52,7 @@ function MetricCells({items}) {
   </Box>;
 }
 
-export const BasePlotCard = memo(function BasePlotCard({row,selected,occupied,disabled,onChange}) {
+export const BasePlotCard = memo(function BasePlotCard({row,selected,occupied,disabled,onChange,onEdit}) {
   const hasPolygon=toPath(row.map_geo_points).length>=3;
   const status=!hasPolygon?"Sem polígono":occupied?"Planejado":"Disponível";
   return <Box component="label" sx={{...cardSx(selected),cursor:disabled?"default":"pointer",
@@ -60,8 +60,11 @@ export const BasePlotCard = memo(function BasePlotCard({row,selected,occupied,di
     <Stack spacing={.5}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={.5}>
         <Typography fontWeight={700} variant="body2" noWrap title={row.id_talhao}>{row.id_talhao}</Typography>
-        <Checkbox size="small" checked={selected} disabled={disabled} onChange={onChange}
-          inputProps={{"aria-label":"Selecionar talhão "+row.id_talhao}} sx={{p:.15}}/>
+        <Stack direction="row" alignItems="center" spacing={.25}>
+          {onEdit&&<IconButton size="small" aria-label={"Editar desenho "+row.id_talhao} title="Editar desenho base" onClick={e=>{e.preventDefault();e.stopPropagation();onEdit();}} sx={{p:.25}}><EditOutlinedIcon fontSize="small"/></IconButton>}
+          <Checkbox size="small" checked={selected} disabled={disabled} onChange={onChange}
+            inputProps={{"aria-label":"Selecionar talhão "+row.id_talhao}} sx={{p:.15}}/>
+        </Stack>
       </Stack>
       <MetricCells items={[{label:"Área oficial",short:"Área base (ha)",value:row.area_total}]}/>
       <Typography component="div" sx={{fontSize:10,lineHeight:1.35,fontWeight:500,color:hasPolygon&&!occupied?"success.main":"text.secondary"}}>{status}</Typography>

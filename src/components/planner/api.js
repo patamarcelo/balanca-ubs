@@ -10,6 +10,9 @@ const request = (method, path, options = {}) =>
 export const plannerApi = {
   options: () => request("get", "options/"),
   base: projeto_id => request("get", "mapa-base/", { params: { projeto_id } }),
+  baseOverlaps: projeto_id => request("get", "mapa-base/sobreposicoes/", { params: { projeto_id } }),
+  previewBase: (id, data) => request("post", `mapa-base/${id}/geometria/`, { data }),
+  editBase: (id, data) => request("patch", `mapa-base/${id}/geometria/`, { data }),
   plantios: params => request("get", "plantios/", { params }),
   create: data => request("post", "criar-plantios/", { data }),
   split: data => request("post", "dividir-talhao/", { data }),
