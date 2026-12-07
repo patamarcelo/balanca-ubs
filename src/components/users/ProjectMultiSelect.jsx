@@ -18,8 +18,10 @@ import {
 	useTheme,
 } from "@mui/material";
 
+import { useEffect, useState } from "react";
+import { farmRequest } from "../../services/farmApplicacoesApi";
 import { tokens } from "../../theme";
-import { getAllProjects, getProjectsByFarm, sortProjects } from "./projectsCatalog";
+import { getProjectsByFarm, sortProjects } from "./projectsCatalog";
 
 const ITEM_HEIGHT = 44;
 const ITEM_PADDING_TOP = 8;
@@ -35,7 +37,31 @@ const ProjectMultiSelect = ({
 	const isDark = theme.palette.mode === "dark";
 
 	const selectedProjects = sortProjects(Array.isArray(value) ? value : []);
+	const [liveProjects, setLiveProjects] = useState([]);
+	const [catalogStatus, setCatalogStatus] = useState("loading");
+	useEffect(() => {
+		let active = true;
+		farmRequest("project-catalog/").then(data => {
+			if (!active) return;
+			setLiveProjects(Array.isArray(data.projects) ? data.projects : []);
+			setCatalogStatus("ready");
+		}).catch(() => { if (active) setCatalogStatus("error"); });
+		return () => { active = false; };
+	}, []);
+	// Keep the legacy catalog and every already assigned name. Append only new
+	// Django projects, grouped under their actual farms, without granting access.
 	const groups = getProjectsByFarm();
+	const known = new Set(groups.flatMap(group => group.projetos));
+	for (const project of liveProjects) {
+		if (typeof project.name !== "string" || known.has(project.name)) continue;
+		const farm = project.farm || "Outros";
+		let group = groups.find(item => item.fazenda === farm);
+		if (!group) { group = { fazenda: farm, projetos: [] }; groups.push(group); }
+		group.projetos.push(project.name);
+		known.add(project.name);
+	}
+	const remaining = selectedProjects.filter(name => !known.has(name));
+	if (remaining.length) groups.push({ fazenda: "Projetos já liberados (fora do catálogo)", projetos: remaining });
 
 	const emitChange = (nextProjects) => {
 		onChange?.(sortProjects(nextProjects));
@@ -61,7 +87,7 @@ const ProjectMultiSelect = ({
 	};
 
 	const selectAllProjects = () => {
-		emitChange(getAllProjects());
+		emitChange([...selectedProjects, ...groups.flatMap(group => group.projetos)]);
 	};
 
 	const clearAllProjects = () => {
@@ -319,6 +345,8 @@ const ProjectMultiSelect = ({
 				</Select>
 
 				<FormHelperText>{helperText}</FormHelperText>
+				{catalogStatus === "loading" && <FormHelperText>Consultando projetos cadastrados no Django...</FormHelperText>}
+				{catalogStatus === "error" && <FormHelperText>Catálogo Django indisponível. Mantidos os projetos existentes; tente reabrir o painel.</FormHelperText>}
 			</FormControl>
 		</Box>
 	);

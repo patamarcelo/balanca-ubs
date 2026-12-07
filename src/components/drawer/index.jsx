@@ -20,6 +20,8 @@ import { faClipboard } from "@fortawesome/free-solid-svg-icons";
 import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
 import { faMapLocationDot } from "@fortawesome/free-solid-svg-icons";
 import { faTractor } from "@fortawesome/free-solid-svg-icons";
+import farmLogo from "../../utils/assets/icons/farm_applicacoes.png";
+import { getAuth } from "firebase/auth";
 
 import { useNavigate } from "react-router-dom";
 
@@ -46,6 +48,19 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 	const unidadeOpUser = useSelector(selectUnidadeOpUser);
 	const canClassifyUser = useSelector(selectCanClassifyUser);
 	const [filteredArr, setFilteredArr] = useState([]);
+	const [canAccessFarm, setCanAccessFarm] = useState(false);
+
+	useEffect(() => {
+		let active = true;
+		setCanAccessFarm(false);
+		if (isdrawerOpen) {
+			const user = getAuth().currentUser;
+			if (user) user.getIdTokenResult(true).then(({ claims }) => {
+				if (active) setCanAccessFarm(claims.canAccessFarmApplicacoes === true && claims.isActive !== false);
+			}).catch(() => { if (active) setCanAccessFarm(false); });
+		}
+		return () => { active = false; };
+	}, [isdrawerOpen]);
 
 	const NAVIGATION = [
 		{
@@ -82,6 +97,13 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 			to: "/defensivo",
 			unidade: "ubs",
 			permission: isDefensivosUser
+		},
+		{
+			title: "FarmApplicacoes",
+			image: farmLogo,
+			to: "/farm-applicacoes",
+			unidade: "all",
+			permission: canAccessFarm,
 		},
 		{
 			title: "Visitas",
@@ -122,6 +144,7 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 		isDefensivosUser,
 		isAdminUser,
 		canClassifyUser,
+		canAccessFarm,
 	]);
 
 	const list = (anchor) => (
@@ -151,7 +174,7 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 						>
 							<ListItemButton>
 								<ListItemIcon>
-									<FontAwesomeIcon icon={data.icon} />
+									{data.image ? <Box component="img" src={data.image} alt="" sx={{width:24,height:24,borderRadius:1,objectFit:"contain"}} /> : <FontAwesomeIcon icon={data.icon} />}
 								</ListItemIcon>
 								<ListItemText primary={data.title} />
 							</ListItemButton>

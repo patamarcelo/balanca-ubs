@@ -31,6 +31,7 @@ import { useEffect, useMemo, useState } from "react";
 import { tokens } from "../../theme";
 
 import ProjectMultiSelect from "./ProjectMultiSelect";
+import FarmPermissions from "./FarmPermissions";
 import { sortProjects } from "./projectsCatalog";
 
 
@@ -511,6 +512,7 @@ const UserDrawer = ({
 
 					<Divider sx={{ my: 2.5, opacity: 0.12 }} />
 
+					<FarmPermissions key={user.uid} uid={user.uid} open={open} colors={colors} isAdmin={user.customClaims?.admin === true || form.admin === true} />
 					<SectionTitle
 						title="Projetos liberados"
 						subtitle="Selecione os projetos que este usuário poderá acessar."
