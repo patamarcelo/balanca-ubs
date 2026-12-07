@@ -92,11 +92,12 @@ const normalizeDose = (s) => {
 };
 
 const buildFarmboxInputFromProd = (prod, doseNum) => {
-	const input_id = prod?.input_id ?? prod?.id_farmbox ?? prod?.id ?? null;
+	const input_id = prod?.input_id ?? prod?.id_farmbox ?? null;
 	const dosage_unity = prod?.dosage_unity ?? prod?.formulacao ?? prod?.dosageUnity ?? null;
 
 	return {
 		input_id,
+		defensivo_id: prod?.defensivo_id ?? prod?.id ?? null,
 		dosage_unity,
 		dosage_value: Number(to3(doseNum)),
 		produto: prod?.name || prod?.produto || "Insumo",
@@ -217,7 +218,7 @@ const DataProgramPage = (props) => {
 		if (!x || typeof x !== "object") return null;
 
 		const input_id = x.input_id ?? x.id_farmbox ?? null;
-		if (!input_id) return null;
+		if (!input_id && !x.defensivo_id) return null;
 
 		const dosage_value = Number(String(x.dosage_value ?? x.dose ?? 0).replace(",", "."));
 		if (!Number.isFinite(dosage_value) || dosage_value < 0) return null;
@@ -227,6 +228,7 @@ const DataProgramPage = (props) => {
 
 		return {
 			input_id,
+			defensivo_id: x.defensivo_id ?? null,
 			dosage_unity,
 			dosage_value: Number(Number(dosage_value).toFixed(3)),
 			produto,
@@ -264,16 +266,17 @@ const DataProgramPage = (props) => {
 		const input = buildFarmboxInputFromProd(caldaProd, doseNum);
 		console.log('input: ', input)
 
-		if (!input.input_id) {
-			toast.error("Produto sem id_farmbox (input_id).");
+		if (!input.input_id && !input.defensivo_id) {
+			toast.error("Produto sem identificador.");
 			return;
 		}
 
 		setCaldaAvulsa((prev) => {
 			// se já existe, atualiza dose (em vez de duplicar)
-			const exists = prev.some((x) => x.input_id === input.input_id);
+			const same = (x) => input.defensivo_id && x.defensivo_id ? x.defensivo_id === input.defensivo_id : !!input.input_id && x.input_id === input.input_id;
+			const exists = prev.some(same);
 			if (!exists) return [...prev, input];
-			return prev.map((x) => (x.input_id === input.input_id ? { ...x, ...input } : x));
+			return prev.map((x) => (same(x) ? { ...x, ...input } : x));
 		});
 
 		setCaldaProd(null);
@@ -493,7 +496,7 @@ const DataProgramPage = (props) => {
 			setIsLoadingProdsToUse(true)
 			try {
 				await djangoApi
-					.get("defensivo/get_defensivos_integration_farmbox/", {
+					.get("defensivo/get_defensivos_integration_farmbox/?include_internal=true", {
 						headers: {
 							Authorization: `Token ${process.env.REACT_APP_DJANGO_TOKEN}`
 						}
@@ -975,7 +978,8 @@ const DataProgramPage = (props) => {
 		}
 
 		const newProd = {
-			input_id: prod?.input_id ?? prod?.id_farmbox ?? prod?.id,
+			input_id: prod?.input_id ?? prod?.id_farmbox ?? null,
+			defensivo_id: prod?.defensivo_id ?? prod?.id ?? null,
 			dosage_unity: prod?.dosage_unity ?? prod?.formulacao ?? null,
 			dosage_value: Number(dose),
 		};
@@ -1392,6 +1396,10 @@ const DataProgramPage = (props) => {
 				farm_id,
 				responsible_id,
 				charge_id,
+				farmbox_enabled: data.dados.farmbox_enabled !== false,
+				farm_applicacoes_enabled: data.dados.farm_applicacoes_enabled === true,
+				responsavel_id: data.dados.responsavel_id,
+				encarregado_id: data.dados.encarregado_id,
 				plantations,
 				inputs,
 				observations: 'Aplicação Aberta via integração'
@@ -1490,7 +1498,8 @@ const DataProgramPage = (props) => {
 			const total = result[data].reduce((acc, curr) => {
 				const objToAdd = {
 					sought_area: curr.area,
-					plantation_id: curr.plantioIdFarmbox
+					plantation_id: curr.plantioIdFarmbox,
+					plantio_id: curr.plantioId
 				}
 				plantationsFarm.push(objToAdd)
 				return curr.area + acc;
@@ -1506,11 +1515,13 @@ const DataProgramPage = (props) => {
 				const filtArr = data.produtos
 					.sort((a, b) => a.tipo.localeCompare(b.tipo))
 					.map((data) => {
-						if (inputsFarm.filter((insumosInside) => insumosInside.input_id === data.id_farmbox).length === 0) {
+						if (!inputsFarm.some((insumo) => insumo.produto === data.produto)) {
 							const objToAdd = {
 								dosage_value: parseFloat(data.dose),
 								dosage_unity: data.formulacao,
-								input_id: data.id_farmbox
+								input_id: data.id_farmbox,
+								defensivo_id: data.defensivo_id ?? null,
+								produto: data.produto
 							}
 							inputsFarm.push(objToAdd)
 						}
@@ -1668,13 +1679,13 @@ const DataProgramPage = (props) => {
 				);
 				// console.log('checkHere: ', data.dataToFarmBox)
 				// console.log('parcelasFiltadas: ', parcelasFiltradas.map((data) => data.plantioIdFarmbox))
-				const onlyFiltersFarmsIds = parcelasFiltradas.map((data) => data.plantioIdFarmbox)
+				const onlyFiltersFarmsIds = parcelasFiltradas.map((data) => data.plantioId)
 				return {
 					data: {
 						...data,
 						dataToFarmBox: {
 							...data.dataToFarmBox,
-							plantations: data.dataToFarmBox.plantations.filter((dataInside) => onlyFiltersFarmsIds.includes(dataInside.plantation_id))
+							plantations: data.dataToFarmBox.plantations.filter((dataInside) => onlyFiltersFarmsIds.includes(dataInside.plantio_id))
 						},
 						cronograma: parcelasFiltradas,
 						total: totalArea.toFixed(2).replace('.', ','), // mantém compatibilidade
@@ -2060,15 +2071,17 @@ const DataProgramPage = (props) => {
 		cronograma,
 		estagio,
 		programaLoading,
-		hiddenAppName
+		hiddenAppName,
+		provider = "farmbox"
 	) => {
-		const openedKey = hiddenAppName;
+		const internal = provider === "farmapplicacoes";
+		const openedKey = `${hiddenAppName}:${provider}`;
 
 		// Bloqueia somente esta AP:
 		// - se ela já estiver abrindo;
 		// - ou se já tiver sido aberta.
 		if (
-			isAppLoading(openedKey) ||
+			isAppLoading(`${hiddenAppName}:farmbox`) || isAppLoading(`${hiddenAppName}:farmapplicacoes`) ||
 			appsOpened.includes(openedKey)
 		) {
 			return;
@@ -2076,6 +2089,15 @@ const DataProgramPage = (props) => {
 
 		console.log("data to send to Farmbox", data);
 
+		const otherProvider = internal ? "farmbox" : "farmapplicacoes";
+		if (appsOpened.includes(`${hiddenAppName}:${otherProvider}`)) {
+			const confirmation = await Swal.fire({title: "Aplicação já aberta em outro sistema", text: "Confirma uma nova abertura para as mesmas parcelas?", icon: "warning", showCancelButton: true, confirmButtonText: "Abrir", cancelButtonText: "Cancelar"});
+			if (!confirmation.isConfirmed) return;
+		}
+		const resolveProduct = (item) => {
+			const matches = prodsToUse.filter(p => (item.defensivo_id != null && Number(p.id) === Number(item.defensivo_id)) || (item.input_id != null && p.input_id != null && Number(p.input_id) === Number(item.input_id)) || (item.produto && p.name === item.produto));
+			return matches.length === 1 ? matches[0].id : null;
+		};
 		let newData = data;
 
 		const to3 = (v) => Number(v ?? 0).toFixed(3);
@@ -2110,10 +2132,14 @@ const DataProgramPage = (props) => {
 			const avulsaInputs = caldaAvulsa.map(
 				({
 					input_id,
+					defensivo_id,
+					produto,
 					dosage_unity,
 					dosage_value,
 				}) => ({
 					input_id,
+					defensivo_id,
+					produto,
 					dosage_unity,
 					dosage_value: Number(
 						to3(dosage_value)
@@ -2122,12 +2148,12 @@ const DataProgramPage = (props) => {
 			);
 
 			const operacaoIds = new Set(
-				operacaoInputs.map((x) => x.input_id)
+				operacaoInputs.map((x) => x.defensivo_id ?? x.input_id ?? x.produto)
 			);
 
 			const avulsaSemDuplicarOperacao =
 				avulsaInputs.filter(
-					(x) => !operacaoIds.has(x.input_id)
+					(x) => !operacaoIds.has(x.defensivo_id ?? x.input_id ?? x.produto)
 				);
 
 			newData = {
@@ -2147,7 +2173,7 @@ const DataProgramPage = (props) => {
 			if (isThereAnyProdToRemove.length > 0) {
 				const onlyIdToRemove =
 					isThereAnyProdToRemove.map((x) => ({
-						id: x.prodToRemove.id_farmbox,
+						id: x.prodToRemove.produto,
 						dose: to3(
 							x.prodToRemove.dose
 						),
@@ -2167,7 +2193,7 @@ const DataProgramPage = (props) => {
 					).filter(
 						(prod) =>
 							!removeKeys.has(
-								`${prod.input_id}|${to3(
+								`${prod.produto}|${to3(
 									prod.dosage_value
 								)}`
 							)
@@ -2213,7 +2239,7 @@ const DataProgramPage = (props) => {
 			const onlyIdPlantations =
 				isThereAnyPlantationToRemove.map(
 					(parcela) =>
-						parcela.plantioIdFarmbox
+						parcela.id
 				);
 
 			newData = {
@@ -2223,7 +2249,7 @@ const DataProgramPage = (props) => {
 				).filter(
 					(plantation) =>
 						!onlyIdPlantations.includes(
-							plantation.plantation_id
+							plantation.plantio_id
 						)
 				),
 			};
@@ -2241,16 +2267,24 @@ const DataProgramPage = (props) => {
 			);
 		}
 
-		const params = JSON.stringify({
-			data: newData,
-		});
+		const {farmbox_enabled, farm_applicacoes_enabled, responsavel_id, encarregado_id, ...payload} = newData;
+		if (internal ? !farm_applicacoes_enabled : !farmbox_enabled) {
+			toast.error("Sistema não habilitado para o projeto."); return;
+		}
+		payload.plantations = (newData.plantations || []).map(p => ({sought_area:p.sought_area, ...(internal ? {plantio_id:p.plantio_id} : {plantation_id:p.plantation_id})}));
+		payload.inputs = (newData.inputs || []).map(p => ({dosage_value:p.dosage_value, dosage_unity:p.dosage_unity, ...(internal ? {defensivo_id:p.defensivo_id ?? resolveProduct(p)} : {input_id:p.input_id})}));
+		if (internal) { payload.responsible_id = responsavel_id; payload.charge_id = encarregado_id; }
+		if (!payload.plantations.length || !payload.inputs.length || payload.plantations.some(p => !(internal ? p.plantio_id : p.plantation_id)) || payload.inputs.some(p => !(internal ? p.defensivo_id : p.input_id)) || !payload.responsible_id || !payload.charge_id) {
+			toast.error("Confira os identificadores de parcelas, produtos, responsável e encarregado para o sistema selecionado."); return;
+		}
+		const params = JSON.stringify({ data: payload });
 
 		try {
 			// Marca somente esta AP como carregando.
 			startAppLoading(openedKey);
 
 			const res = await djangoApi.put(
-				"plantio/open_app_farmbox/",
+				internal ? "plantio/open_app_farm_applicacoes/" : "plantio/open_app_farmbox/",
 				params,
 				{
 					headers: {
@@ -2282,11 +2316,9 @@ const DataProgramPage = (props) => {
 					}
 				);
 
-				parcelasToUp.forEach((parcela) => {
-					handleSetApp(
-						parcela.id,
-						parcela.estagio
-					);
+				// Opening is not execution. Keep the existing external selection workflow only.
+				if (!internal) parcelasToUp.forEach((parcela) => {
+					handleSetApp(parcela.id, parcela.estagio);
 				});
 
 				setAppsOpened((prev) =>
@@ -2653,8 +2685,8 @@ const DataProgramPage = (props) => {
 							const hiddenAppName =
 								dat.data.estagio + farmSelected;
 
-							const appLoading = isAppLoading(hiddenAppName);
-							const appAlreadyOpened = appsOpened.includes(hiddenAppName);
+							const appLoading = isAppLoading(`${hiddenAppName}:farmbox`) || isAppLoading(`${hiddenAppName}:farmapplicacoes`);
+							const appAlreadyOpened = appsOpened.includes(`${hiddenAppName}:farmbox`);
 
 
 							const totalToMult = Number(data.total.replace(/\./g, '').replace(',', '.'));
@@ -2743,6 +2775,7 @@ const DataProgramPage = (props) => {
 										</IconButton>
 										{isAdminUser &&
 											!hidenAppsArr?.includes(hiddenAppName) &&
+											(openApp.farmbox_enabled || appLoading) &&
 											(
 												appLoading ? (
 													<CircularProgress
@@ -2802,6 +2835,11 @@ const DataProgramPage = (props) => {
 											)
 										}
 
+										{isAdminUser && !hidenAppsArr?.includes(hiddenAppName) && openApp.farm_applicacoes_enabled && !appLoading && (
+											<Button size="small" variant="outlined" color="success" disabled={appsOpened.includes(`${hiddenAppName}:farmapplicacoes`)} onClick={() => handleOpenApp(openApp, data.cronograma, estagio, data.estagio, hiddenAppName, "farmapplicacoes")}>
+												{appsOpened.includes(`${hiddenAppName}:farmapplicacoes`) ? "FarmApplicacoes: aberta" : "Abrir no FarmApplicacoes"}
+											</Button>
+										)}
 									</Box >
 									{appLoading && (
 										<Box
