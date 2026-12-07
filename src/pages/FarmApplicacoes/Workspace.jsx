@@ -26,6 +26,7 @@ import LockIcon from "@mui/icons-material/LockOutlined";
 import LockOpenIcon from "@mui/icons-material/LockOpenOutlined";
 import EditIcon from "@mui/icons-material/EditOutlined";
 import MaintenanceDialog from "./MaintenanceDialog";
+import InputCategory from "./InputCategory";
 import ProgressTimeline from "./ProgressTimeline";
 import CultureIcon, { ApplicationCultureIcons, plantationCulture } from "./CultureIcon";
 import logo from "../../utils/assets/icons/farm_applicacoes.png";
@@ -58,13 +59,7 @@ const tableSx={
 };
 // Existing defensive category palette from farmbox-data/table-data-app-detail.jsx.
 // Kept local to avoid changing the legacy screen.
-const inputColors={inseticida:"218,78,75",herbicida:"166,166,54",adjuvante:"136,171,172",oleo:"120,161,144",micronutrientes:"118,192,226",fungicida:"238,165,56",fertilizante:"76,180,211",nutricao:"87,77,109",biologico:"69,133,255"};
-function InputCategory({name}){
- const key=String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
- const rgb=inputColors[key.startsWith("oleo")?"oleo":key==="micronutriente"?"micronutrientes":key]||"112,130,151";
- if(!name)return null;
- return <Box component="span" sx={{display:"inline-flex",alignItems:"center",gap:.7,px:.8,py:.25,borderRadius:1,bgcolor:"rgba("+rgb+",.14)",border:"1px solid rgba("+rgb+",.35)",color:"#34465b",fontSize:11,fontWeight:650,lineHeight:1.4}}><Box component="span" sx={{width:7,height:7,borderRadius:"50%",bgcolor:"rgb("+rgb+")",flexShrink:0}}/>{name}</Box>;
-}
+
 export default function Workspace({access,project,setProject,apps,loading,listError,onRefresh,onApplicationUpdated,session}){
  const [farmSearch,setFarmSearch]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("open"),[harvest,setHarvest]=useState("all"),[selection,setSelection]=useState(null),[mobile,setMobile]=useState(false),[collapsed,setCollapsed]=useState({}),[rail,setRail]=useState(false),[showMap,setShowMap]=useState(false),[draft,setDraft]=useState(false),[confirm,setConfirm]=useState(null),[actionBusy,setActionBusy]=useState(false),[actionError,setActionError]=useState(""),[maintenance,setMaintenance]=useState(null);
  const selectedProject=access.projects.find(p=>p.id===project);
