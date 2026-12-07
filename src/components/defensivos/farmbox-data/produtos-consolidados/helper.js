@@ -183,6 +183,8 @@ export const farmDictCOde = [
     { projeto: "Fazenda Tuiuiu", code: "0202" },
     { projeto: "Fazenda Fazendinha", code: "0207" },
     { projeto: "Fazenda Ouro Verde", code: "0207" },
+    { projeto: "Fazenda Ouro Branco", code: "0206" },
+    { projeto: "Projeto Ouro Branco", code: "0206" },
 ]
 
 export const armazemDictCode = [
@@ -200,5 +202,7 @@ export const armazemDictCode = [
     { projeto: "Fazenda Tuiuiu", code: "01" },
     { projeto: "Fazenda Fazendinha", code: "01" },
     { projeto: "Fazenda Ouro Verde", code: "01" },
+    { projeto: "Fazenda Ouro Branco", code: "06" },
+    { projeto: "Projeto Ouro Branco", code: "06" },
 ]
 
