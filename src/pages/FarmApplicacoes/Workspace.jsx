@@ -61,7 +61,7 @@ const tableSx={
 // Kept local to avoid changing the legacy screen.
 
 export default function Workspace({access,project,setProject,apps,loading,listError,onRefresh,onApplicationUpdated,session}){
- const [farmSearch,setFarmSearch]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("open"),[harvest,setHarvest]=useState("all"),[selection,setSelection]=useState(null),[mobile,setMobile]=useState(false),[collapsed,setCollapsed]=useState({}),[rail,setRail]=useState(false),[showMap,setShowMap]=useState(false),[draft,setDraft]=useState(false),[confirm,setConfirm]=useState(null),[actionBusy,setActionBusy]=useState(false),[actionError,setActionError]=useState(""),[maintenance,setMaintenance]=useState(null);
+ const [farmSearch,setFarmSearch]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("open"),[harvest,setHarvest]=useState("all"),[selection,setSelection]=useState(null),[mobile,setMobile]=useState(false),[collapsed,setCollapsed]=useState({}),[rail,setRail]=useState(true),[showMap,setShowMap]=useState(false),[draft,setDraft]=useState(false),[confirm,setConfirm]=useState(null),[actionBusy,setActionBusy]=useState(false),[actionError,setActionError]=useState(""),[maintenance,setMaintenance]=useState(null);
  const selectedProject=access.projects.find(p=>p.id===project);
  const groups=useMemo(()=>{const q=farmSearch.toLocaleLowerCase("pt-BR").trim();return access.projects.reduce((g,p)=>{if((p.farm+" "+p.name).toLocaleLowerCase("pt-BR").includes(q))(g[p.farm]||=[]).push(p);return g;},Object.create(null))},[access.projects,farmSearch]);
  const seasons=[...new Set(apps.map(a=>a.plantations?.[0]?.plantation?.harvest_name).filter(Boolean))].sort().reverse();
