@@ -49,7 +49,7 @@ export default function FarmPermissions({uid, open, colors, isAdmin}) {
     <Box><Typography variant="body2" fontWeight={900}>{label}</Typography>{exclusive&&<Typography variant="caption" sx={{opacity:.65}}>{isAdmin?"Indisponível para administradores.":!values.canAccessFarmApplicacoes?"Libere primeiro o acesso à central.":"Bloqueia a interface do sistema geral."}</Typography>}</Box>
     <Switch inputProps={{"aria-label":label}} disabled={disabled} checked={checked} color="secondary" onChange={e=>change(key,e.target.checked)} sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:colors.greenAccent[500]},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:colors.greenAccent[500]}}}/>
    </Box>
-  })}</Box><Button disabled={busy} variant="contained" onClick={save} sx={{mt:1.5,borderRadius:999,textTransform:"none",fontWeight:900,bgcolor:colors.greenAccent[500],color:colors.primary[800],"&:hover":{bgcolor:colors.greenAccent[400]}}}>Salvar permissões FarmApplicacoes</Button></>}
+  })}</Box><Button disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} variant="contained" onClick={save} sx={{mt:1.5,borderRadius:999,textTransform:"none",fontWeight:900,bgcolor:colors.greenAccent[500],color:colors.primary[800],"&:hover":{bgcolor:colors.greenAccent[400]}}}>{busy ? "Salvando permissões..." : "Salvar permissões FarmApplicacoes"}</Button></>}
   {message&&<Alert severity={error?"error":"success"} sx={{mt:1}}>{message}</Alert>}
  </Box>
 }
