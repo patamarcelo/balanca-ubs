@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import { selectSafraCiclo } from "../../store/plantio/plantio.selector";
 import { ThemeProvider, useTheme } from "@mui/material/styles";
 import CheckBoxOutlinedIcon from "@mui/icons-material/CheckBoxOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -27,6 +29,34 @@ import { Tooltip } from "@mui/material";
 const empty = { projetos: [], safras: [], ciclos: [], culturas: [], variedades: [], permissions: {} };
 const initialFilters = { projeto_id: "", safra_id: "", ciclo_id: "" };
 const emptyCut = { lines: [], current: [] };
+const plannerFiltersKey = "plannerFilters";
+
+function readPlannerFilters() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(plannerFiltersKey));
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistPlannerFilters(filters) {
+  try {
+    window.localStorage.setItem(plannerFiltersKey, JSON.stringify(filters));
+  } catch {
+    // Storage may be unavailable; the current session remains usable.
+  }
+}
+
+function resolvePlannerFilters(catalog, saved, defaults) {
+  const findId = (rows, id) => rows.find(row => id !== "" && id != null && String(row.id) === String(id))?.id;
+  const findLabel = (rows, field, label) => rows.find(row => label != null && String(row[field]) === String(label))?.id;
+  return {
+    projeto_id: findId(catalog.projetos, saved.projeto_id) ?? "",
+    safra_id: findId(catalog.safras, saved.safra_id) ?? findLabel(catalog.safras, "safra", defaults?.safra) ?? "",
+    ciclo_id: findId(catalog.ciclos, saved.ciclo_id) ?? findLabel(catalog.ciclos, "ciclo", defaults?.ciclo) ?? "",
+  };
+}
 
 
 // Size each dropdown to the space available around its own anchor.
@@ -120,6 +150,10 @@ export default function Planner() {
 function PlannerWorkspace() {
   const [catalog, setCatalog] = useState(empty);
   const [filters, setFilters] = useState(initialFilters);
+  const mainSafraCiclo = useSelector(selectSafraCiclo);
+  const defaultsRef = useRef(mainSafraCiclo);
+  defaultsRef.current = mainSafraCiclo;
+  const filtersInitialized = useRef(false);
   const [base, setBase] = useState([]);
   const [plantios, setPlantios] = useState([]);
   const [cultureFilter, setCultureFilter] = useState([]);
@@ -190,12 +224,22 @@ function PlannerWorkspace() {
     let alive = true;
     setLoadingCatalog(true); setCatalogFailed(false); setError("");
     plannerApi.options().then(data => {
-      if (alive) setCatalog(data);
+      if (alive) {
+        setCatalog(data);
+        const firstLoad = !filtersInitialized.current;
+        const saved = firstLoad ? readPlannerFilters() : null;
+        const defaults = defaultsRef.current;
+        setFilters(current => resolvePlannerFilters(data, firstLoad ? saved : current, defaults));
+        filtersInitialized.current = true;
+      }
     }).catch(e => {
       if (alive) { setCatalogFailed(true); setError(errorMessage(e)); }
     }).finally(() => { if (alive) setLoadingCatalog(false); });
     return () => { alive = false; };
   }, [catalogRevision]);
+  useEffect(() => {
+    if (!loadingCatalog && !catalogFailed && filtersInitialized.current) persistPlannerFilters(filters);
+  }, [filters, loadingCatalog, catalogFailed]);
   useEffect(() => {
     const seq = ++baseGeneration.current;
     diagnosticSeq.current++; setDiagnostic(null); setFocusConflict(null); setDiagnosing(false);
