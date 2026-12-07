@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { Alert, Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Stack, TextField, Typography, Table, TableHead, TableBody, TableRow, TableCell, TableContainer, IconButton, Tooltip, InputAdornment, Divider, useMediaQuery } from "@mui/material";
+import { useState, useRef } from "react";
+import { Alert, Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Stack, TextField, Typography, Table, TableHead, TableBody, TableRow, TableCell, TableContainer, IconButton, Tooltip, InputAdornment, Divider, useMediaQuery, CircularProgress } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import { farmRequest } from "../../services/farmApplicacoesApi";
 import CloseIcon from "@mui/icons-material/Close";
 import DoneAllIcon from "@mui/icons-material/DoneAll";
 import LayersIcon from "@mui/icons-material/LayersOutlined";
@@ -17,38 +18,41 @@ const tableStyle={
  "&& .MuiTableCell-head":{backgroundColor:"#eaf0f7 !important",color:"#344c66 !important",fontWeight:750,whiteSpace:"nowrap",fontSize:12,padding:"12px !important"},
  "&& .MuiTableCell-alignRight":{textAlign:"right",whiteSpace:"nowrap"}
 };
-export default function ProgressDraft({app,onClose}){
+export default function ProgressDraft({app,project,onClose,onSaved}){
  const theme=useTheme(), fullScreen=useMediaQuery(theme.breakpoints.down("sm"));
  const rows=app.plantations||[];
  const [areas,setAreas]=useState({});
  const [date,setDate]=useState(today);
  const [note,setNote]=useState("");
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const op=useRef(null);
  const validValue=r=>{const n=parse(areas[r.id]);return Number.isFinite(n)&&n>=0&&n<=remaining(r)};
  const selected=rows.filter(r=>validValue(r)&&parse(areas[r.id])>0);
  const total=selected.reduce((s,r)=>s+parse(areas[r.id]),0);
  const balance=rows.reduce((s,r)=>s+remaining(r),0);
  const invalid=rows.some(r=>!validValue(r));
  const pending=rows.filter(r=>remaining(r)>0).length;
- const change=(id,value)=>setAreas(v=>({...v,[id]:value}));
+ const change=(id,value)=>{op.current=null;setAreas(v=>({...v,[id]:value}))};
  const fill=r=>change(r.id,inputValue(remaining(r)));
  const clear=r=>change(r.id,"0,00");
- const fillAll=()=>setAreas(Object.fromEntries(rows.map(r=>[r.id,inputValue(remaining(r))])));
- const clearAll=()=>setAreas(Object.fromEntries(rows.map(r=>[r.id,"0,00"])));
- return <Dialog open onClose={onClose} maxWidth="lg" fullWidth fullScreen={fullScreen} PaperProps={{sx:{borderRadius:fullScreen?0:2,overflow:"hidden"}}}>
+ const fillAll=()=>{op.current=null;setAreas(Object.fromEntries(rows.map(r=>[r.id,inputValue(remaining(r))])));};
+ const clearAll=()=>{op.current=null;setAreas(Object.fromEntries(rows.map(r=>[r.id,"0,00"])))};
+ const save=async()=>{if(busy||invalid||!total||!date)return;setBusy(true);setError("");try{if(!op.current)op.current=crypto.randomUUID();await farmRequest("projects/"+project+"/applications/"+app.id+"/actions/","POST",{action:"progress",operation_id:op.current,version:app.updated_at,date,observations:note,plantations:selected.map(r=>({id:r.id,applied_area:parse(areas[r.id])/100}))});onSaved()}catch(e){setError(e.response?.data?.detail||"Não foi possível registrar a progressão.")}finally{setBusy(false)}};
+ return <Dialog open onClose={()=>{if(!busy)onClose()}} maxWidth="lg" fullWidth fullScreen={fullScreen} PaperProps={{sx:{borderRadius:fullScreen?0:"6px",overflow:"hidden"}}}>
   <DialogTitle sx={{bgcolor:"#142c48",color:"#fff",py:1.6,px:2.5}}>
-   <Stack direction="row" alignItems="center" justifyContent="space-between"><Box><Typography fontWeight={750} fontSize={19}>Nova progressão na {app.code}</Typography><Typography variant="caption" sx={{color:"#c3d3e4"}}>Registro de áreas aplicadas</Typography></Box><IconButton aria-label="Fechar progressão" onClick={onClose} sx={{color:"#fff"}}><CloseIcon/></IconButton></Stack>
+   <Stack direction="row" alignItems="center" justifyContent="space-between"><Box><Typography fontWeight={750} fontSize={19}>Nova progressão na {app.code}</Typography><Typography variant="caption" sx={{color:"#c3d3e4"}}>Registro de áreas aplicadas</Typography></Box><IconButton aria-label="Fechar progressão" disabled={busy} onClick={onClose} sx={{color:"#fff"}}><CloseIcon/></IconButton></Stack>
   </DialogTitle>
   <DialogContent dividers sx={{bgcolor:"#f3f6fa",p:{xs:1.5,sm:2.5}}}>
    <Stack spacing={2}>
-    <Alert severity="info" sx={{py:0}}>Prévia de lançamento — nenhuma alteração será gravada nesta beta.</Alert>
+    {error&&<Alert severity="error">{error}</Alert>}
     <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{sm:"center"}} spacing={1.5}>
      <Box><Typography fontWeight={750} fontSize={17}>Áreas aplicadas</Typography><Typography variant="body2" color="text.secondary">Informe a área executada nesta progressão. O saldo é calculado a partir do total já aplicado.</Typography></Box>
-     <TextField type="date" label="Data da execução" size="small" value={date} onChange={e=>setDate(e.target.value)} InputLabelProps={{shrink:true}} InputProps={{startAdornment:<InputAdornment position="start"><CalendarIcon fontSize="small"/></InputAdornment>}} sx={{minWidth:185,bgcolor:"#fff"}}/>
+     <TextField type="date" label="Data da execução" size="small" value={date} disabled={busy} onChange={e=>{op.current=null;setDate(e.target.value)}} InputLabelProps={{shrink:true}} InputProps={{startAdornment:<InputAdornment position="start"><CalendarIcon fontSize="small"/></InputAdornment>}} sx={{minWidth:185,bgcolor:"#fff"}}/>
     </Stack>
-    <Box sx={{border:"1px solid #dce4ed",borderRadius:2,bgcolor:"#fff",overflow:"hidden"}}>
+    <Box sx={{border:"1px solid #dce4ed",borderRadius:"6px",bgcolor:"#fff",overflow:"hidden"}}>
      <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{sm:"center"}} spacing={1} sx={{p:1.5}}>
       <Stack direction="row" alignItems="center" spacing={1}><LayersIcon sx={{color:"#245783"}}/><Typography fontWeight={700}>Talhões ({rows.length})</Typography><Typography variant="caption" color="text.secondary">{pending} com saldo</Typography></Stack>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap><Button size="small" variant="outlined" color="error" startIcon={<CloseIcon/>} onClick={clearAll} disabled={!pending}>Limpar</Button><Button size="small" variant="contained" startIcon={<DoneAllIcon/>} onClick={fillAll} disabled={!pending}>Selecionar todos</Button></Stack>
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap><Button size="small" variant="outlined" color="error" startIcon={<CloseIcon/>} onClick={clearAll} disabled={busy||!pending}>Limpar</Button><Button size="small" variant="contained" startIcon={<DoneAllIcon/>} onClick={fillAll} disabled={!pending}>Selecionar todos</Button></Stack>
      </Stack>
      <Divider/>
      <TableContainer sx={{maxHeight:440}}><Table stickyHeader size="small" aria-label="Áreas da nova progressão" sx={{...tableStyle,minWidth:760}}>
@@ -56,19 +60,19 @@ export default function ProgressDraft({app,onClose}){
       <TableBody>{rows.map((r,i)=>{const rem=remaining(r),n=parse(areas[r.id]),bad=!validValue(r),filled=!bad&&n>0,done=rem===0;const name=r.plantation?.name||"—";return <TableRow key={r.id??i} sx={{"& .MuiTableCell-root":{backgroundColor:(bad?"#fff0ef":filled?"#e8f1fc":i%2?"#f8fafd":"#fff")+" !important"},"& .MuiTableCell-root:first-of-type":{boxShadow:bad?"inset 4px 0 #c94c45":rem>0?"inset 4px 0 #397ec6":"none"}}}>
        <TableCell><Stack direction="row" alignItems="center" spacing={.8}><LayersIcon sx={{fontSize:16,color:done?"#97a6b5":"#245783"}}/><Box><Typography fontWeight={750} fontSize={14}>{name}</Typography>{done&&<Typography variant="caption" color="text.secondary">Concluído</Typography>}</Box></Stack></TableCell>
        <TableCell align="right">{fmt(cents(r.applied_area))}</TableCell><TableCell align="right">{fmt(cents(r.sought_area))}</TableCell><TableCell align="right">{fmt(rem)}</TableCell>
-       <TableCell><TextField size="small" value={areas[r.id]??"0,00"} disabled={done} onChange={e=>change(r.id,e.target.value)} onFocus={e=>e.target.select()} onBlur={()=>{if(validValue(r))change(r.id,inputValue(parse(areas[r.id])))}} error={bad} helperText={bad?"Área inválida ou acima do saldo":undefined} inputProps={{inputMode:"decimal","aria-label":"Área aplicada "+name}} InputProps={{endAdornment:<InputAdornment position="end">ha</InputAdornment>}} sx={{width:160,bgcolor:"#fff","& input":{textAlign:"right",fontVariantNumeric:"tabular-nums"}}}/></TableCell>
-       <TableCell><Stack direction="row" justifyContent="center" spacing={.5}><Tooltip title="Zerar área"><span><IconButton size="small" aria-label={"Zerar área "+name} disabled={done||(!bad&&!n)} onClick={()=>clear(r)} sx={{color:"#b93636"}}><CloseIcon fontSize="small"/></IconButton></span></Tooltip><Tooltip title={done?"Área já totalmente aplicada":"Preencher área restante"}><span><IconButton size="small" aria-label={"Preencher saldo "+name} disabled={done} onClick={()=>fill(r)} sx={{bgcolor:"#e5f4eb",color:"#25834c",borderRadius:1.5,border:"1px solid #c9e7d4","&:hover":{bgcolor:"#d4eddf"}}}><DoneAllIcon fontSize="small"/></IconButton></span></Tooltip></Stack></TableCell>
+       <TableCell><TextField size="small" value={areas[r.id]??"0,00"} disabled={busy||done} onChange={e=>change(r.id,e.target.value)} onFocus={e=>e.target.select()} onBlur={()=>{if(validValue(r))change(r.id,inputValue(parse(areas[r.id])))}} error={bad} helperText={bad?"Área inválida ou acima do saldo":undefined} inputProps={{inputMode:"decimal","aria-label":"Área aplicada "+name}} InputProps={{endAdornment:<InputAdornment position="end">ha</InputAdornment>}} sx={{width:160,bgcolor:"#fff","& input":{textAlign:"right",fontVariantNumeric:"tabular-nums"}}}/></TableCell>
+       <TableCell><Stack direction="row" justifyContent="center" spacing={.5}><Tooltip title="Zerar área"><span><IconButton size="small" aria-label={"Zerar área "+name} disabled={busy||done||(!bad&&!n)} onClick={()=>clear(r)} sx={{color:"#b93636"}}><CloseIcon fontSize="small"/></IconButton></span></Tooltip><Tooltip title={done?"Área já totalmente aplicada":"Preencher área restante"}><span><IconButton size="small" aria-label={"Preencher saldo "+name} disabled={busy||done} onClick={()=>fill(r)} sx={{bgcolor:"#e5f4eb",color:"#25834c",borderRadius:"4px",border:"1px solid #c9e7d4","&:hover":{bgcolor:"#d4eddf"}}}><DoneAllIcon fontSize="small"/></IconButton></span></Tooltip></Stack></TableCell>
       </TableRow>})}</TableBody>
      </Table></TableContainer>
      <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={{p:1.5}}>{[["#e8f1fc","Preenchido"],["#397ec6","Pendente"],["#e2e7ed","Concluído"]].map(([c,l])=><Stack key={l} direction="row" spacing={.6} alignItems="center"><Box sx={{width:11,height:11,bgcolor:c,border:"1px solid #b8c8d9",borderRadius:.5}}/><Typography variant="caption" color="text.secondary">{l}</Typography></Stack>)}</Stack>
     </Box>
-    <TextField label="Observações" multiline minRows={2} value={note} onChange={e=>setNote(e.target.value)} sx={{bgcolor:"#fff"}}/>
+    <TextField label="Observações" multiline minRows={2} value={note} disabled={busy} onChange={e=>{op.current=null;setNote(e.target.value)}} sx={{bgcolor:"#fff"}}/>
     {invalid&&<Alert severity="error">Revise as áreas destacadas. Não é possível exceder o saldo de um talhão.</Alert>}
    </Stack>
   </DialogContent>
   <DialogActions sx={{p:2,bgcolor:"#fff",display:"flex",flexWrap:"wrap",gap:1,justifyContent:"space-between"}}>
    <Box><Typography variant="caption" color="text.secondary">{selected.length} de {rows.length} talhões · saldo após progressão: {fmt(Math.max(0,balance-total))} ha</Typography><Typography fontSize={21} fontWeight={750} color="#245783">{fmt(total)} ha <Typography component="span" fontSize={12} color="text.secondary">nesta progressão</Typography></Typography></Box>
-   <Stack direction="row" spacing={1}><Button onClick={onClose}>Fechar prévia</Button><Tooltip title="Gravação disponível após validação do backend"><span><Button disabled variant="contained">Registrar progressão</Button></span></Tooltip></Stack>
+   <Stack direction="row" spacing={1}><Button disabled={busy} onClick={onClose}>Cancelar</Button><Button disabled={busy||invalid||!total||!date} variant="contained" onClick={save} startIcon={busy?<CircularProgress size={16} color="inherit"/>:undefined}>Registrar progressão</Button></Stack>
   </DialogActions>
  </Dialog>
 }
