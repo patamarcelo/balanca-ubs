@@ -57,6 +57,7 @@ import html2canvas from "html2canvas";
 
 
 import FarmIcon from '../../../utils/assets/icons/farmbox.svg'
+import FarmApplicacoesIcon from '../../../utils/assets/icons/farm_applicacoes.png'
 import toast from "react-hot-toast";
 import LinearProgress from "@mui/material/LinearProgress";
 
@@ -2836,9 +2837,18 @@ const DataProgramPage = (props) => {
 										}
 
 										{isAdminUser && !hidenAppsArr?.includes(hiddenAppName) && openApp.farm_applicacoes_enabled && !appLoading && (
-											<Button size="small" variant="outlined" color="success" disabled={appsOpened.includes(`${hiddenAppName}:farmapplicacoes`)} onClick={() => handleOpenApp(openApp, data.cronograma, estagio, data.estagio, hiddenAppName, "farmapplicacoes")}>
-												{appsOpened.includes(`${hiddenAppName}:farmapplicacoes`) ? "FarmApplicacoes: aberta" : "Abrir no FarmApplicacoes"}
-											</Button>
+											<Tooltip title={appsOpened.includes(`${hiddenAppName}:farmapplicacoes`) ? "FarmApplicacoes: aberta" : "Abrir no FarmApplicacoes"}>
+												<span style={{ display: "inline-flex" }}>
+													<Button
+														aria-label="Abrir no FarmApplicacoes"
+														disabled={appsOpened.includes(`${hiddenAppName}:farmapplicacoes`)}
+														onClick={() => handleOpenApp(openApp, data.cronograma, estagio, data.estagio, hiddenAppName, "farmapplicacoes")}
+														sx={{ width: "50px", minWidth: "50px", height: "50px", p: 0, "&.Mui-disabled img": { filter: "grayscale(100%)", opacity: 0.4 } }}
+													>
+														<img src={FarmApplicacoesIcon} alt="FarmApplicacoes" style={{ width: 36, height: 36, objectFit: "contain", borderRadius: 7 }} />
+													</Button>
+												</span>
+											</Tooltip>
 										)}
 									</Box >
 									{appLoading && (
