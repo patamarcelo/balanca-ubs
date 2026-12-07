@@ -16,7 +16,7 @@ function Satellite({rows,geometry}){
  if(!isLoaded)return <Stack alignItems="center" py={5}><CircularProgress size={28}/></Stack>;
  return <Box sx={{height:{xs:340,md:460},position:"relative"}}><GoogleMap mapContainerStyle={style} options={options} onLoad={setMap} onUnmount={()=>setMap(null)}>
  {rows.map(r=><PolygonF key={r.id} path={r.path} options={{fillColor:color(r),fillOpacity:r.in_application ? .48 : .10,strokeColor:color(r),strokeWeight:r.in_application?2:1,zIndex:r.in_application?5:1}} onClick={()=>setSelectedId(r.id)}/>)}
- {rows.map(r=><MarkerF key={"label-"+r.id} position={r.center} label={{text:r.name,color:"#fff",fontSize:"12px",fontWeight:"bold"}} icon={{path:window.google.maps.SymbolPath.CIRCLE,scale:0}} onClick={()=>setSelected(r)}/>)}
+ {rows.map(r=><MarkerF key={"label-"+r.id} position={r.center} label={{text:r.name,color:"#fff",fontSize:"12px",fontWeight:"bold"}} icon={{path:window.google.maps.SymbolPath.CIRCLE,scale:0}} onClick={()=>setSelectedId(r.id)}/>)}
  </GoogleMap>{selected&&<Paper sx={{position:"absolute",top:10,left:10,p:1.5,maxWidth:"75%"}}><Typography fontWeight={700}>{selected.name}</Typography><Typography variant="caption">{selected.in_application?Number(selected.applied_area||0).toLocaleString("pt-BR")+" / "+Number(selected.sought_area||0).toLocaleString("pt-BR")+" ha":"Fora desta AP"}</Typography></Paper>}</Box>
 }
 export default function ApplicationMap({project,app}){
