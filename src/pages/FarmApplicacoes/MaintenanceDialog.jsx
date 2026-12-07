@@ -24,7 +24,7 @@ export default function MaintenanceDialog({kind,app,project,onClose,onSaved}){
  const [toast,setToast]=useState(null);
  const notify=message=>setToast({message,key:Date.now()});
  const locked=new Set((app.progresses||[]).flatMap(p=>(p.plantations||[]).map(r=>r.id)));
- const protectedInputs=!plots&&((app.progresses||[]).length>0||(app.input_movimentations||[]).length>0||(app.plantations||[]).some(r=>Number(r.applied_area)>0)||(app.inputs||[]).some(r=>Number(r.applied)>0||Number(r.consumed)>0));
+ const hasExecution=!plots&&((app.progresses||[]).length>0||(app.input_movimentations||[]).length>0||(app.plantations||[]).some(r=>Number(r.applied_area)>0)||(app.inputs||[]).some(r=>Number(r.applied)>0||Number(r.consumed)>0));
  useEffect(()=>{let live=true;setLoading(true);setError("");farmRequest(base+"catalog/"+kind+"/").then(v=>{if(live)setCatalog(v[kind]||[])}).catch(e=>{if(live){setCatalog([]);setError(errorText(e))}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[base,kind]);
  const edit=fn=>{op.current=null;fn()};
  const current=app.plantations||[];
@@ -42,7 +42,7 @@ export default function MaintenanceDialog({kind,app,project,onClose,onSaved}){
  <DialogTitle sx={{bgcolor:"#142c48",color:"#fff",py:1.4}}><Stack direction="row" alignItems="center" justifyContent="space-between"><Typography fontWeight={750} fontSize={18}>Editar {plots?"talhões":"insumos"} · {app.code}</Typography><IconButton disabled={busy} onClick={onClose} aria-label="Fechar" sx={{color:"#fff"}}><CloseIcon/></IconButton></Stack></DialogTitle>
  <DialogContent dividers sx={{p:2,overflowY:"auto"}}><Stack spacing={1.5}>
  {error&&<Alert severity="error">{error}</Alert>}
- {protectedInputs&&<Alert severity="info">Novos insumos serão considerados somente nas próximas progressões. Produtos e doses anteriores permanecem protegidos.</Alert>}
+ {protectedInputs&&<Alert severity="info">A composição pode ser alterada. As próximas progressões utilizarão os produtos e doses atuais; as anteriores manterão o histórico.</Alert>}
  {plots?<><Typography variant="body2" color="text.secondary">Safra {current[0]?.plantation?.harvest_name} · Ciclo {current[0]?.plantation?.cycle}. Talhões com progressões não podem ser removidos.</Typography>
  <TextField size="small" placeholder="Buscar talhão" value={query} onChange={e=>setQuery(e.target.value)} InputProps={{startAdornment:<InputAdornment position="start"><SearchIcon fontSize="small"/></InputAdornment>}}/>
  {loading&&<CircularProgress size={20}/>}
