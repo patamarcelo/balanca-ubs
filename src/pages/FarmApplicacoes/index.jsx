@@ -6,7 +6,7 @@ import logo from "../../utils/assets/icons/farm_applicacoes.png";
 
 import Workspace from "./Workspace";
 
-const theme=createTheme({palette:{mode:"light",primary:{main:"#286749"},background:{default:"#f5f7fa",paper:"#fff"},text:{primary:"#172b42",secondary:"#64748b"}},shape:{borderRadius:10},typography:{fontFamily:"Inter, system-ui, sans-serif",button:{textTransform:"none",fontWeight:600}}});
+const theme=createTheme({palette:{mode:"light",primary:{main:"#245783"},background:{default:"#f5f7fa",paper:"#fff"},text:{primary:"#172b42",secondary:"#64748b"}},shape:{borderRadius:10},typography:{fontFamily:"Inter, system-ui, sans-serif",button:{textTransform:"none",fontWeight:600}}});
 export default function FarmApplicacoesApp({session}){
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const [refresh,setRefresh]=useState(0);
