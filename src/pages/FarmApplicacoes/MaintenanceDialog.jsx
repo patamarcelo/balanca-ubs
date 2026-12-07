@@ -1,0 +1,52 @@
+import { useEffect, useRef, useState } from "react";
+import { Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from "@mui/material";
+import SearchIcon from "@mui/icons-material/Search";
+import CloseIcon from "@mui/icons-material/Close";
+import LockIcon from "@mui/icons-material/LockOutlined";
+import AddIcon from "@mui/icons-material/Add";
+import DeleteIcon from "@mui/icons-material/DeleteOutline";
+import CultureIcon from "./CultureIcon";
+import { farmRequest } from "../../services/farmApplicacoesApi";
+
+const fmt=n=>Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const parse=v=>{const s=String(v??"").trim();return /^\d+(?:[,.]\d{1,6})?$/.test(s)?Number(s.replace(",",".")):NaN};
+const unit=v=>({l_ha:"L/ha",kg_ha:"kg/ha",un_ha:"un/ha"}[v]||v);
+const errorText=e=>{const d=e.response?.data?.detail;return Array.isArray(d)?d.join(" "):typeof d==="string"?d:"Não foi possível concluir a operação."};
+const tableSx={"&& .MuiTableCell-root":{padding:"9px 12px !important",border:0,borderBottom:"1px solid #e4ebf3 !important",color:"#24384d !important",fontSize:13},"&& .MuiTableCell-head":{backgroundColor:"#eaf0f7 !important",fontWeight:700,whiteSpace:"nowrap"},"&& tbody tr:nth-of-type(even) td":{backgroundColor:"#f7f9fc"}};
+export default function MaintenanceDialog({kind,app,project,onClose,onSaved}){
+ const plots=kind==="plantations", base="projects/"+project+"/applications/"+app.id+"/";
+ const [query,setQuery]=useState(""),[catalog,setCatalog]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const [removed,setRemoved]=useState([]),[added,setAdded]=useState({});
+ const [inputs,setInputs]=useState(()=>(app.inputs||[]).map(r=>({row_id:r.id,identity:r.input?.id,name:r.input?.name,category:r.input?.input_type_name,unit:r.sought_dosage_unit,dose:String(r.sought_dosage_value??"").replace(".",",")})));
+ const op=useRef(null);
+ const locked=new Set((app.progresses||[]).flatMap(p=>(p.plantations||[]).map(r=>r.id)));
+ const blocked=!plots&&((app.progresses||[]).length>0||(app.input_movimentations||[]).length>0||(app.plantations||[]).some(r=>Number(r.applied_area)>0)||(app.inputs||[]).some(r=>Number(r.applied)>0||Number(r.consumed)>0));
+ const search=plots?"":query.trim();
+ useEffect(()=>{let live=true;setLoading(true);setError("");const timer=setTimeout(()=>{farmRequest(base+"catalog/"+kind+"/?q="+encodeURIComponent(search)).then(v=>{if(live)setCatalog(v[kind]||[])}).catch(e=>{if(live){setCatalog([]);setError(errorText(e))}}).finally(()=>{if(live)setLoading(false)})},search?250:0);return()=>{live=false;clearTimeout(timer)}},[base,kind,search]);
+ const edit=fn=>{op.current=null;fn()};
+ const current=app.plantations||[];
+ const existing=current.map(r=>({row_id:r.id,name:r.plantation?.name,culture:r.plantation?.culture_name||r.plantation?.planned_culture_name,area:r.sought_area,locked:locked.has(r.id)||Number(r.applied_area)>0}));
+ const available=catalog.filter(r=>r.row_id==null);
+ const allPlots=[...existing,...available].filter(r=>String(r.name||"").toLowerCase().includes(query.toLowerCase().trim()));
+ const count=current.length-removed.length+Object.keys(added).length;
+ const total=current.filter(r=>!removed.includes(r.id)).reduce((s,r)=>s+Number(r.sought_area||0),0)+Object.values(added).reduce((s,r)=>s+(parse(r.value)||0),0);
+ const badAdded=Object.values(added).some(r=>!Number.isFinite(parse(r.value))||parse(r.value)<=0||parse(r.value)>r.area||Math.abs(parse(r.value)*100-Math.round(parse(r.value)*100))>1e-7);
+ const invalid=plots?count<1||badAdded:!inputs.length||inputs.some(r=>!Number.isFinite(parse(r.dose))||parse(r.dose)<=0||parse(r.dose)>999999);
+ const changed=plots?removed.length>0||Object.keys(added).length>0:JSON.stringify(inputs.map(r=>[r.row_id,r.defensivo_id,parse(r.dose)]))!==JSON.stringify((app.inputs||[]).map(r=>[r.id,undefined,Number(r.sought_dosage_value)]));
+ const save=async()=>{if(busy||invalid||blocked||!changed)return;setBusy(true);setError("");try{if(!op.current)op.current=crypto.randomUUID();const payload=plots?{remove:removed,add:Object.values(added).map(r=>({plantio_id:r.plantio_id,sought_area:parse(r.value)}))}:{inputs:inputs.map(r=>({...r.row_id!=null?{row_id:r.row_id}:{defensivo_id:r.defensivo_id},dose:parse(r.dose)}))};const response=await farmRequest(base+"actions/","POST",{...payload,action:plots?"edit_plantations":"edit_inputs",version:app.updated_at,operation_id:op.current});onSaved(response.application)}catch(e){setError(errorText(e))}finally{setBusy(false)}};
+ return <Dialog open fullWidth maxWidth="md" onClose={()=>{if(!busy)onClose()}} PaperProps={{sx:{borderRadius:"6px"}}}>
+ <DialogTitle sx={{bgcolor:"#142c48",color:"#fff",py:1.4}}><Stack direction="row" alignItems="center" justifyContent="space-between"><Typography fontWeight={750} fontSize={18}>Editar {plots?"talhões":"insumos"} · {app.code}</Typography><IconButton disabled={busy} onClick={onClose} aria-label="Fechar" sx={{color:"#fff"}}><CloseIcon/></IconButton></Stack></DialogTitle>
+ <DialogContent dividers sx={{p:2}}><Stack spacing={1.5}>
+ {error&&<Alert severity="error">{error}</Alert>}
+ {blocked&&<Alert severity="warning">Esta AP possui execução ou movimentações registradas. Nesta versão, a composição dos insumos fica bloqueada para preservar o histórico.</Alert>}
+ {plots?<><Typography variant="body2" color="text.secondary">Safra {current[0]?.plantation?.harvest_name} · Ciclo {current[0]?.plantation?.cycle}. Talhões com progressões não podem ser removidos.</Typography>
+ <TextField size="small" placeholder="Buscar talhão" value={query} onChange={e=>setQuery(e.target.value)} InputProps={{startAdornment:<InputAdornment position="start"><SearchIcon fontSize="small"/></InputAdornment>}}/>
+ {loading&&<CircularProgress size={20}/>}
+ <TableContainer sx={{maxHeight:470}}><Table stickyHeader size="small" sx={tableSx}><TableHead><TableRow><TableCell padding="checkbox"/><TableCell>Talhão</TableCell><TableCell align="right">Área solicitada (ha)</TableCell><TableCell>Situação</TableCell></TableRow></TableHead><TableBody>{allPlots.map(r=>{const exists=r.row_id!=null,selected=exists?!removed.includes(r.row_id):!!added[r.plantio_id];return <TableRow key={exists?"row"+r.row_id:"new"+r.plantio_id}><TableCell><Checkbox size="small" checked={selected} disabled={busy||r.locked} onChange={e=>edit(()=>{if(exists)setRemoved(old=>e.target.checked?old.filter(id=>id!==r.row_id):[...old,r.row_id]);else setAdded(old=>{const next={...old};if(e.target.checked)next[r.plantio_id]={...r,value:String(r.area).replace(".",",")};else delete next[r.plantio_id];return next})})}/></TableCell><TableCell><Stack direction="row" spacing={1} alignItems="center"><CultureIcon culture={r.culture} size={20}/><Typography fontWeight={650} fontSize={13}>{r.name}</Typography></Stack></TableCell><TableCell align="right">{!exists&&selected?<TextField size="small" disabled={busy} value={added[r.plantio_id].value} onChange={e=>edit(()=>setAdded(old=>({...old,[r.plantio_id]:{...old[r.plantio_id],value:e.target.value}})))} inputProps={{inputMode:"decimal","aria-label":"Área "+r.name}} sx={{width:110}}/>:fmt(r.area)}</TableCell><TableCell>{r.locked?<Stack direction="row" spacing={.5} alignItems="center"><LockIcon fontSize="small"/><span>Com progressão</span></Stack>:exists?(selected?"Na AP":"Remover"):(selected?"Adicionar":"Disponível")}</TableCell></TableRow>})}</TableBody></Table></TableContainer></>:<>
+ <Typography fontWeight={700}>Composição da aplicação</Typography>
+ <TableContainer><Table size="small" sx={tableSx}><TableHead><TableRow><TableCell>Produto</TableCell><TableCell>Categoria</TableCell><TableCell>Dose / ha</TableCell><TableCell/></TableRow></TableHead><TableBody>{inputs.map((r,i)=><TableRow key={r.row_id??"new"+r.defensivo_id}><TableCell>{r.name}</TableCell><TableCell>{r.category}</TableCell><TableCell><TextField size="small" value={r.dose} disabled={blocked||busy} onChange={e=>edit(()=>setInputs(old=>old.map((x,j)=>i===j?{...x,dose:e.target.value}:x)))} inputProps={{inputMode:"decimal","aria-label":"Dose "+r.name}} InputProps={{endAdornment:<InputAdornment position="end">{unit(r.unit)}</InputAdornment>}} sx={{width:150}}/></TableCell><TableCell><Tooltip title="Remover insumo"><span><IconButton disabled={blocked||busy} color="error" size="small" onClick={()=>edit(()=>setInputs(old=>old.filter((_,j)=>j!==i)))} aria-label={"Remover "+r.name}><DeleteIcon fontSize="small"/></IconButton></span></Tooltip></TableCell></TableRow>)}</TableBody></Table></TableContainer>
+ <Typography fontWeight={700}>Adicionar do catálogo de defensivos</Typography><TextField size="small" placeholder="Pesquisar produto" value={query} disabled={blocked||busy} onChange={e=>setQuery(e.target.value)} InputProps={{startAdornment:<InputAdornment position="start"><SearchIcon fontSize="small"/></InputAdornment>}}/>
+ {loading?<CircularProgress size={20}/>:<Box sx={{maxHeight:230,overflowY:"auto",border:"1px solid #dce4ed",borderRadius:"4px"}}>{catalog.filter(r=>!inputs.some(x=>x.identity===r.operational_id)).map(r=><Stack key={r.id} direction="row" alignItems="center" spacing={1} sx={{px:1.5,py:.7,borderBottom:"1px solid #e7edf4"}}><Box flex={1}><Typography fontSize={13} fontWeight={650}>{r.name}</Typography><Typography variant="caption" color="text.secondary">{r.category} · {unit(r.unit)}</Typography></Box><IconButton size="small" disabled={blocked||busy} aria-label={"Adicionar "+r.name} onClick={()=>edit(()=>setInputs(old=>[...old,{defensivo_id:r.id,identity:r.operational_id,name:r.name,category:r.category,unit:r.unit,dose:""}]))}><AddIcon/></IconButton></Stack>)}{!catalog.length&&<Typography variant="body2" sx={{p:1.5}}>Nenhum produto encontrado.</Typography>}</Box>}
+ </>}
+ </Stack></DialogContent><DialogActions sx={{p:2,justifyContent:"space-between"}}><Box><Typography fontWeight={700}>{plots?count+" talhões · "+fmt(total)+" ha":inputs.length+" insumos"}</Typography></Box><Stack direction="row" spacing={1}><Button disabled={busy} onClick={onClose}>Cancelar</Button><Button variant="contained" disabled={busy||loading||blocked||invalid||!changed} onClick={save} startIcon={busy?<CircularProgress size={16} color="inherit"/>:undefined}>Salvar alterações</Button></Stack></DialogActions></Dialog>
+}
