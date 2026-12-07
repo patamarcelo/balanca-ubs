@@ -4,5 +4,6 @@ export default function InputCategory({name}){
  const key=String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
  const rgb=inputColors[key.startsWith("oleo")?"oleo":key==="micronutriente"?"micronutrientes":key]||"112,130,151";
  if(!name)return null;
- return <Box component="span" sx={{display:"inline-flex",alignItems:"center",gap:.7,px:.8,py:.25,borderRadius:1,bgcolor:"rgba("+rgb+",.14)",border:"1px solid rgba("+rgb+",.35)",color:"#34465b",fontSize:11,fontWeight:650,lineHeight:1.4}}><Box component="span" sx={{width:7,height:7,borderRadius:"50%",bgcolor:"rgb("+rgb+")",flexShrink:0}}/>{name}</Box>;
+ const label=/^oleo\s+mineral\s*\/\s*vegetal\s*:?$/.test(key)?"Óleo Mineral":name;
+ return <Box component="span" sx={{display:"inline-flex",alignItems:"center",gap:.7,px:.8,py:.25,borderRadius:1,bgcolor:"rgba("+rgb+",.14)",border:"1px solid rgba("+rgb+",.35)",color:"#34465b",fontSize:11,fontWeight:650,lineHeight:1.4}}><Box component="span" sx={{width:7,height:7,borderRadius:"50%",bgcolor:"rgb("+rgb+")",flexShrink:0}}/>{label}</Box>;
 }
