@@ -6,7 +6,6 @@ export const FARM_CLAIMS = [
  ["canExecuteFarmApplicacoes","Registrar progressões"],
  ["canEditFarmApplicacoes","Editar aplicações"],
  ["canCloseFarmApplicacoes","Encerrar aplicações"],
- ["canCancelFarmApplicacoes","Cancelar aplicações"],
  ["farmApplicacoesOnly","Acesso exclusivo ao FarmApplicacoes"],
 ];
 
