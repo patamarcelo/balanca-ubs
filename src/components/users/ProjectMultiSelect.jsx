@@ -1,41 +1,17 @@
-// src/components/users/ProjectMultiSelect.jsx
-
-import {
-	Box,
-	Button,
-	Checkbox,
-	Chip,
-	Divider,
-	FormControl,
-	FormHelperText,
-	InputLabel,
-	ListSubheader,
-	MenuItem,
-	OutlinedInput,
-	Select,
-	Stack,
-	Typography,
-	useTheme,
-} from "@mui/material";
-
+import { Box, Button, Checkbox, FormControlLabel, IconButton, InputAdornment, Stack, TextField, Typography, Alert, CircularProgress } from "@mui/material";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import { useEffect, useState } from "react";
 import { farmRequest } from "../../services/farmApplicacoesApi";
-import { tokens } from "../../theme";
 import { getProjectsByFarm, sortProjects } from "./projectsCatalog";
 
-const ITEM_HEIGHT = 44;
-const ITEM_PADDING_TOP = 8;
+const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
 
 const ProjectMultiSelect = ({
-	label = "Projetos liberados",
-	value = [],
-	onChange,
-	helperText = "Selecione os projetos liberados para este usuário.",
+ label = "Projetos liberados", value = [], onChange,
+ helperText = "Selecione os projetos liberados para este usuário.",
 }) => {
-	const theme = useTheme();
-	const colors = tokens(theme.palette.mode);
-	const isDark = theme.palette.mode === "dark";
-
 	const selectedProjects = sortProjects(Array.isArray(value) ? value : []);
 	const [liveProjects, setLiveProjects] = useState([]);
 	const [catalogStatus, setCatalogStatus] = useState("loading");
@@ -94,262 +70,64 @@ const ProjectMultiSelect = ({
 		emitChange([]);
 	};
 
-	return (
-		<Box>
-			<FormControl fullWidth>
-				<InputLabel>{label}</InputLabel>
 
-				<Select
-					multiple
-					value={selectedProjects}
-					label={label}
-					input={<OutlinedInput label={label} />}
-					renderValue={(selected) => {
-						const selectedSorted = sortProjects(
-							Array.isArray(selected) ? selected : []
-						);
-
-						if (!selectedSorted.length) {
-							return (
-								<Typography variant="body2" sx={{ opacity: 0.55 }}>
-									Nenhum projeto selecionado
-								</Typography>
-							);
-						}
-
-						return (
-							<Box
-								sx={{
-									display: "flex",
-									flexWrap: "wrap",
-									gap: 0.6,
-									maxHeight: 86,
-									overflowY: "auto",
-									pr: 0.5,
-								}}
-							>
-								{selectedSorted.map((project) => (
-									<Chip
-										key={project}
-										label={project}
-										size="small"
-										onMouseDown={(event) => event.stopPropagation()}
-										sx={{
-											height: 22,
-											fontSize: 11,
-											fontWeight: 800,
-											backgroundColor: "rgba(76,206,172,0.12)",
-											color: colors.greenAccent[400],
-										}}
-									/>
-								))}
-							</Box>
-						);
-					}}
-					MenuProps={{
-						PaperProps: {
-							sx: {
-								maxHeight: ITEM_HEIGHT * 11 + ITEM_PADDING_TOP,
-								borderRadius: 3,
-								mt: 1,
-								backgroundColor: isDark ? colors.primary[700] : "#fff",
-								border: `1px solid ${
-									isDark
-										? "rgba(255,255,255,0.10)"
-										: "rgba(20,27,45,0.10)"
-								}`,
-							},
-						},
-					}}
-					sx={{
-						borderRadius: 2.2,
-						alignItems: "flex-start",
-						minHeight: 76,
-						backgroundColor: isDark ? "rgba(255,255,255,0.045)" : "#fff",
-						"& fieldset": {
-							borderColor: isDark
-								? "rgba(255,255,255,0.09)"
-								: "rgba(20,27,45,0.12)",
-						},
-						"&:hover fieldset": {
-							borderColor: colors.greenAccent[500],
-						},
-						"&.Mui-focused fieldset": {
-							borderColor: colors.greenAccent[500],
-						},
-					}}
-				>
-					<ListSubheader
-						disableSticky
-						sx={{
-							py: 1,
-							backgroundColor: isDark ? colors.primary[700] : "#fff",
-						}}
-					>
-						<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-							<Button
-								size="small"
-								variant="outlined"
-								onClick={(event) => {
-									event.stopPropagation();
-									selectAllProjects();
-								}}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-								}}
-							>
-								Selecionar todos
-							</Button>
-
-							<Button
-								size="small"
-								variant="outlined"
-								color="error"
-								onClick={(event) => {
-									event.stopPropagation();
-									clearAllProjects();
-								}}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-								}}
-							>
-								Limpar
-							</Button>
-						</Stack>
-					</ListSubheader>
-
-					<Divider sx={{ opacity: 0.12 }} />
-
-					{groups.flatMap((group) => {
-						const farmProjects = sortProjects(group.projetos);
-						const selectedFromFarm = farmProjects.filter((project) =>
-							selectedProjects.includes(project)
-						);
-
-						const allFarmSelected =
-							farmProjects.length > 0 &&
-							selectedFromFarm.length === farmProjects.length;
-
-						return [
-							<ListSubheader
-								key={`header-${group.fazenda}`}
-								disableSticky
-								sx={{
-									pt: 1,
-									pb: 0.5,
-									backgroundColor: isDark ? colors.primary[700] : "#fff",
-								}}
-							>
-								<Stack
-									direction="row"
-									alignItems="center"
-									justifyContent="space-between"
-									spacing={1}
-								>
-									<Box>
-										<Typography
-											variant="caption"
-											sx={{
-												fontWeight: 900,
-												color: colors.greenAccent[400],
-												display: "block",
-											}}
-										>
-											{group.fazenda}
-										</Typography>
-
-										<Typography
-											variant="caption"
-											sx={{
-												opacity: 0.55,
-												display: "block",
-												lineHeight: 1.2,
-											}}
-										>
-											{selectedFromFarm.length}/{farmProjects.length} selecionado(s)
-										</Typography>
-									</Box>
-
-									<Button
-										size="small"
-										variant="text"
-										onClick={(event) => {
-											event.stopPropagation();
-
-											if (allFarmSelected) {
-												clearFarmProjects(farmProjects);
-											} else {
-												selectFarmProjects(farmProjects);
-											}
-										}}
-										sx={{
-											borderRadius: 999,
-											textTransform: "none",
-											fontWeight: 900,
-											color: allFarmSelected
-												? colors.redAccent[400]
-												: colors.greenAccent[400],
-										}}
-									>
-										{allFarmSelected ? "Remover fazenda" : "Selecionar fazenda"}
-									</Button>
-								</Stack>
-							</ListSubheader>,
-
-							...farmProjects.map((project) => {
-								const checked = selectedProjects.includes(project);
-
-								return (
-									<MenuItem
-										key={project}
-										value={project}
-										onClick={(event) => {
-											event.preventDefault();
-											event.stopPropagation();
-											toggleProject(project);
-										}}
-										sx={{
-											borderRadius: 1.5,
-											mx: 0.75,
-											my: 0.15,
-										}}
-									>
-										<Checkbox
-											size="small"
-											checked={checked}
-											onClick={(event) => {
-												event.preventDefault();
-												event.stopPropagation();
-												toggleProject(project);
-											}}
-											sx={{
-												color: colors.greenAccent[500],
-												"&.Mui-checked": {
-													color: colors.greenAccent[500],
-												},
-											}}
-										/>
-
-										<Typography variant="body2" fontWeight={700}>
-											{project}
-										</Typography>
-									</MenuItem>
-								);
-							}),
-						];
-					})}
-				</Select>
-
-				<FormHelperText>{helperText}</FormHelperText>
-				{catalogStatus === "loading" && <FormHelperText>Consultando projetos cadastrados no Django...</FormHelperText>}
-				{catalogStatus === "error" && <FormHelperText>Catálogo Django indisponível. Mantidos os projetos existentes; tente reabrir o painel.</FormHelperText>}
-			</FormControl>
-		</Box>
-	);
+ const [query,setQuery] = useState("");
+ const [onlySelected,setOnlySelected] = useState(false);
+ const [expanded,setExpanded] = useState({});
+ const term=normalize(query);
+ const selectedSet=new Set(selectedProjects);
+ const visibleGroups=groups.map(group=>({
+  ...group, visible:sortProjects(group.projetos).filter(project=>
+   (!onlySelected||selectedSet.has(project)) && (!term||normalize(group.fazenda).includes(term)||normalize(project).includes(term)))
+ })).filter(group=>group.visible.length);
+ const total=groups.reduce((n,group)=>n+group.projetos.length,0);
+ const checkboxSx={p:.65,color:"text.secondary","&.Mui-checked, &.MuiCheckbox-indeterminate":{color:"#39739d"}};
+ return <Box>
+  <Stack direction="row" alignItems="baseline" justifyContent="space-between" spacing={1}>
+   <Typography variant="body2" fontWeight={600}>{label}</Typography>
+   <Typography variant="caption" color="text.secondary">{selectedProjects.length} de {total} liberados</Typography>
+  </Stack>
+  <Typography variant="caption" color="text.secondary" display="block" sx={{mb:1.25}}>{helperText}</Typography>
+  <Box sx={{border:"1px solid",borderColor:"divider",borderRadius:1.5,overflow:"hidden",bgcolor:"background.paper"}}>
+   <Box sx={{p:1.25,borderBottom:"1px solid",borderColor:"divider"}}>
+    <TextField fullWidth size="small" placeholder="Buscar fazenda ou projeto" value={query} onChange={e=>setQuery(e.target.value)}
+     inputProps={{"aria-label":"Buscar fazenda ou projeto"}} InputProps={{startAdornment:<InputAdornment position="start"><SearchRoundedIcon fontSize="small"/></InputAdornment>}}/>
+    <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap spacing={.75} sx={{mt:.75}}>
+     <FormControlLabel sx={{m:0,mr:"auto"}} control={<Checkbox size="small" checked={onlySelected} onChange={e=>setOnlySelected(e.target.checked)} sx={checkboxSx}/>} label={<Typography variant="caption">Somente liberados</Typography>}/>
+     <Button size="small" onClick={selectAllProjects} disabled={selectedProjects.length===total} sx={{textTransform:"none",color:"text.primary"}}>Selecionar todos</Button>
+     <Button size="small" color="error" onClick={clearAllProjects} disabled={!selectedProjects.length} sx={{textTransform:"none"}}>Limpar seleção</Button>
+    </Stack>
+    {(term||onlySelected)&&<Typography variant="caption" color="text.secondary">Os botões acima afetam o catálogo inteiro, não apenas os resultados da busca.</Typography>}
+   </Box>
+   {catalogStatus==="loading"&&<Stack direction="row" alignItems="center" spacing={1} sx={{p:1.25}}><CircularProgress size={14}/><Typography variant="caption">Consultando catálogo Django…</Typography></Stack>}
+   {catalogStatus==="error"&&<Alert severity="warning" sx={{borderRadius:0}}>Catálogo Django indisponível. Projetos existentes preservados; reabra o painel para tentar novamente.</Alert>}
+   <Box sx={{maxHeight:420,overflowY:"auto"}}>
+    {visibleGroups.map(group=>{
+     const all=sortProjects(group.projetos);
+     const count=all.filter(name=>selectedSet.has(name)).length;
+     const isOpen=expanded[group.fazenda]??Boolean(term||onlySelected||count);
+     return <Box key={group.fazenda} sx={{borderBottom:"1px solid",borderColor:"divider","&:last-child":{borderBottom:0}}}>
+      <Stack direction="row" alignItems="center" sx={{px:1,py:.5,bgcolor:"action.hover"}}>
+       <Checkbox size="small" checked={count===all.length&&all.length>0} indeterminate={count>0&&count<all.length}
+        inputProps={{"aria-label":"Selecionar fazenda inteira: "+group.fazenda}}
+        onChange={()=>count===all.length?clearFarmProjects(all):selectFarmProjects(all)} sx={checkboxSx}/>
+       <Button size="small" onClick={()=>setExpanded(v=>({...v,[group.fazenda]:!isOpen}))}
+        aria-expanded={isOpen} sx={{flex:1,justifyContent:"flex-start",textAlign:"left",color:"text.primary",textTransform:"none",minWidth:0}}>
+        <Typography variant="body2" fontWeight={600}>{group.fazenda}</Typography>
+       </Button>
+       <Typography variant="caption" color="text.secondary" sx={{whiteSpace:"nowrap"}}>{count}/{all.length}</Typography>
+       <IconButton size="small" aria-label={(isOpen?"Recolher ":"Expandir ")+group.fazenda} aria-expanded={isOpen} onClick={()=>setExpanded(v=>({...v,[group.fazenda]:!isOpen}))}>{isOpen?<ExpandMoreRoundedIcon fontSize="small"/>:<ChevronRightRoundedIcon fontSize="small"/>}</IconButton>
+      </Stack>
+      {isOpen&&<Box sx={{px:1,py:.4}}>{group.visible.map(project=>
+       <FormControlLabel key={project} sx={{m:0,pl:2,display:"flex",minHeight:32,"&:hover":{bgcolor:"action.hover"}}}
+        control={<Checkbox size="small" checked={selectedSet.has(project)} onChange={()=>toggleProject(project)} sx={checkboxSx}/>}
+        label={<Typography variant="body2">{project}</Typography>}/>
+      )}</Box>}
+     </Box>
+    })}
+    {!visibleGroups.length&&<Typography variant="body2" color="text.secondary" sx={{p:2,textAlign:"center"}}>Nenhum projeto encontrado.</Typography>}
+   </Box>
+  </Box>
+ </Box>;
 };
-
 export default ProjectMultiSelect;
