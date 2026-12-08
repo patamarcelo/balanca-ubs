@@ -81,7 +81,7 @@ const ProjectMultiSelect = ({
    (!onlySelected||selectedSet.has(project)) && (!term||normalize(group.fazenda).includes(term)||normalize(project).includes(term)))
  })).filter(group=>group.visible.length);
  const total=groups.reduce((n,group)=>n+group.projetos.length,0);
- const checkboxSx={p:.65,color:"text.secondary","&.Mui-checked, &.MuiCheckbox-indeterminate":{color:"#39739d"}};
+ const checkboxSx={p:.65,color:"text.secondary","&.Mui-checked, &.MuiCheckbox-indeterminate":{color:"primary.main"}};
  return <Box>
   <Stack direction="row" alignItems="baseline" justifyContent="space-between" spacing={1}>
    <Typography variant="body2" fontWeight={600}>{label}</Typography>
@@ -90,14 +90,14 @@ const ProjectMultiSelect = ({
   <Typography variant="caption" color="text.secondary" display="block" sx={{mb:1.25}}>{helperText}</Typography>
   <Box sx={{border:"1px solid",borderColor:"divider",borderRadius:1.5,overflow:"hidden",bgcolor:"background.paper"}}>
    <Box sx={{p:1.25,borderBottom:"1px solid",borderColor:"divider"}}>
-    <TextField fullWidth size="small" placeholder="Buscar fazenda ou projeto" value={query} onChange={e=>setQuery(e.target.value)}
+    <TextField fullWidth size="small" placeholder="Buscar fazenda ou projeto" value={query} onChange={e=>{setQuery(e.target.value);setExpanded({})}}
      inputProps={{"aria-label":"Buscar fazenda ou projeto"}} InputProps={{startAdornment:<InputAdornment position="start"><SearchRoundedIcon fontSize="small"/></InputAdornment>}}/>
     <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap spacing={.75} sx={{mt:.75}}>
-     <FormControlLabel sx={{m:0,mr:"auto"}} control={<Checkbox size="small" checked={onlySelected} onChange={e=>setOnlySelected(e.target.checked)} sx={checkboxSx}/>} label={<Typography variant="caption">Somente liberados</Typography>}/>
+     <FormControlLabel sx={{m:0,mr:"auto"}} control={<Checkbox size="small" checked={onlySelected} onChange={e=>{setOnlySelected(e.target.checked);setExpanded({})}} sx={checkboxSx}/>} label={<Typography variant="caption">Somente liberados</Typography>}/>
      <Button size="small" onClick={selectAllProjects} disabled={selectedProjects.length===total} sx={{textTransform:"none",color:"text.primary"}}>Selecionar todos</Button>
      <Button size="small" color="error" onClick={clearAllProjects} disabled={!selectedProjects.length} sx={{textTransform:"none"}}>Limpar seleção</Button>
     </Stack>
-    {(term||onlySelected)&&<Typography variant="caption" color="text.secondary">Os botões acima afetam o catálogo inteiro, não apenas os resultados da busca.</Typography>}
+    {(term||onlySelected)&&<Typography variant="caption" color="text.secondary">As ações gerais e as caixas das fazendas afetam todos os projetos do catálogo ou da fazenda, inclusive os ocultos pelo filtro.</Typography>}
    </Box>
    {catalogStatus==="loading"&&<Stack direction="row" alignItems="center" spacing={1} sx={{p:1.25}}><CircularProgress size={14}/><Typography variant="caption">Consultando catálogo Django…</Typography></Stack>}
    {catalogStatus==="error"&&<Alert severity="warning" sx={{borderRadius:0}}>Catálogo Django indisponível. Projetos existentes preservados; reabra o painel para tentar novamente.</Alert>}
@@ -109,7 +109,7 @@ const ProjectMultiSelect = ({
      return <Box key={group.fazenda} sx={{borderBottom:"1px solid",borderColor:"divider","&:last-child":{borderBottom:0}}}>
       <Stack direction="row" alignItems="center" sx={{px:1,py:.5,bgcolor:"action.hover"}}>
        <Checkbox size="small" checked={count===all.length&&all.length>0} indeterminate={count>0&&count<all.length}
-        inputProps={{"aria-label":"Selecionar fazenda inteira: "+group.fazenda}}
+        inputProps={{"aria-label":"Selecionar fazenda inteira: "+group.fazenda,title:"Selecionar todos os projetos da fazenda"}}
         onChange={()=>count===all.length?clearFarmProjects(all):selectFarmProjects(all)} sx={checkboxSx}/>
        <Button size="small" onClick={()=>setExpanded(v=>({...v,[group.fazenda]:!isOpen}))}
         aria-expanded={isOpen} sx={{flex:1,justifyContent:"flex-start",textAlign:"left",color:"text.primary",textTransform:"none",minWidth:0}}>
