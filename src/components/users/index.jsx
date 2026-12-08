@@ -186,13 +186,13 @@ const UsersTable = ({
    {[[ "Balança","isBalanca"],["Defensivos","isDefensivos"],["Vendas","isVendas"]].map(([label,key])=><Typography key={key} variant="caption" color="text.secondary">{label}: <Box component="span" sx={{fontWeight:650,color:"text.primary"}}>{mappedUsers.filter(u=>u[key]).length}</Box></Typography>)}
   </Stack>
   <TableContainer sx={{border:"1px solid",borderColor:"divider",borderRadius:1.5,maxHeight:{xs:"none",md:"calc(100dvh - 280px)"},minHeight:{md:220},bgcolor:"background.paper"}}>
-   <Table stickyHeader size="small" sx={{minWidth:1050,"& .MuiTableCell-root":{borderColor:"divider",px:1.5,py:1.25,verticalAlign:"top"},"& .MuiTableCell-head":{bgcolor:"background.default",fontWeight:650,color:"text.secondary",fontSize:12,whiteSpace:"nowrap"}}}>
-    <TableHead><TableRow>{["Usuário","Status / perfil","Unidade / módulos","Projetos","Atividade","Ações"].map(label=><TableCell key={label} align={label==="Ações"?"right":"left"}>{label}</TableCell>)}</TableRow></TableHead>
-    <TableBody>
+   <Table stickyHeader size="small" sx={{minWidth:{xs:0,md:1050},display:{xs:"block",md:"table"},"& .MuiTableCell-root":{borderColor:"divider",px:1.5,py:1.25,verticalAlign:"top"},"& .MuiTableCell-head":{bgcolor:"background.default",fontWeight:650,color:"text.secondary",fontSize:12,whiteSpace:"nowrap"}}}>
+    <TableHead sx={{display:{xs:"none",md:"table-header-group"}}}><TableRow>{["Usuário","Status / perfil","Unidade / módulos","Projetos","Atividade","Ações"].map(label=><TableCell key={label} align={label==="Ações"?"right":"left"}>{label}</TableCell>)}</TableRow></TableHead>
+    <TableBody sx={{display:{xs:"block",md:"table-row-group"}}}>
      {filteredUsers.map(user=>{
       const busy=actionLoadingUid===user.uid;
-      return <TableRow key={user.uid} hover>
-       <TableCell sx={{width:"27%"}}>
+      return <TableRow key={user.uid} hover sx={{display:{xs:"grid",md:"table-row"},gridTemplateColumns:{xs:"minmax(0,1fr) minmax(0,1fr)"},borderBottom:{xs:"1px solid",md:0},borderColor:"divider","&:last-child":{borderBottom:0},"& .MuiTableCell-root":{display:{xs:"block",md:"table-cell"},minWidth:0,borderBottom:{xs:0,md:"1px solid"},borderColor:"divider"},"& .MuiTableCell-root:first-of-type, & .MuiTableCell-root:last-of-type":{gridColumn:{xs:"1 / -1",md:"auto"}}}}>
+       <TableCell sx={{width:{md:"27%"}}}>
         <Stack direction="row" alignItems="flex-start" spacing={1.25}>
          <Avatar sx={{width:34,height:34,fontSize:12,fontWeight:600,bgcolor:"action.selected",color:"text.primary"}}>{getInitials(user.displayName,user.email)}</Avatar>
          <Box sx={{minWidth:0}}>
@@ -209,20 +209,20 @@ const UsersTable = ({
          <Typography variant="caption" color="text.secondary">{user.admin?"Administrador":"Regular"}</Typography>
         </Stack>
        </TableCell>
-       <TableCell sx={{width:"21%"}}>
+       <TableCell sx={{width:{md:"21%"}}}>
         <Typography variant="body2" fontWeight={550}>{user.unidadeOp||"Sem unidade"}</Typography>
         <Typography variant="caption" color="text.secondary" display="block">{user.category||"Sem categoria"}</Typography>
         <Stack direction="row" flexWrap="wrap" useFlexGap spacing={.6} sx={{mt:.65}}>
          {[["Balança",user.isBalanca],["Defensivos",user.isDefensivos],["Vendas",user.isVendas]].map(([label,active])=><Tooltip key={label} title={active?"Liberado":"Não liberado"}><Typography variant="caption" sx={{px:.65,py:.1,border:"1px solid",borderColor:"divider",borderRadius:1,color:active?"text.primary":"text.secondary",textDecoration:active?"none":"line-through",bgcolor:active?"action.selected":"transparent"}}>{label}</Typography></Tooltip>)}
         </Stack>
        </TableCell>
-       <TableCell sx={{width:"18%"}}>
+       <TableCell sx={{width:{md:"18%"}}}>
         {user.projetosLiberados.length?<Box component="details" sx={{"& summary":{cursor:"pointer",fontWeight:600,fontSize:13,color:"text.primary"},"& summary:hover":{textDecoration:"underline"}}}>
          <summary>{user.projetosLiberados.length} {user.projetosLiberados.length===1?"projeto":"projetos"}</summary>
          <Box sx={{mt:.75,maxHeight:150,overflowY:"auto"}}>{user.projetosLiberados.map(project=><Typography key={project} variant="caption" color="text.secondary" display="block">{project}</Typography>)}</Box>
         </Box>:<Typography variant="caption" color="text.secondary">Nenhum projeto</Typography>}
        </TableCell>
-       <TableCell sx={{whiteSpace:"nowrap"}}>
+       <TableCell sx={{whiteSpace:{xs:"normal",md:"nowrap"}}}>
         <Typography variant="caption" color="text.secondary" display="block">Último acesso</Typography><Typography variant="body2">{formatDate(user.lastSignInTime)}</Typography>
         <Typography variant="caption" color="text.secondary" display="block" sx={{mt:.5}}>Criado: {formatDate(user.creationTime)}</Typography>
        </TableCell>
