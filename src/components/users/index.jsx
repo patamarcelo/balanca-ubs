@@ -1,36 +1,11 @@
-import {
-	Avatar,
-	Box,
-	Button,
-	Chip,
-	CircularProgress,
-	Divider,
-	IconButton,
-	InputAdornment,
-	MenuItem,
-	Stack,
-	TextField,
-	Tooltip,
-	Typography,
-	useTheme,
-} from "@mui/material";
+import { Avatar, Box, Button, CircularProgress, IconButton, InputAdornment, MenuItem, Stack, TextField, Tooltip, Typography, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import CancelRoundedIcon from "@mui/icons-material/CancelRounded";
-import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
-import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
-import EmailRoundedIcon from "@mui/icons-material/EmailRounded";
-import PhoneIphoneRoundedIcon from "@mui/icons-material/PhoneIphoneRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
-import MoreHorizRoundedIcon from "@mui/icons-material/MoreHorizRounded";
-import BusinessRoundedIcon from "@mui/icons-material/BusinessRounded";
-import SecurityRoundedIcon from "@mui/icons-material/SecurityRounded";
-import AppsRoundedIcon from "@mui/icons-material/AppsRounded";
 import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { useMemo, useState } from "react";
-
-import { tokens } from "../../theme";
 import { sortProjects } from "./projectsCatalog";
 
 const formatDate = (value) => {
@@ -51,6 +26,7 @@ const formatDate = (value) => {
 
 const normalizeText = (value) =>
 	String(value || "")
+		.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 		.trim()
 		.toLowerCase();
 
@@ -81,9 +57,7 @@ const UsersTable = ({
 	onRevokeSessions,
 	onCopyUid,
 }) => {
-	const theme = useTheme();
-	const colors = tokens(theme.palette.mode);
-	const isDark = theme.palette.mode === "dark";
+
 
 	const [search, setSearch] = useState("");
 	const [statusFilter, setStatusFilter] = useState("all");
@@ -193,619 +167,79 @@ const UsersTable = ({
 		});
 	}, [mappedUsers, search, statusFilter, roleFilter, appFilter, unitFilter]);
 
-	const inputSx = {
-		"& .MuiOutlinedInput-root": {
-			borderRadius: 999,
-			backgroundColor: isDark ? "rgba(255,255,255,0.055)" : "#fff",
-			"& fieldset": {
-				borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(20,27,45,0.10)",
-			},
-			"&:hover fieldset": {
-				borderColor: isDark ? "rgba(76,206,172,0.35)" : colors.greenAccent[300],
-			},
-			"&.Mui-focused fieldset": {
-				borderColor: colors.greenAccent[500],
-			},
-		},
-	};
 
-	return (
-		<Box sx={{ width: "100%" }}>
-			<Box
-				sx={{
-					display: "grid",
-					gridTemplateColumns: {
-						xs: "1fr",
-						md: "1.7fr 0.8fr 0.8fr 0.8fr 0.8fr",
-					},
-					gap: 1.25,
-					mb: 2,
-				}}
-			>
-				<TextField
-					size="small"
-					value={search}
-					onChange={(e) => setSearch(e.target.value)}
-					placeholder="Buscar por nome, e-mail, telefone, UID, unidade ou projeto..."
-					sx={inputSx}
-					InputProps={{
-						startAdornment: (
-							<InputAdornment position="start">
-								<SearchRoundedIcon sx={{ opacity: 0.65 }} />
-							</InputAdornment>
-						),
-					}}
-				/>
-
-				<TextField
-					select
-					size="small"
-					label="Status"
-					value={statusFilter}
-					onChange={(e) => setStatusFilter(e.target.value)}
-					sx={inputSx}
-				>
-					<MenuItem value="all">Todos</MenuItem>
-					<MenuItem value="active">Ativos</MenuItem>
-					<MenuItem value="inactive">Inativos</MenuItem>
-				</TextField>
-
-				<TextField
-					select
-					size="small"
-					label="Perfil"
-					value={roleFilter}
-					onChange={(e) => setRoleFilter(e.target.value)}
-					sx={inputSx}
-				>
-					<MenuItem value="all">Todos</MenuItem>
-					<MenuItem value="admin">Admins</MenuItem>
-					<MenuItem value="regular">Regulares</MenuItem>
-				</TextField>
-
-				<TextField
-					select
-					size="small"
-					label="App"
-					value={appFilter}
-					onChange={(e) => setAppFilter(e.target.value)}
-					sx={inputSx}
-				>
-					<MenuItem value="all">Todos</MenuItem>
-					<MenuItem value="balanca">Balança</MenuItem>
-					<MenuItem value="defensivos">Defensivos</MenuItem>
-					<MenuItem value="vendas">Vendas</MenuItem>
-				</TextField>
-
-				<TextField
-					select
-					size="small"
-					label="Unidade"
-					value={unitFilter}
-					onChange={(e) => setUnitFilter(e.target.value)}
-					sx={inputSx}
-				>
-					<MenuItem value="all">Todas</MenuItem>
-					{unidades.map((unidade) => (
-						<MenuItem key={unidade} value={unidade}>
-							{unidade}
-						</MenuItem>
-					))}
-				</TextField>
-			</Box>
-
-			<Box
-				sx={{
-					display: "flex",
-					justifyContent: "space-between",
-					alignItems: "center",
-					mb: 1.5,
-					gap: 1,
-					flexWrap: "wrap",
-				}}
-			>
-				<Typography variant="body2" sx={{ opacity: 0.72, fontWeight: 700 }}>
-					Exibindo {filteredUsers.length} de {mappedUsers.length} usuários
-				</Typography>
-
-				<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-					<CompactChip
-						label="Balança"
-						value={mappedUsers.filter((u) => u.isBalanca).length}
-						color={colors.greenAccent[500]}
-					/>
-					<CompactChip
-						label="Defensivos"
-						value={mappedUsers.filter((u) => u.isDefensivos).length}
-						color={colors.blueAccent[500]}
-					/>
-					<CompactChip
-						label="Vendas"
-						value={mappedUsers.filter((u) => u.isVendas).length}
-						color={colors.pink[500]}
-					/>
-				</Stack>
-			</Box>
-
-			<Box
-				sx={{
-					display: "flex",
-					flexDirection: "column",
-					gap: 1.25,
-					maxHeight: "calc(100vh - 320px)",
-					minHeight: 420,
-					overflowY: "auto",
-					pr: 0.5,
-				}}
-			>
-				{filteredUsers.map((user) => {
-					const isActionLoading = actionLoadingUid === user.uid;
-
-					return (
-						<Box
-							key={user.uid}
-							onClick={() => onOpenUser?.(user.original)}
-							sx={{
-								p: 1.6,
-								borderRadius: 3,
-								cursor: "pointer",
-								border: `1px solid ${user.isActive
-									? isDark
-										? "rgba(255,255,255,0.08)"
-										: "rgba(20,27,45,0.08)"
-									: "rgba(219,79,74,0.32)"
-									}`,
-								backgroundColor: isDark
-									? "rgba(255,255,255,0.045)"
-									: "rgba(255,255,255,0.78)",
-								boxShadow: isDark
-									? "0 14px 36px rgba(0,0,0,0.16)"
-									: "0 14px 36px rgba(31,42,64,0.08)",
-								transition: "all 0.18s ease",
-								opacity: user.isActive ? 1 : 0.68,
-								"&:hover": {
-									transform: "translateY(-2px)",
-									borderColor: colors.greenAccent[500],
-									backgroundColor: isDark
-										? "rgba(255,255,255,0.07)"
-										: "#fff",
-								},
-							}}
-						>
-							<Box
-								sx={{
-									display: "grid",
-									gridTemplateColumns: {
-										xs: "1fr",
-										lg: "1.25fr 1fr 1fr auto",
-									},
-									gap: 1.5,
-									alignItems: "center",
-								}}
-							>
-								<Stack direction="row" spacing={1.25} alignItems="center">
-									<Avatar
-										sx={{
-											width: 42,
-											height: 42,
-											fontSize: 14,
-											fontWeight: 900,
-											backgroundColor: user.admin
-												? "rgba(104,112,250,0.18)"
-												: "rgba(76,206,172,0.16)",
-											color: user.admin
-												? colors.blueAccent[400]
-												: colors.greenAccent[400],
-											border: `1px solid ${user.admin
-												? "rgba(104,112,250,0.32)"
-												: "rgba(76,206,172,0.28)"
-												}`,
-										}}
-									>
-										{getInitials(user.displayName, user.email)}
-									</Avatar>
-
-									<Box sx={{ minWidth: 0 }}>
-										<Stack
-											direction="row"
-											spacing={0.8}
-											alignItems="center"
-											flexWrap="wrap"
-											useFlexGap
-										>
-											<Typography
-												variant="body1"
-												sx={{
-													fontWeight: 900,
-													lineHeight: 1.1,
-												}}
-											>
-												{user.displayName || "Sem nome"}
-											</Typography>
-
-											<StatusChip active={user.isActive} colors={colors} />
-
-											{user.admin && (
-												<Chip
-													size="small"
-													icon={<AdminPanelSettingsRoundedIcon />}
-													label="Admin"
-													sx={{
-														height: 22,
-														fontSize: 11,
-														fontWeight: 900,
-														color: colors.blueAccent[300],
-														backgroundColor: "rgba(104,112,250,0.14)",
-														"& .MuiChip-icon": {
-															color: colors.blueAccent[300],
-														},
-													}}
-												/>
-											)}
-										</Stack>
-
-										<Typography
-											variant="caption"
-											sx={{
-												opacity: 0.58,
-												display: "block",
-												mt: 0.4,
-												maxWidth: 360,
-												overflow: "hidden",
-												textOverflow: "ellipsis",
-												whiteSpace: "nowrap",
-											}}
-										>
-											{user.uid}
-										</Typography>
-									</Box>
-								</Stack>
-
-								<Stack spacing={0.65} sx={{ minWidth: 0 }}>
-									<InfoLine icon={<EmailRoundedIcon />} text={user.email || "—"} />
-									<InfoLine
-										icon={<PhoneIphoneRoundedIcon />}
-										text={user.phoneNumber || "—"}
-									/>
-								</Stack>
-
-								<Stack spacing={0.9}>
-									<Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-										<MiniPill
-											icon={<BusinessRoundedIcon />}
-											label={user.unidadeOp || "Sem unidade"}
-										/>
-										<MiniPill
-											icon={<SecurityRoundedIcon />}
-											label={user.category || "Sem categoria"}
-										/>
-									</Stack>
-
-									<Stack direction="row" spacing={0.7} flexWrap="wrap" useFlexGap>
-										<AppBadge active={user.isBalanca} label="Balança" />
-										<AppBadge active={user.isDefensivos} label="Defensivos" />
-										<AppBadge active={user.isVendas} label="Vendas" />
-									</Stack>
-								</Stack>
-
-								<Stack
-									direction="row"
-									spacing={0.75}
-									alignItems="center"
-									justifyContent="flex-end"
-									onClick={(e) => e.stopPropagation()}
-								>
-									<Tooltip title="Copiar UID">
-										<IconButton size="small" onClick={() => onCopyUid?.(user)}>
-											<ContentCopyRoundedIcon fontSize="small" />
-										</IconButton>
-									</Tooltip>
-
-									<Tooltip
-										title={user.isActive ? "Desativar usuário" : "Ativar usuário"}
-									>
-										<span>
-											<IconButton
-												size="small"
-												disabled={isActionLoading}
-												onClick={() => onToggleStatus?.(user.original)}
-												sx={{
-													color: user.isActive
-														? colors.redAccent[400]
-														: colors.greenAccent[400],
-												}}
-											>
-												{isActionLoading ? (
-													<CircularProgress size={18} color="inherit" />
-												) : user.isActive ? (
-													<BlockRoundedIcon fontSize="small" />
-												) : (
-													<CheckCircleRoundedIcon fontSize="small" />
-												)}
-											</IconButton>
-										</span>
-									</Tooltip>
-
-									<Tooltip title="Revogar sessões">
-										<span>
-											<IconButton
-												size="small"
-												disabled={isActionLoading}
-												onClick={() => onRevokeSessions?.(user.original)}
-												sx={{
-													color: colors.blueAccent[400],
-												}}
-											>
-												<LogoutRoundedIcon fontSize="small" />
-											</IconButton>
-										</span>
-									</Tooltip>
-
-									<Button
-										size="small"
-										variant="contained"
-										endIcon={<MoreHorizRoundedIcon />}
-										onClick={() => onOpenUser?.(user.original)}
-										sx={{
-											borderRadius: 999,
-											textTransform: "none",
-											fontWeight: 900,
-											boxShadow: "none",
-											backgroundColor: isDark
-												? "rgba(255,255,255,0.08)"
-												: colors.primary[100],
-											color: isDark ? colors.grey[100] : "#fff",
-											"&:hover": {
-												backgroundColor: colors.greenAccent[500],
-												color: colors.primary[800],
-												boxShadow: "none",
-											},
-										}}
-									>
-										Gerenciar
-									</Button>
-								</Stack>
-							</Box>
-
-							<Divider sx={{ my: 1.3, opacity: 0.1 }} />
-
-							<Stack
-								direction={{ xs: "column", md: "row" }}
-								spacing={{ xs: 0.5, md: 2 }}
-								alignItems={{ xs: "flex-start", md: "center" }}
-								justifyContent="space-between"
-							>
-								<Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-									<Typography variant="caption" sx={{ opacity: 0.62 }}>
-										Criado: <strong>{formatDate(user.creationTime)}</strong>
-									</Typography>
-
-									<Typography variant="caption" sx={{ opacity: 0.62 }}>
-										Último acesso:{" "}
-										<strong>{formatDate(user.lastSignInTime)}</strong>
-									</Typography>
-								</Stack>
-							</Stack>
-							{user.projetosLiberados.length > 0 && (
-								<Box
-									sx={{
-										mt: 1.2,
-										p: 1.2,
-										borderRadius: 2.5,
-										backgroundColor: isDark
-											? "rgba(255,255,255,0.035)"
-											: "rgba(20,27,45,0.028)",
-										border: `1px solid ${isDark ? "rgba(255,255,255,0.07)" : "rgba(20,27,45,0.08)"
-											}`,
-									}}
-								>
-									<Stack
-										direction="row"
-										alignItems="center"
-										justifyContent="space-between"
-										spacing={1}
-										sx={{ mb: 0.8 }}
-									>
-										<Typography
-											variant="caption"
-											sx={{
-												fontWeight: 900,
-												opacity: 0.76,
-											}}
-										>
-											Projetos liberados
-										</Typography>
-
-										<Chip
-											size="small"
-											label={`${user.projetosLiberados.length}`}
-											sx={{
-												height: 20,
-												fontSize: 11,
-												fontWeight: 900,
-												backgroundColor: "rgba(76,206,172,0.12)",
-												color: colors.greenAccent[400],
-											}}
-										/>
-									</Stack>
-
-									<Box
-										sx={{
-											display: "flex",
-											flexWrap: "wrap",
-											gap: 0.65,
-											maxHeight: 74,
-											overflowY: "auto",
-											pr: 0.4,
-										}}
-									>
-										{user.projetosLiberados.map((project) => (
-											<Chip
-												key={`${user.uid}-${project}`}
-												label={project}
-												size="small"
-												sx={{
-													height: 22,
-													fontSize: 11,
-													fontWeight: 800,
-													backgroundColor: isDark
-														? "rgba(76,206,172,0.11)"
-														: "rgba(76,206,172,0.16)",
-													color: isDark
-														? colors.greenAccent[400]
-														: colors.greenAccent[200],
-													border: `1px solid ${isDark
-															? "rgba(76,206,172,0.18)"
-															: "rgba(76,206,172,0.25)"
-														}`,
-												}}
-											/>
-										))}
-									</Box>
-								</Box>
-							)}
-						</Box>
-					);
-				})}
-
-
-				{filteredUsers.length === 0 && (
-					<Box
-						sx={{
-							borderRadius: 4,
-							p: 5,
-							textAlign: "center",
-							border: `1px dashed ${isDark ? "rgba(255,255,255,0.14)" : "rgba(20,27,45,0.16)"
-								}`,
-							backgroundColor: isDark
-								? "rgba(255,255,255,0.035)"
-								: "rgba(255,255,255,0.75)",
-						}}
-					>
-						<Typography variant="h5" fontWeight={900}>
-							Nenhum usuário encontrado
-						</Typography>
-
-						<Typography variant="body2" sx={{ opacity: 0.65, mt: 0.7 }}>
-							Ajuste os filtros ou limpe a busca para visualizar mais usuários.
-						</Typography>
-					</Box>
-				)}
-			</Box>
-		</Box>
-	);
+ const inputSx={"& .MuiOutlinedInput-root":{borderRadius:1.5}};
+ const resetFilters=()=>{setSearch("");setStatusFilter("all");setRoleFilter("all");setAppFilter("all");setUnitFilter("all")};
+ const hasFilters=Boolean(search||statusFilter!=="all"||roleFilter!=="all"||appFilter!=="all"||unitFilter!=="all");
+ return <Box sx={{width:"100%",minWidth:0}}>
+  <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"minmax(220px,2fr) repeat(4,minmax(105px,1fr))"},gap:1.25,mb:1.5}}>
+   <TextField size="small" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar usuário, UID ou projeto" inputProps={{"aria-label":"Buscar usuário, UID ou projeto"}} sx={{...inputSx,gridColumn:{xs:"1 / -1",md:"auto"}}} InputProps={{startAdornment:<InputAdornment position="start"><SearchRoundedIcon fontSize="small"/></InputAdornment>}}/>
+   <TextField select size="small" label="Status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} sx={inputSx}><MenuItem value="all">Todos</MenuItem><MenuItem value="active">Ativos</MenuItem><MenuItem value="inactive">Inativos</MenuItem></TextField>
+   <TextField select size="small" label="Perfil" value={roleFilter} onChange={e=>setRoleFilter(e.target.value)} sx={inputSx}><MenuItem value="all">Todos</MenuItem><MenuItem value="admin">Admins</MenuItem><MenuItem value="regular">Regulares</MenuItem></TextField>
+   <TextField select size="small" label="App" value={appFilter} onChange={e=>setAppFilter(e.target.value)} sx={inputSx}><MenuItem value="all">Todos</MenuItem><MenuItem value="balanca">Balança</MenuItem><MenuItem value="defensivos">Defensivos</MenuItem><MenuItem value="vendas">Vendas</MenuItem></TextField>
+   <TextField select size="small" label="Unidade" value={unitFilter} onChange={e=>setUnitFilter(e.target.value)} sx={inputSx}><MenuItem value="all">Todas</MenuItem>{unidades.map(unidade=><MenuItem key={unidade} value={unidade}>{unidade}</MenuItem>)}</TextField>
+  </Box>
+  <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap" useFlexGap sx={{mb:1.5}}>
+   <Typography variant="body2" color="text.secondary">{filteredUsers.length} de {mappedUsers.length} usuários</Typography>
+   {hasFilters&&<Button size="small" onClick={resetFilters} sx={{textTransform:"none",color:"text.primary"}}>Limpar filtros</Button>}
+   <Box sx={{flex:1}}/>
+   {[[ "Balança","isBalanca"],["Defensivos","isDefensivos"],["Vendas","isVendas"]].map(([label,key])=><Typography key={key} variant="caption" color="text.secondary">{label}: <Box component="span" sx={{fontWeight:650,color:"text.primary"}}>{mappedUsers.filter(u=>u[key]).length}</Box></Typography>)}
+  </Stack>
+  <TableContainer sx={{border:"1px solid",borderColor:"divider",borderRadius:1.5,maxHeight:{xs:"none",md:"calc(100dvh - 280px)"},minHeight:{md:220},bgcolor:"background.paper"}}>
+   <Table stickyHeader size="small" sx={{minWidth:1050,"& .MuiTableCell-root":{borderColor:"divider",px:1.5,py:1.25,verticalAlign:"top"},"& .MuiTableCell-head":{bgcolor:"background.default",fontWeight:650,color:"text.secondary",fontSize:12,whiteSpace:"nowrap"}}}>
+    <TableHead><TableRow>{["Usuário","Status / perfil","Unidade / módulos","Projetos","Atividade","Ações"].map(label=><TableCell key={label} align={label==="Ações"?"right":"left"}>{label}</TableCell>)}</TableRow></TableHead>
+    <TableBody>
+     {filteredUsers.map(user=>{
+      const busy=actionLoadingUid===user.uid;
+      return <TableRow key={user.uid} hover>
+       <TableCell sx={{width:"27%"}}>
+        <Stack direction="row" alignItems="flex-start" spacing={1.25}>
+         <Avatar sx={{width:34,height:34,fontSize:12,fontWeight:600,bgcolor:"action.selected",color:"text.primary"}}>{getInitials(user.displayName,user.email)}</Avatar>
+         <Box sx={{minWidth:0}}>
+          <Button size="small" onClick={()=>onOpenUser?.(user.original)} sx={{p:0,minWidth:0,color:"text.primary",textTransform:"none",fontWeight:650,textAlign:"left",justifyContent:"flex-start",lineHeight:1.4}}>{user.displayName||"Sem nome"}</Button>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{overflowWrap:"anywhere"}}>{user.email||"—"}</Typography>
+          {user.phoneNumber&&<Typography variant="caption" color="text.secondary" display="block">{user.phoneNumber}</Typography>}
+          <Tooltip title={user.uid}><Typography variant="caption" color="text.secondary" display="block" noWrap sx={{maxWidth:180,fontSize:10}}>{user.uid}</Typography></Tooltip>
+         </Box>
+        </Stack>
+       </TableCell>
+       <TableCell>
+        <Stack spacing={.5}>
+         <Typography variant="body2" sx={{display:"flex",alignItems:"center",gap:.7,whiteSpace:"nowrap"}}><Box component="span" sx={{width:7,height:7,borderRadius:"50%",bgcolor:user.isActive?"success.main":"error.main"}}/>{user.isActive?"Ativo":"Inativo"}</Typography>
+         <Typography variant="caption" color="text.secondary">{user.admin?"Administrador":"Regular"}</Typography>
+        </Stack>
+       </TableCell>
+       <TableCell sx={{width:"21%"}}>
+        <Typography variant="body2" fontWeight={550}>{user.unidadeOp||"Sem unidade"}</Typography>
+        <Typography variant="caption" color="text.secondary" display="block">{user.category||"Sem categoria"}</Typography>
+        <Stack direction="row" flexWrap="wrap" useFlexGap spacing={.6} sx={{mt:.65}}>
+         {[["Balança",user.isBalanca],["Defensivos",user.isDefensivos],["Vendas",user.isVendas]].map(([label,active])=><Tooltip key={label} title={active?"Liberado":"Não liberado"}><Typography variant="caption" sx={{px:.65,py:.1,border:"1px solid",borderColor:"divider",borderRadius:1,color:active?"text.primary":"text.secondary",textDecoration:active?"none":"line-through",bgcolor:active?"action.selected":"transparent"}}>{label}</Typography></Tooltip>)}
+        </Stack>
+       </TableCell>
+       <TableCell sx={{width:"18%"}}>
+        {user.projetosLiberados.length?<Box component="details" sx={{"& summary":{cursor:"pointer",fontWeight:600,fontSize:13,color:"text.primary"},"& summary:hover":{textDecoration:"underline"}}}>
+         <summary>{user.projetosLiberados.length} {user.projetosLiberados.length===1?"projeto":"projetos"}</summary>
+         <Box sx={{mt:.75,maxHeight:150,overflowY:"auto"}}>{user.projetosLiberados.map(project=><Typography key={project} variant="caption" color="text.secondary" display="block">{project}</Typography>)}</Box>
+        </Box>:<Typography variant="caption" color="text.secondary">Nenhum projeto</Typography>}
+       </TableCell>
+       <TableCell sx={{whiteSpace:"nowrap"}}>
+        <Typography variant="caption" color="text.secondary" display="block">Último acesso</Typography><Typography variant="body2">{formatDate(user.lastSignInTime)}</Typography>
+        <Typography variant="caption" color="text.secondary" display="block" sx={{mt:.5}}>Criado: {formatDate(user.creationTime)}</Typography>
+       </TableCell>
+       <TableCell align="right">
+        <Stack direction="row" spacing={.25} justifyContent="flex-end" alignItems="center">
+         <Tooltip title="Copiar UID"><IconButton size="small" aria-label="Copiar UID" onClick={()=>onCopyUid?.(user)}><ContentCopyRoundedIcon fontSize="small"/></IconButton></Tooltip>
+         <Tooltip title={user.isActive?"Desativar usuário":"Ativar usuário"}><span><IconButton size="small" aria-label={user.isActive?"Desativar usuário":"Ativar usuário"} disabled={busy} onClick={()=>onToggleStatus?.(user.original)} color={user.isActive?"error":"success"}>{busy?<CircularProgress size={16}/>:user.isActive?<BlockRoundedIcon fontSize="small"/>:<CheckCircleRoundedIcon fontSize="small"/>}</IconButton></span></Tooltip>
+         <Tooltip title="Revogar sessões"><span><IconButton size="small" aria-label="Revogar sessões" disabled={busy} onClick={()=>onRevokeSessions?.(user.original)}><LogoutRoundedIcon fontSize="small"/></IconButton></span></Tooltip>
+         <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon fontSize="small"/>} onClick={()=>onOpenUser?.(user.original)} sx={{textTransform:"none",borderRadius:1.5,color:"text.primary",borderColor:"divider",whiteSpace:"nowrap"}}>Gerenciar</Button>
+        </Stack>
+       </TableCell>
+      </TableRow>
+     })}
+     {!filteredUsers.length&&<TableRow><TableCell colSpan={6}><Typography variant="body2" color="text.secondary" textAlign="center" sx={{py:4}}>Nenhum usuário encontrado. Ajuste os filtros ou limpe a busca.</Typography></TableCell></TableRow>}
+    </TableBody>
+   </Table>
+  </TableContainer>
+ </Box>;
 };
-
-const CompactChip = ({ label, value, color }) => (
-	<Box
-		sx={{
-			px: 1.1,
-			py: 0.65,
-			borderRadius: 999,
-			border: "1px solid rgba(255,255,255,0.08)",
-			backgroundColor: "rgba(255,255,255,0.045)",
-			display: "flex",
-			gap: 0.75,
-			alignItems: "center",
-		}}
-	>
-		<Typography variant="caption" sx={{ opacity: 0.65, fontWeight: 800 }}>
-			{label}
-		</Typography>
-		<Typography variant="caption" sx={{ color, fontWeight: 900 }}>
-			{value}
-		</Typography>
-	</Box>
-);
-
-const StatusChip = ({ active, colors }) => (
-	<Chip
-		size="small"
-		icon={active ? <CheckCircleRoundedIcon /> : <CancelRoundedIcon />}
-		label={active ? "Ativo" : "Inativo"}
-		sx={{
-			height: 22,
-			fontSize: 11,
-			fontWeight: 900,
-			color: active ? colors.greenAccent[300] : colors.redAccent[300],
-			backgroundColor: active
-				? "rgba(76,206,172,0.12)"
-				: "rgba(219,79,74,0.12)",
-			"& .MuiChip-icon": {
-				color: active ? colors.greenAccent[300] : colors.redAccent[300],
-			},
-		}}
-	/>
-);
-
-const InfoLine = ({ icon, text }) => (
-	<Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
-		<Box sx={{ opacity: 0.55, display: "flex", "& svg": { fontSize: 16 } }}>
-			{icon}
-		</Box>
-
-		<Typography
-			variant="caption"
-			sx={{
-				fontWeight: 700,
-				opacity: 0.82,
-				overflow: "hidden",
-				textOverflow: "ellipsis",
-				whiteSpace: "nowrap",
-			}}
-		>
-			{text}
-		</Typography>
-	</Stack>
-);
-
-const MiniPill = ({ icon, label }) => (
-	<Box
-		sx={{
-			display: "inline-flex",
-			alignItems: "center",
-			gap: 0.55,
-			px: 0.9,
-			py: 0.45,
-			borderRadius: 999,
-			backgroundColor: "rgba(255,255,255,0.055)",
-			border: "1px solid rgba(255,255,255,0.07)",
-			maxWidth: 190,
-		}}
-	>
-		<Box sx={{ opacity: 0.55, display: "flex", "& svg": { fontSize: 15 } }}>
-			{icon}
-		</Box>
-
-		<Typography
-			variant="caption"
-			sx={{
-				fontWeight: 800,
-				overflow: "hidden",
-				textOverflow: "ellipsis",
-				whiteSpace: "nowrap",
-			}}
-		>
-			{label}
-		</Typography>
-	</Box>
-);
-
-const AppBadge = ({ active, label }) => (
-	<Chip
-		size="small"
-		label={label}
-		variant={active ? "filled" : "outlined"}
-		sx={{
-			height: 22,
-			fontSize: 11,
-			fontWeight: 900,
-			opacity: active ? 1 : 0.45,
-			backgroundColor: active ? "rgba(76,206,172,0.13)" : "transparent",
-			color: active ? "#4cceac" : "inherit",
-			borderColor: "rgba(255,255,255,0.12)",
-		}}
-	/>
-);
-
 export default UsersTable;
