@@ -55,6 +55,7 @@ const AuthApp = () => {
 
 	const isClassificationPage =
 		location.pathname === "/classificacao-cargas";
+	const isUsersPage = /^\/users\/?$/.test(location.pathname);
 
 	const toggleDrawer = (event) => {
 		if (
@@ -125,11 +126,11 @@ const AuthApp = () => {
 					alignItems={(location.pathname === "/rcprint" || location.pathname === "/print") && 'center'}
 					id="mainPrintDivContainer"
 					sx={{
-						padding: !isNonMobile ? "" : "10px",
+						padding: isUsersPage ? (isNonMobile ? "16px" : "48px 0 0") : !isNonMobile ? "" : "10px",
 						overflow: "auto",
 						height: "100%",
 						backgroundColor:
-							location.pathname === "/print"
+							isUsersPage ? "#eef1f3" : location.pathname === "/print"
 								? "lightgrey !important"
 								: location.pathname.includes("visitas/")
 									? "whitesmoke"
