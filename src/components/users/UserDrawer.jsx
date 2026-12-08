@@ -195,16 +195,16 @@ const UserDrawer = ({
 		}
 	};
 
- const buttonSx={borderRadius:1.5,textTransform:"none",fontWeight:600,boxShadow:"none"};
- const primarySx={...buttonSx,bgcolor:"#28577d",color:"#fff","&:hover":{bgcolor:"#1d4566",boxShadow:"none"}};
- const inputSx={"& .MuiOutlinedInput-root":{borderRadius:1.5}};
+ const buttonSx={borderRadius:"8px",textTransform:"none",fontWeight:600,boxShadow:"none"};
+ const primarySx={...buttonSx,bgcolor:"primary.main",color:"#fff","&:hover":{bgcolor:"primary.dark",color:"#fff",boxShadow:"none"}};
+ const inputSx={"& .MuiOutlinedInput-root":{borderRadius:"10px"}};
  const gridSx={display:"grid",gridTemplateColumns:{xs:"1fr",sm:"1fr 1fr"},gap:2};
  if(!user)return null;
  return <Drawer anchor="right" open={open} onClose={isSaving||passwordLoading?undefined:onClose} PaperProps={{sx:{
-  width:{xs:"100%",sm:740},bgcolor:"background.paper",backgroundImage:"none",color:"text.primary",borderLeft:"1px solid",borderColor:"divider"
+  width:{xs:"100%",sm:740},top:{xs:0,sm:16},right:{xs:0,sm:16},height:{xs:"100%",sm:"calc(100% - 32px)"},borderRadius:{xs:0,sm:"14px"},bgcolor:"background.paper",backgroundImage:"none",color:"text.primary",border:"1px solid",borderColor:"divider",overflow:"hidden","& ::-webkit-scrollbar-track":{background:"#edf1f3"},"& ::-webkit-scrollbar-thumb":{background:"#b8c4cb",borderRadius:"8px"}
  }}}>
   <Box sx={{height:"100%",display:"flex",flexDirection:"column"}}>
-   <Box sx={{px:{xs:2,sm:3},pt:2.5,pb:1.5}}>
+   <Box sx={{px:{xs:2,sm:3},pt:3,pb:2}}>
     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
      <Box sx={{minWidth:0}}>
       <Typography variant="overline" color="text.secondary" sx={{letterSpacing:1,lineHeight:1.5}}>Gerenciar usuário</Typography>
@@ -220,10 +220,10 @@ const UserDrawer = ({
      <Tooltip title={user.uid}><Button size="small" startIcon={<ContentCopyRoundedIcon fontSize="small"/>} onClick={()=>onCopyUid?.(user)} sx={{...buttonSx,color:"text.secondary",ml:{sm:"auto"}}}>Copiar UID</Button></Tooltip>
     </Stack>
    </Box>
-   <Tabs value={tab} onChange={(_,value)=>setTab(value)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Seções do usuário" sx={{px:{xs:1,sm:2},borderBottom:"1px solid",borderColor:"divider",minHeight:42,"& .MuiTab-root":{textTransform:"none",minHeight:42,fontWeight:600,minWidth:0,px:1.75},"& .Mui-selected":{color:"#39739d !important"},"& .MuiTabs-indicator":{bgcolor:"#39739d"}}}>
+   <Tabs value={tab} onChange={(_,value)=>setTab(value)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Seções do usuário" sx={{mx:{xs:1.5,sm:3},px:.5,mb:1,bgcolor:"#f0f3f5",borderRadius:"10px",minHeight:46,"& .MuiTab-root":{textTransform:"none",minHeight:42,fontWeight:600,minWidth:0,px:1.75,my:.25,borderRadius:"8px",color:"#52616b","&:hover":{bgcolor:"#e1e9ee",color:"#26343c"}},"& .MuiTab-root.Mui-selected":{bgcolor:"#fff",color:"#26343c",boxShadow:"0 1px 4px rgba(38,52,60,.12)"},"& .MuiTabs-indicator":{display:"none"}}}>
     {["Dados","Acessos gerais","Projetos ("+selectedProjects.length+")","FarmApplicacoes","Segurança"].map((label,i)=><Tab key={i} id={"user-tab-"+i} aria-controls={"user-panel-"+i} label={label}/>)}
    </Tabs>
-   <Box sx={{flex:1,minHeight:0,overflowY:"auto",p:{xs:2,sm:3}}}>
+   <Box sx={{flex:1,minHeight:0,overflowY:"auto",p:{xs:2,sm:3},bgcolor:"#f5f7f8","& > [role=tabpanel]:not([hidden])":{bgcolor:"#fff",border:"1px solid #dde3e7",borderRadius:"12px",p:{xs:2,sm:2.5}}}}>
     <Box role="tabpanel" id="user-panel-0" aria-labelledby="user-tab-0" hidden={tab!==0}>
      <SectionTitle title="Dados da conta" subtitle="Identificação, contato e unidade operacional."/>
      <Box sx={gridSx}>
@@ -237,7 +237,7 @@ const UserDrawer = ({
     </Box>
     <Box role="tabpanel" id="user-panel-1" aria-labelledby="user-tab-1" hidden={tab!==1}>
      <SectionTitle title="Acessos gerais" subtitle="Permissões dos módulos e status da conta."/>
-     <Box sx={{border:"1px solid",borderColor:"divider",borderRadius:1.5,overflow:"hidden"}}>
+     <Box sx={{border:"1px solid",borderColor:"divider",borderRadius:"10px",overflow:"hidden"}}>
       {[
        ["isActive","Usuário ativo","Controla isActive e acesso geral."],
        ["admin","Administrador","Permissão administrativa nos claims."],
@@ -271,7 +271,7 @@ const UserDrawer = ({
      </Stack>
     </Box>
    </Box>
-   <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{xs:"stretch",sm:"center"}} spacing={1} sx={{p:2,borderTop:"1px solid",borderColor:"divider",bgcolor:"background.paper"}}>
+   <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{xs:"stretch",sm:"center"}} spacing={1} sx={{p:{xs:2,sm:2.5},borderTop:"1px solid",borderColor:"divider",bgcolor:"background.paper"}}>
     <Typography variant="caption" color="text.secondary">{tab===3?"FarmApplicacoes possui seu próprio botão de salvar.":"Salva dados, acessos gerais e projetos."}</Typography>
     <Stack direction="row" justifyContent="flex-end" spacing={1}>
      <Button onClick={onClose} disabled={isSaving||passwordLoading} sx={{...buttonSx,color:"text.secondary"}}>Fechar</Button>
@@ -282,5 +282,5 @@ const UserDrawer = ({
  </Drawer>;
 };
 const SectionTitle=({title,subtitle})=><Box sx={{mb:2}}><Typography variant="subtitle1" fontWeight={650}>{title}</Typography><Typography variant="body2" color="text.secondary">{subtitle}</Typography></Box>;
-const PermissionRow=({label,description,checked,onChange})=><Stack direction="row" alignItems="center" spacing={2} sx={{px:1.5,py:1,borderBottom:"1px solid",borderColor:"divider","&:last-child":{borderBottom:0}}}><Box sx={{flex:1}}><Typography variant="body2" fontWeight={600}>{label}</Typography>{description&&<Typography variant="caption" color="text.secondary">{description}</Typography>}</Box><Switch size="small" checked={checked} inputProps={{"aria-label":label}} onChange={e=>onChange(e.target.checked)} sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:"#39739d"},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:"#39739d"}}}/></Stack>;
+const PermissionRow=({label,description,checked,onChange})=><Stack direction="row" alignItems="center" spacing={2} sx={{px:2,py:1.5,borderBottom:"1px solid",borderColor:"divider","&:hover":{bgcolor:"#f3f6f8"},"&:last-child":{borderBottom:0}}}><Box sx={{flex:1}}><Typography variant="body2" fontWeight={600}>{label}</Typography>{description&&<Typography variant="caption" color="text.secondary">{description}</Typography>}</Box><Switch size="small" checked={checked} inputProps={{"aria-label":label}} onChange={e=>onChange(e.target.checked)} sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:"primary.main"},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:"primary.main"}}}/></Stack>;
 export default UserDrawer;
