@@ -71,7 +71,7 @@ const normalizePhone = (value) => {
 
 const CreateUserDialog = ({ open, onClose, onCreate, onCopyFeedback }) => {
 	const theme = useTheme();
-	const colors = {greenAccent:{400:"#39739d",500:"#28577d"},primary:{800:"#fff"}};
+	const colors = {greenAccent:{400:"#244251",500:"#31566a"},primary:{800:"#fff"}};
 	const isDark = theme.palette.mode === "dark";
 
 	const [form, setForm] = useState(initialForm);
@@ -165,7 +165,7 @@ Senha: ${password}`;
 
 	const inputSx = {
 		"& .MuiOutlinedInput-root": {
-			borderRadius: 1.5,
+			borderRadius: "8px",
 			backgroundColor: isDark ? "rgba(255,255,255,0.045)" : "#fff",
 			"& fieldset": {
 				borderColor: isDark ? "rgba(255,255,255,0.09)" : "rgba(20,27,45,0.12)",
@@ -187,7 +187,7 @@ Senha: ${password}`;
 			maxWidth="md"
 			PaperProps={{
 				sx: {
-					borderRadius: 1.5,
+					borderRadius: "14px",
 					bgcolor: "background.paper",
 					backgroundImage: "none",
 					color: "inherit",
@@ -199,7 +199,7 @@ Senha: ${password}`;
 		>
 			<DialogTitle
 				sx={{
-					p: 2.5,
+					p: 3,
 					borderBottom: `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(20,27,45,0.08)"
 						}`,
 				}}
@@ -210,11 +210,11 @@ Senha: ${password}`;
 							sx={{
 								width: 44,
 								height: 44,
-								borderRadius: 1.5,
+								borderRadius: "8px",
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "center",
-								backgroundColor: "rgba(57,115,157,0.12)",
+								backgroundColor: "rgba(49,86,106,0.10)",
 								color: colors.greenAccent[400],
 							}}
 						>
@@ -238,7 +238,7 @@ Senha: ${password}`;
 				</Stack>
 			</DialogTitle>
 
-			<DialogContent sx={{ p: 2.5 }}>
+			<DialogContent sx={{ p: {xs:2,sm:3}, pt:{xs:2.5,sm:3}, "& ::-webkit-scrollbar-track":{background:"#edf1f3"},"& ::-webkit-scrollbar-thumb":{background:"#b8c4cb",borderRadius:"8px"} }}>
 				<SectionTitle title="Dados de acesso" />
 
 				<Box
@@ -248,7 +248,7 @@ Senha: ${password}`;
 							xs: "1fr",
 							sm: "1fr 1fr",
 						},
-						gap: 1.5,
+						gap: 2,
 					}}
 				>
 					<TextField
@@ -313,14 +313,14 @@ Senha: ${password}`;
 						startIcon={<ContentCopyRoundedIcon />}
 						onClick={handleCopyCredentials}
 						sx={{
-							borderRadius: 1.5,
+							borderRadius: "8px",
 							textTransform: "none",
 							fontWeight: 600,
 							borderColor: isDark ? "rgba(255,255,255,0.16)" : "rgba(20,27,45,0.16)",
 							color: "inherit",
 							"&:hover": {
 								borderColor: colors.greenAccent[500],
-								backgroundColor: "rgba(57,115,157,0.12)",
+								backgroundColor: "rgba(49,86,106,0.10)",
 							},
 						}}
 					>
@@ -333,7 +333,7 @@ Senha: ${password}`;
 							<Switch
 								checked={form.emailVerified}
 								onChange={(e) => handleChange("emailVerified", e.target.checked)}
-								sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:"#39739d"},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:"#39739d"}}}
+								sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:"#31566a"},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:"#31566a"}}}
 							/>
 						}
 						label="E-mail verificado"
@@ -355,7 +355,7 @@ Senha: ${password}`;
 					/>
 				</Stack>
 
-				<Divider sx={{ my: 2.5, opacity: 0.12 }} />
+				<Divider sx={{ my: 2.5, opacity: 1 }} />
 
 				<SectionTitle title="Permissões iniciais" />
 
@@ -366,7 +366,7 @@ Senha: ${password}`;
 							xs: "1fr",
 							sm: "1fr 1fr",
 						},
-						gap: 1.5,
+						gap: 2,
 					}}
 				>
 					<TextField
@@ -441,7 +441,7 @@ Senha: ${password}`;
 					/>
 				</Box>
 
-				<Divider sx={{ my: 2.5, opacity: 0.12 }} />
+				<Divider sx={{ my: 2.5, opacity: 1 }} />
 
 				<SectionTitle title="Projetos liberados" />
 
@@ -457,7 +457,7 @@ Senha: ${password}`;
 						onClick={resetAndClose}
 						disabled={isSubmitting}
 						sx={{
-							borderRadius: 1.5,
+							borderRadius: "8px",
 							textTransform: "none",
 							fontWeight: 600,
 							color: "inherit",
@@ -478,7 +478,7 @@ Senha: ${password}`;
 						onClick={handleSubmit}
 						disabled={isSubmitting}
 						sx={{
-							borderRadius: 1.5,
+							borderRadius: "8px",
 							textTransform: "none",
 							fontWeight: 600,
 							backgroundColor: colors.greenAccent[500],
@@ -487,6 +487,7 @@ Senha: ${password}`;
 							px: 2.4,
 							"&:hover": {
 								backgroundColor: colors.greenAccent[400],
+								color: "#fff",
 								boxShadow: "none",
 							},
 						}}
@@ -508,14 +509,14 @@ const SectionTitle = ({ title }) => (
 const SwitchCard = ({ label, checked, onChange, colors }) => (
 	<Box
 		sx={{
-			borderRadius: 1.5,
+			borderRadius: "8px",
 			px: 1.1,
 			py: 0.9,
 			display: "flex",
 			alignItems: "center",
 			justifyContent: "space-between",
-			border: `1px solid ${checked ? "rgba(57,115,157,0.12)" : "rgba(120,135,150,0.24)"}`,
-			backgroundColor: checked ? "rgba(57,115,157,0.12)" : "rgba(255,255,255,0.035)",
+			border: `1px solid ${checked ? "rgba(49,86,106,0.10)" : "rgba(120,135,150,0.24)"}`,
+			backgroundColor: checked ? "#e9f0f3" : "#f6f8f9",
 		}}
 	>
 		<Typography variant="body2" fontWeight={650}>
