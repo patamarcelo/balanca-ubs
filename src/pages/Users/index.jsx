@@ -6,7 +6,6 @@ import {
 	Snackbar,
 	Stack,
 	Typography,
-	useTheme,
 	ThemeProvider,
 	createTheme,
 } from "@mui/material";
@@ -53,11 +52,57 @@ https://testflight.apple.com/join/5yrl2KYq
 Android:
 https://play.google.com/store/apps/details?id=com.patamarcelo.fetchapp`;
 
-const UsersPage = () => {
- const outerTheme=useTheme();
- const mode=outerTheme.palette.mode;
- const usersTheme=useMemo(()=>createTheme({palette:{mode,primary:{main:mode==='dark'?'#8bb8dc':'#28577d'},secondary:{main:mode==='dark'?'#8bb8dc':'#28577d'},background:{default:mode==='dark'?'#1b222c':'#f4f6f8',paper:mode==='dark'?'#242d38':'#ffffff'},text:{primary:mode==='dark'?'#e8edf2':'#253445',secondary:mode==='dark'?'#aab8c7':'#617184'},divider:mode==='dark'?'#3a4654':'#dce2e8',success:{main:mode==='dark'?'#83c7a0':'#32734d'},error:{main:mode==='dark'?'#f2a6a6':'#b64b4b'}},typography:outerTheme.typography,shape:{borderRadius:6}}),[mode,outerTheme.typography]);
+// Deliberately independent of the application's light/dark setting.
+const usersTheme = createTheme({
+ palette: {
+  mode: "light",
+  primary: { main: "#31566a", dark: "#244251", light: "#e5edf1", contrastText: "#ffffff" },
+  secondary: { main: "#31566a", contrastText: "#ffffff" },
+  background: { default: "#eef1f3", paper: "#ffffff" },
+  text: { primary: "#26343c", secondary: "#52616b", disabled: "#78858e" },
+  divider: "#dde3e7",
+  success: { main: "#286747", contrastText: "#ffffff" },
+  error: { main: "#a83838", contrastText: "#ffffff" },
+  warning: { main: "#805618", contrastText: "#ffffff" },
+  action: { hover: "#edf2f5", selected: "#e4edf1", disabled: "#7b8790", disabledBackground: "#e5e9ec", focus: "#dce8ee" }
+ },
+ typography: {
+  fontFamily: '"Segoe UI", system-ui, -apple-system, sans-serif',
+  fontSize: 13,
+  h4: { fontSize: 24, fontWeight: 650 },
+  h5: { fontSize: 20, fontWeight: 650 },
+  subtitle1: { fontSize: 16, fontWeight: 600 },
+  body2: { fontSize: 13, lineHeight: 1.5 },
+  caption: { fontSize: 12, lineHeight: 1.45 },
+  button: { textTransform: "none", fontWeight: 600 }
+ },
+ shape: { borderRadius: 8 },
+ components: {
+  MuiPaper: { styleOverrides: { root: { backgroundImage: "none", color: "#26343c" } } },
+  MuiButton: {
+   defaultProps: { disableElevation: true },
+   styleOverrides: {
+    root: { borderRadius: 8, minHeight: 34, transition: "background-color 120ms, border-color 120ms, color 120ms",
+     "&.Mui-focusVisible": { outline: "2px solid #52788b", outlineOffset: 2 },
+     "&.Mui-disabled": { color: "#78858e" } },
+    textPrimary: { color: "#364b57", "&:hover": { color: "#26343c", backgroundColor: "#e5edf1" } },
+    outlinedPrimary: { color: "#364b57", borderColor: "#bdcbd2", "&:hover": { color: "#26343c", backgroundColor: "#e5edf1", borderColor: "#8099a7" } },
+    containedPrimary: { backgroundColor: "#31566a", color: "#fff", "&:hover": { backgroundColor: "#244251", color: "#fff" }, "&.Mui-disabled": { backgroundColor: "#e5e9ec", color: "#78858e" } }
+   }
+  },
+  MuiIconButton: { styleOverrides: { root: { color: "#52616b", "&:hover": { backgroundColor: "#e5edf1" }, "&.Mui-focusVisible": { outline: "2px solid #52788b" }, "&.Mui-disabled": { color: "#a6afb6" } }, colorError: { color: "#a83838", "&:hover": { backgroundColor: "#f9e8e8", color: "#8b2929" } }, colorSuccess: { color: "#286747", "&:hover": { backgroundColor: "#e4f0e9", color: "#205439" } } } },
+  MuiOutlinedInput: { styleOverrides: { root: { backgroundColor: "#fff", borderRadius: 8, "& .MuiOutlinedInput-notchedOutline": { borderColor: "#c8d2d9" }, "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#8099a7" }, "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "#52788b" } } } },
+  MuiInputLabel: { styleOverrides: { root: { color: "#52616b", "&.Mui-focused": { color: "#364b57" } } } },
+  MuiMenu: { styleOverrides: { paper: { border: "1px solid #dde3e7", borderRadius: 10 } } },
+  MuiMenuItem: { styleOverrides: { root: { color: "#26343c", "&:hover": { backgroundColor: "#edf2f5" }, "&.Mui-selected, &.Mui-selected:hover": { backgroundColor: "#e4edf1", color: "#26343c" } } } },
+  MuiTooltip: { styleOverrides: { tooltip: { backgroundColor: "#26343c", color: "#fff", fontSize: 12, padding: "7px 10px", borderRadius: 6 }, arrow: { color: "#26343c" } } },
+  MuiTab: { styleOverrides: { root: { color: "#52616b", "&:hover": { backgroundColor: "#edf2f5", color: "#26343c" }, "&.Mui-selected": { color: "#26343c" } } } },
+  MuiSwitch: { styleOverrides: { switchBase: { "&.Mui-checked:not(.Mui-disabled)": { color: "#31566a" }, "&.Mui-checked:not(.Mui-disabled) + .MuiSwitch-track": { backgroundColor: "#31566a", opacity: .7 } }, track: { backgroundColor: "#9daab3" } } },
+  MuiCheckbox: { styleOverrides: { root: { color: "#657781", "&.Mui-checked, &.MuiCheckbox-indeterminate": { color: "#31566a" } } } }
+ }
+});
 
+const UsersPage = () => {
 	const [isLoading, setIsLoading] = useState(false);
 	const [actionLoadingUid, setActionLoadingUid] = useState("");
 	const [usersArr, setUsersArr] = useState([]);
@@ -367,9 +412,10 @@ const UsersPage = () => {
 		};
 	}, [usersArr]);
 
- const actionSx={borderRadius:1.5,textTransform:"none",fontWeight:600,boxShadow:"none",color:"text.primary",borderColor:"divider","&:hover":{borderColor:"text.secondary",bgcolor:"action.hover"}};
- return <ThemeProvider theme={usersTheme}><Box sx={{width:"100%",minWidth:0,minHeight:"calc(100dvh - 64px)",bgcolor:"background.default",color:"text.primary",p:{xs:1.5,md:2.5}}}>
-  <Stack direction={{xs:"column",lg:"row"}} alignItems={{xs:"flex-start",lg:"center"}} justifyContent="space-between" spacing={2} sx={{mb:2}}>
+ const actionSx={borderRadius:"8px",textTransform:"none",fontWeight:600,boxShadow:"none",color:"text.primary",borderColor:"#bdcbd2",bgcolor:"#fff","&:hover":{borderColor:"#8099a7",bgcolor:"#e5edf1",color:"#26343c"}};
+ return <ThemeProvider theme={usersTheme}><Box sx={{width:"100%",minWidth:0,minHeight:"100%",bgcolor:"background.default",color:"text.primary",fontFamily:usersTheme.typography.fontFamily,boxSizing:"border-box",p:{xs:2,sm:3,lg:3.5},borderRadius:{xs:0,md:"14px"},alignSelf:"flex-start",colorScheme:"light","& ::-webkit-scrollbar-track":{background:"#edf1f3"},"& ::-webkit-scrollbar-thumb":{background:"#b8c4cb",borderRadius:"8px"}}}>
+  <Box sx={{maxWidth:1800,mx:"auto"}}>
+  <Stack direction={{xs:"column",lg:"row"}} alignItems={{xs:"flex-start",lg:"center"}} justifyContent="space-between" spacing={2} sx={{mb:3}}>
    <Box>
     <Typography variant="h4" fontWeight={650}>Usuários</Typography>
     <Typography variant="body2" color="text.secondary" sx={{mt:.4}}>Gerencie contas, permissões e projetos.</Typography>
@@ -378,18 +424,19 @@ const UsersPage = () => {
     <Button size="small" variant="outlined" startIcon={<LocalShippingRoundedIcon/>} onClick={()=>handleCopyText(FARM_TRUCK_LINKS_TEXT,"Links do Farm Truck copiados.")} sx={actionSx}>Farm Truck</Button>
     <Button size="small" variant="outlined" startIcon={<AgricultureRoundedIcon/>} onClick={()=>handleCopyText(FARM_APLICACOES_LINKS_TEXT,"Links do Farm Aplicações copiados.")} sx={actionSx}>Farm Aplicações</Button>
     <Button size="small" variant="outlined" startIcon={<RefreshRoundedIcon/>} onClick={loadUsers} disabled={isLoading} sx={actionSx}>Atualizar</Button>
-    <Button size="small" variant="contained" startIcon={<PersonAddAltRoundedIcon/>} onClick={()=>setCreateDialogOpen(true)} sx={{...actionSx,bgcolor:"#28577d",color:"#fff","&:hover":{bgcolor:"#1d4566",boxShadow:"none"}}}>Novo usuário</Button>
+    <Button size="small" variant="contained" startIcon={<PersonAddAltRoundedIcon/>} onClick={()=>setCreateDialogOpen(true)} sx={{...actionSx,bgcolor:"primary.main",color:"#fff","&:hover":{bgcolor:"primary.dark",color:"#fff",boxShadow:"none"}}}>Novo usuário</Button>
    </Stack>
   </Stack>
-  <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",sm:"repeat(4,1fr)"},border:"1px solid",borderColor:"divider",borderRadius:1.5,bgcolor:"background.paper",mb:2,overflow:"hidden"}}>
-   {[[ "Total",pageStats.total,"text.primary"],["Ativos",pageStats.active,"success.main"],["Inativos",pageStats.inactive,"error.main"],["Administradores",pageStats.admins,"text.primary"]].map(([label,value,color],i)=><Box key={label} sx={{px:2,py:1.4,borderRight:{xs:i%2===0?"1px solid":"none",sm:i<3?"1px solid":"none"},borderBottom:{xs:i<2?"1px solid":"none",sm:"none"},borderColor:"divider"}}>
+  <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",sm:"repeat(4,1fr)"},gap:{xs:1.25,sm:2},mb:3}}>
+   {[[ "Total",pageStats.total,"text.primary"],["Ativos",pageStats.active,"success.main"],["Inativos",pageStats.inactive,"error.main"],["Administradores",pageStats.admins,"text.primary"]].map(([label,value,color])=><Box key={label} sx={{px:2.25,py:1.75,border:"1px solid",borderColor:"divider",borderRadius:"12px",bgcolor:"background.paper"}}>
     <Typography variant="caption" color="text.secondary">{label}</Typography>
     <Typography variant="h5" fontWeight={650} color={color}>{value}</Typography>
    </Box>)}
   </Box>
   {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}
   {isLoading&&<Stack direction="row" alignItems="center" spacing={1} sx={{mb:2}}><CircularProgress size={16}/><Typography variant="body2" color="text.secondary">{usersArr.length?"Atualizando lista…":"Carregando usuários…"}</Typography></Stack>}
-  {(!isLoading||usersArr.length>0)&&<UsersTable users={usersArr} actionLoadingUid={actionLoadingUid} onOpenUser={handleOpenUser} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onCopyUid={handleCopyUid}/>}
+  {(!isLoading||usersArr.length>0)&&<Box sx={{bgcolor:"background.paper",border:"1px solid",borderColor:"divider",borderRadius:"14px",p:{xs:1.5,sm:2.5},boxShadow:"0 2px 6px rgba(38,52,60,.04)"}}><UsersTable users={usersArr} actionLoadingUid={actionLoadingUid} onOpenUser={handleOpenUser} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onCopyUid={handleCopyUid}/></Box>}
+  </Box>
   <UserDrawer open={drawerOpen} user={selectedUser} actionLoadingUid={actionLoadingUid} onClose={handleCloseDrawer} onSave={handleSaveUser} onChangePassword={handleChangePassword} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onDeleteUser={handleDeleteUser} onCopyUid={handleCopyUid}/>
   <CreateUserDialog open={createDialogOpen} onClose={()=>setCreateDialogOpen(false)} onCreate={handleCreateUser} onCopyFeedback={showToast}/>
   <Snackbar open={toast.open} autoHideDuration={3600} onClose={closeToast} anchorOrigin={{vertical:"bottom",horizontal:"right"}}><Alert onClose={closeToast} severity={toast.severity} variant="filled" sx={{width:"100%"}}>{toast.message}</Alert></Snackbar>
