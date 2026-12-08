@@ -6,6 +6,9 @@ import {
 	Snackbar,
 	Stack,
 	Typography,
+	useTheme,
+	ThemeProvider,
+	createTheme,
 } from "@mui/material";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import PersonAddAltRoundedIcon from "@mui/icons-material/PersonAddAltRounded";
@@ -51,6 +54,9 @@ Android:
 https://play.google.com/store/apps/details?id=com.patamarcelo.fetchapp`;
 
 const UsersPage = () => {
+ const outerTheme=useTheme();
+ const mode=outerTheme.palette.mode;
+ const usersTheme=useMemo(()=>createTheme({palette:{mode,primary:{main:mode==='dark'?'#8bb8dc':'#28577d'},secondary:{main:mode==='dark'?'#8bb8dc':'#28577d'},background:{default:mode==='dark'?'#1b222c':'#f4f6f8',paper:mode==='dark'?'#242d38':'#ffffff'},text:{primary:mode==='dark'?'#e8edf2':'#253445',secondary:mode==='dark'?'#aab8c7':'#617184'},divider:mode==='dark'?'#3a4654':'#dce2e8',success:{main:mode==='dark'?'#83c7a0':'#32734d'},error:{main:mode==='dark'?'#f2a6a6':'#b64b4b'}},typography:outerTheme.typography,shape:{borderRadius:6}}),[mode,outerTheme.typography]);
 
 	const [isLoading, setIsLoading] = useState(false);
 	const [actionLoadingUid, setActionLoadingUid] = useState("");
@@ -362,7 +368,7 @@ const UsersPage = () => {
 	}, [usersArr]);
 
  const actionSx={borderRadius:1.5,textTransform:"none",fontWeight:600,boxShadow:"none",color:"text.primary",borderColor:"divider","&:hover":{borderColor:"text.secondary",bgcolor:"action.hover"}};
- return <Box sx={{width:"100%",minWidth:0,minHeight:"calc(100dvh - 64px)",bgcolor:"background.default",color:"text.primary",p:{xs:1.5,md:2.5}}}>
+ return <ThemeProvider theme={usersTheme}><Box sx={{width:"100%",minWidth:0,minHeight:"calc(100dvh - 64px)",bgcolor:"background.default",color:"text.primary",p:{xs:1.5,md:2.5}}}>
   <Stack direction={{xs:"column",lg:"row"}} alignItems={{xs:"flex-start",lg:"center"}} justifyContent="space-between" spacing={2} sx={{mb:2}}>
    <Box>
     <Typography variant="h4" fontWeight={650}>Usuários</Typography>
@@ -387,6 +393,6 @@ const UsersPage = () => {
   <UserDrawer open={drawerOpen} user={selectedUser} actionLoadingUid={actionLoadingUid} onClose={handleCloseDrawer} onSave={handleSaveUser} onChangePassword={handleChangePassword} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onDeleteUser={handleDeleteUser} onCopyUid={handleCopyUid}/>
   <CreateUserDialog open={createDialogOpen} onClose={()=>setCreateDialogOpen(false)} onCreate={handleCreateUser} onCopyFeedback={showToast}/>
   <Snackbar open={toast.open} autoHideDuration={3600} onClose={closeToast} anchorOrigin={{vertical:"bottom",horizontal:"right"}}><Alert onClose={closeToast} severity={toast.severity} variant="filled" sx={{width:"100%"}}>{toast.message}</Alert></Snackbar>
- </Box>;
+ </Box></ThemeProvider>;
 };
 export default UsersPage;
