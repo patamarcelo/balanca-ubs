@@ -49,23 +49,23 @@ export default function FarmPermissions({uid, open, isAdmin}) {
   <Typography variant="body2" color="text.secondary" sx={{mb:2}}>Permissões independentes. A central utiliza os mesmos projetos liberados na aba Projetos.</Typography>
   {!values&&!error&&<CircularProgress size={22}/>}
   {values&&<>
-   <Box sx={{border:"1px solid",borderColor:"divider",borderRadius:1.5,overflow:"hidden"}}>
+   <Box sx={{border:"1px solid",borderColor:"divider",borderRadius:"10px",overflow:"hidden"}}>
     {FARM_CLAIMS.map(([key,label])=>{
      const exclusive=key==="farmApplicacoesOnly";
      const checked=values[key]===true;
      const disabled=busy||(exclusive&&(isAdmin||!values.canAccessFarmApplicacoes));
      const [title,description]=labels[key]||[label,""];
-     return <Stack key={key} direction="row" alignItems="center" spacing={2} sx={{px:1.5,py:1,borderBottom:"1px solid",borderColor:"divider","&:last-child":{borderBottom:0}}}>
+     return <Stack key={key} direction="row" alignItems="center" spacing={2} sx={{px:2,py:1.5,borderBottom:"1px solid",borderColor:"divider","&:hover":{bgcolor:"#f3f6f8"},"&:last-child":{borderBottom:0}}}>
       <Box sx={{flex:1,minWidth:0}}>
        <Typography variant="body2" fontWeight={600}>{title}</Typography>
        <Typography variant="caption" color="text.secondary">{exclusive&&isAdmin?"Indisponível para administradores.":exclusive&&!values.canAccessFarmApplicacoes?"Libere primeiro o acesso à central.":description}</Typography>
       </Box>
-      <Switch size="small" inputProps={{"aria-label":title}} disabled={disabled} checked={checked} onChange={e=>change(key,e.target.checked)} sx={{"& .MuiSwitch-switchBase.Mui-checked:not(.Mui-disabled)":{color:"#39739d"},"& .MuiSwitch-switchBase.Mui-checked:not(.Mui-disabled) + .MuiSwitch-track":{backgroundColor:"#39739d"}}}/>
+      <Switch size="small" inputProps={{"aria-label":title}} disabled={disabled} checked={checked} onChange={e=>change(key,e.target.checked)} sx={{"& .MuiSwitch-switchBase.Mui-checked:not(.Mui-disabled)":{color:"primary.main"},"& .MuiSwitch-switchBase.Mui-checked:not(.Mui-disabled) + .MuiSwitch-track":{backgroundColor:"primary.main"}}}/>
      </Stack>
     })}
    </Box>
    <Stack direction="row" justifyContent="flex-end" sx={{mt:2}}>
-    <Button disabled={busy} startIcon={busy?<CircularProgress size={16} color="inherit"/>:undefined} variant="contained" onClick={save} sx={{borderRadius:1.5,textTransform:"none",fontWeight:600,bgcolor:"#28577d",color:"#fff",boxShadow:"none","&:hover":{bgcolor:"#1d4566"}}}>{busy?"Salvando…":"Salvar permissões FarmApplicacoes"}</Button>
+    <Button disabled={busy} startIcon={busy?<CircularProgress size={16} color="inherit"/>:undefined} variant="contained" onClick={save} sx={{borderRadius:1.5,textTransform:"none",fontWeight:600,bgcolor:"primary.main",color:"#fff",boxShadow:"none","&:hover":{bgcolor:"primary.dark",color:"#fff"}}}>{busy?"Salvando…":"Salvar permissões FarmApplicacoes"}</Button>
    </Stack>
    <Typography variant="caption" color="text.secondary" display="block" sx={{mt:1,textAlign:"right"}}>Estas permissões são salvas separadamente dos dados gerais.</Typography>
   </>}
