@@ -94,7 +94,7 @@ const usersTheme = createTheme({
   MuiOutlinedInput: { styleOverrides: { root: { backgroundColor: "#fff", borderRadius: 8, "& .MuiOutlinedInput-notchedOutline": { borderColor: "#c8d2d9" }, "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#8099a7" }, "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "#52788b" } } } },
   MuiInputLabel: { styleOverrides: { root: { color: "#52616b", "&.Mui-focused": { color: "#364b57" } } } },
   MuiMenu: { styleOverrides: { paper: { border: "1px solid #dde3e7", borderRadius: 10 } } },
-  MuiMenuItem: { styleOverrides: { root: { color: "#26343c", "&:hover": { backgroundColor: "#edf2f5" }, "&.Mui-selected, &.Mui-selected:hover": { backgroundColor: "#e4edf1", color: "#26343c" } } } },
+  MuiMenuItem: { styleOverrides: { root: { color: "#26343c", "&:hover": { backgroundColor: "#edf2f5" }, "&&.Mui-selected, &&.Mui-selected:hover": { backgroundColor: "#e4edf1 !important", color: "#26343c !important", border: "0 !important" } } } },
   MuiTooltip: { styleOverrides: { tooltip: { backgroundColor: "#26343c", color: "#fff", fontSize: 12, padding: "7px 10px", borderRadius: 6 }, arrow: { color: "#26343c" } } },
   MuiTab: { styleOverrides: { root: { color: "#52616b", "&:hover": { backgroundColor: "#edf2f5", color: "#26343c" }, "&.Mui-selected": { color: "#26343c" } } } },
   MuiSwitch: { styleOverrides: { switchBase: { "&.Mui-checked:not(.Mui-disabled)": { color: "#31566a" }, "&.Mui-checked:not(.Mui-disabled) + .MuiSwitch-track": { backgroundColor: "#31566a", opacity: .7 } }, track: { backgroundColor: "#9daab3" } } },
@@ -413,9 +413,9 @@ const UsersPage = () => {
 	}, [usersArr]);
 
  const actionSx={borderRadius:"8px",textTransform:"none",fontWeight:600,boxShadow:"none",color:"text.primary",borderColor:"#bdcbd2",bgcolor:"#fff","&:hover":{borderColor:"#8099a7",bgcolor:"#e5edf1",color:"#26343c"}};
- return <ThemeProvider theme={usersTheme}><Box sx={{width:"100%",minWidth:0,minHeight:"100%",bgcolor:"background.default",color:"text.primary",fontFamily:usersTheme.typography.fontFamily,boxSizing:"border-box",p:{xs:2,sm:3,lg:3.5},borderRadius:{xs:0,md:"14px"},alignSelf:"flex-start",colorScheme:"light","& ::-webkit-scrollbar-track":{background:"#edf1f3"},"& ::-webkit-scrollbar-thumb":{background:"#b8c4cb",borderRadius:"8px"}}}>
+ return <ThemeProvider theme={usersTheme}><Box sx={{width:"100%",minWidth:0,minHeight:"100%",bgcolor:"background.default",color:"text.primary",fontFamily:usersTheme.typography.fontFamily,boxSizing:"border-box",p:{xs:2,sm:3.5,lg:4},borderRadius:{xs:0,md:"14px"},alignSelf:"flex-start",colorScheme:"light","& ::-webkit-scrollbar-track":{background:"#edf1f3"},"& ::-webkit-scrollbar-thumb":{background:"#b8c4cb",borderRadius:"8px"}}}>
   <Box sx={{maxWidth:1800,mx:"auto"}}>
-  <Stack direction={{xs:"column",lg:"row"}} alignItems={{xs:"flex-start",lg:"center"}} justifyContent="space-between" spacing={2} sx={{mb:3}}>
+  <Stack direction={{xs:"column",lg:"row"}} alignItems={{xs:"flex-start",lg:"center"}} justifyContent="space-between" spacing={2} sx={{mb:3.5}}>
    <Box>
     <Typography variant="h4" fontWeight={650}>Usuários</Typography>
     <Typography variant="body2" color="text.secondary" sx={{mt:.4}}>Gerencie contas, permissões e projetos.</Typography>
@@ -427,15 +427,15 @@ const UsersPage = () => {
     <Button size="small" variant="contained" startIcon={<PersonAddAltRoundedIcon/>} onClick={()=>setCreateDialogOpen(true)} sx={{...actionSx,bgcolor:"primary.main",color:"#fff","&:hover":{bgcolor:"primary.dark",color:"#fff",boxShadow:"none"}}}>Novo usuário</Button>
    </Stack>
   </Stack>
-  <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",sm:"repeat(4,1fr)"},gap:{xs:1.25,sm:2},mb:3}}>
-   {[[ "Total",pageStats.total,"text.primary"],["Ativos",pageStats.active,"success.main"],["Inativos",pageStats.inactive,"error.main"],["Administradores",pageStats.admins,"text.primary"]].map(([label,value,color])=><Box key={label} sx={{px:2.25,py:1.75,border:"1px solid",borderColor:"divider",borderRadius:"12px",bgcolor:"background.paper"}}>
+  <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",sm:"repeat(4,1fr)"},gap:{xs:1.5,sm:2},mb:3.5}}>
+   {[[ "Total",pageStats.total,"text.primary"],["Ativos",pageStats.active,"success.main"],["Inativos",pageStats.inactive,"error.main"],["Administradores",pageStats.admins,"text.primary"]].map(([label,value,color])=><Box key={label} sx={{px:2.5,py:2,border:"1px solid",borderColor:"divider",borderRadius:"12px",bgcolor:"background.paper"}}>
     <Typography variant="caption" color="text.secondary">{label}</Typography>
     <Typography variant="h5" fontWeight={650} color={color}>{value}</Typography>
    </Box>)}
   </Box>
   {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}
   {isLoading&&<Stack direction="row" alignItems="center" spacing={1} sx={{mb:2}}><CircularProgress size={16}/><Typography variant="body2" color="text.secondary">{usersArr.length?"Atualizando lista…":"Carregando usuários…"}</Typography></Stack>}
-  {(!isLoading||usersArr.length>0)&&<Box sx={{bgcolor:"background.paper",border:"1px solid",borderColor:"divider",borderRadius:"14px",p:{xs:1.5,sm:2.5},boxShadow:"0 2px 6px rgba(38,52,60,.04)"}}><UsersTable users={usersArr} actionLoadingUid={actionLoadingUid} onOpenUser={handleOpenUser} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onCopyUid={handleCopyUid}/></Box>}
+  {(!isLoading||usersArr.length>0)&&<Box sx={{bgcolor:"background.paper",border:"1px solid",borderColor:"divider",borderRadius:"14px",p:{xs:1.75,sm:3},boxShadow:"0 2px 6px rgba(38,52,60,.04)"}}><UsersTable users={usersArr} actionLoadingUid={actionLoadingUid} onOpenUser={handleOpenUser} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onCopyUid={handleCopyUid}/></Box>}
   </Box>
   <UserDrawer open={drawerOpen} user={selectedUser} actionLoadingUid={actionLoadingUid} onClose={handleCloseDrawer} onSave={handleSaveUser} onChangePassword={handleChangePassword} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onDeleteUser={handleDeleteUser} onCopyUid={handleCopyUid}/>
   <CreateUserDialog open={createDialogOpen} onClose={()=>setCreateDialogOpen(false)} onCreate={handleCreateUser} onCopyFeedback={showToast}/>
