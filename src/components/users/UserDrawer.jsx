@@ -1,11 +1,9 @@
 import {
 	Box,
 	Button,
-	Chip,
 	CircularProgress,
 	Divider,
 	Drawer,
-	FormControlLabel,
 	IconButton,
 	MenuItem,
 	Stack,
@@ -13,7 +11,7 @@ import {
 	TextField,
 	Tooltip,
 	Typography,
-	useTheme,
+	Tabs, Tab,
 } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
@@ -23,12 +21,8 @@ import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
-import SecurityRoundedIcon from "@mui/icons-material/SecurityRounded";
-import FolderSharedRoundedIcon from "@mui/icons-material/FolderSharedRounded";
 import { useEffect, useMemo, useState } from "react";
 
-import { tokens } from "../../theme";
 
 import ProjectMultiSelect from "./ProjectMultiSelect";
 import FarmPermissions from "./FarmPermissions";
@@ -87,11 +81,11 @@ const UserDrawer = ({
 	onDeleteUser,
 	onCopyUid,
 }) => {
-	const theme = useTheme();
-	const colors = tokens(theme.palette.mode);
-	const isDark = theme.palette.mode === "dark";
+
 
 	const [form, setForm] = useState(defaultForm);
+	const [tab,setTab]=useState(0);
+	useEffect(()=>{if(open)setTab(0)},[open,user?.uid]);
 	const [isSaving, setIsSaving] = useState(false);
 	const [passwordLoading, setPasswordLoading] = useState(false);
 
@@ -125,7 +119,7 @@ const UserDrawer = ({
 			newPassword: "",
 			canClassify: !!claims.canClassify,
 		});
-	}, [user]);
+	}, [user, open]);
 
 	const selectedProjects = useMemo(() => {
 		return sortProjects(
@@ -135,7 +129,6 @@ const UserDrawer = ({
 		);
 	}, [form.projetosLiberados]);
 
-	const projetosCount = selectedProjects.length;
 
 	const handleChange = (field, value) => {
 		setForm((prev) => ({
@@ -174,7 +167,7 @@ const UserDrawer = ({
 				userPayload,
 				customClaims,
 			});
-		} finally {
+		} catch { /* Parent displays the save error. */ } finally {
 			setIsSaving(false);
 		}
 	};
@@ -197,582 +190,97 @@ const UserDrawer = ({
 			setPasswordLoading(true);
 			await onChangePassword?.(user, form.newPassword);
 			handleChange("newPassword", "");
-		} finally {
+		} catch { /* Parent displays the password error. */ } finally {
 			setPasswordLoading(false);
 		}
 	};
 
-	const inputSx = {
-		"& .MuiOutlinedInput-root": {
-			borderRadius: 2.2,
-			backgroundColor: isDark ? "rgba(255,255,255,0.045)" : "#fff",
-			"& fieldset": {
-				borderColor: isDark ? "rgba(255,255,255,0.09)" : "rgba(20,27,45,0.12)",
-			},
-			"&:hover fieldset": {
-				borderColor: colors.greenAccent[500],
-			},
-			"&.Mui-focused fieldset": {
-				borderColor: colors.greenAccent[500],
-			},
-		},
-	};
-
-	if (!user) return null;
-
-	return (
-		<Drawer
-			anchor="right"
-			open={open}
-			onClose={onClose}
-			PaperProps={{
-				sx: {
-					width: {
-						xs: "100%",
-						sm: 620,
-					},
-					background:
-						theme.palette.mode === "dark"
-							? `linear-gradient(180deg, ${colors.primary[700]} 0%, ${colors.primary[800]} 100%)`
-							: "#ffffff",
-					color: "inherit",
-					borderLeft: `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(20,27,45,0.08)"
-						}`,
-				},
-			}}
-		>
-			<Box
-				sx={{
-					height: "100%",
-					display: "flex",
-					flexDirection: "column",
-				}}
-			>
-				<Box
-					sx={{
-						p: 2.5,
-						borderBottom: `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(20,27,45,0.08)"
-							}`,
-					}}
-				>
-					<Stack direction="row" justifyContent="space-between" spacing={2}>
-						<Box sx={{ minWidth: 0 }}>
-							<Stack direction="row" spacing={1} alignItems="center">
-								<Box
-									sx={{
-										width: 42,
-										height: 42,
-										borderRadius: 3,
-										display: "flex",
-										alignItems: "center",
-										justifyContent: "center",
-										backgroundColor: form.admin
-											? "rgba(104,112,250,0.16)"
-											: "rgba(76,206,172,0.14)",
-										color: form.admin
-											? colors.blueAccent[300]
-											: colors.greenAccent[400],
-									}}
-								>
-									{form.admin ? (
-										<AdminPanelSettingsRoundedIcon />
-									) : (
-										<SecurityRoundedIcon />
-									)}
-								</Box>
-
-								<Box sx={{ minWidth: 0 }}>
-									<Typography variant="h4" fontWeight={900}>
-										Gerenciar usuário
-									</Typography>
-
-									<Typography
-										variant="caption"
-										sx={{
-											opacity: 0.62,
-											display: "block",
-											maxWidth: 440,
-											overflow: "hidden",
-											textOverflow: "ellipsis",
-											whiteSpace: "nowrap",
-										}}
-									>
-										{user.uid}
-									</Typography>
-								</Box>
-							</Stack>
-						</Box>
-
-						<IconButton onClick={onClose}>
-							<CloseRoundedIcon />
-						</IconButton>
-					</Stack>
-
-					<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
-						<Chip
-							label={form.isActive ? "Ativo" : "Inativo"}
-							color={form.isActive ? "success" : "error"}
-							size="small"
-							sx={{ fontWeight: 900 }}
-						/>
-
-						<Chip
-							label={form.admin ? "Admin" : "Regular"}
-							size="small"
-							sx={{
-								fontWeight: 900,
-								color: form.admin ? colors.blueAccent[300] : "inherit",
-								backgroundColor: form.admin
-									? "rgba(104,112,250,0.14)"
-									: "rgba(255,255,255,0.06)",
-							}}
-						/>
-
-						<Chip
-							label={`${projetosCount} projeto(s)`}
-							size="small"
-							icon={<FolderSharedRoundedIcon />}
-							sx={{
-								fontWeight: 900,
-								color: colors.greenAccent[400],
-								backgroundColor: "rgba(76,206,172,0.12)",
-								"& .MuiChip-icon": {
-									color: colors.greenAccent[400],
-								},
-							}}
-						/>
-					</Stack>
-				</Box>
-
-				<Box
-					sx={{
-						flex: 1,
-						overflowY: "auto",
-						p: 2.5,
-					}}
-				>
-					<SectionTitle title="Dados principais" subtitle="Dados do Firebase Auth." />
-
-					<Box
-						sx={{
-							display: "grid",
-							gridTemplateColumns: {
-								xs: "1fr",
-								sm: "1fr 1fr",
-							},
-							gap: 1.5,
-						}}
-					>
-						<TextField
-							label="Nome"
-							size="small"
-							value={form.displayName}
-							onChange={(e) => handleChange("displayName", e.target.value)}
-							sx={inputSx}
-						/>
-
-						<TextField
-							label="E-mail"
-							size="small"
-							value={form.email}
-							onChange={(e) => handleChange("email", e.target.value)}
-							sx={inputSx}
-						/>
-
-						<TextField
-							label="Telefone"
-							size="small"
-							value={form.phoneNumber}
-							onChange={(e) => handleChange("phoneNumber", e.target.value)}
-							sx={inputSx}
-							helperText="Use formato +55..."
-						/>
-
-						<TextField
-							select
-							label="Unidade operacional"
-							size="small"
-							value={form.unidadeOp}
-							onChange={(e) => handleChange("unidadeOp", e.target.value)}
-							sx={inputSx}
-						>
-							<MenuItem value="">Sem unidade</MenuItem>
-							{UNIDADES.map((item) => (
-								<MenuItem key={item} value={item}>
-									{item}
-								</MenuItem>
-							))}
-						</TextField>
-
-						<TextField
-							select
-							label="Categoria"
-							size="small"
-							value={form.category}
-							onChange={(e) => handleChange("category", e.target.value)}
-							sx={inputSx}
-						>
-							{CATEGORIES.map((item) => (
-								<MenuItem key={item} value={item}>
-									{item}
-								</MenuItem>
-							))}
-						</TextField>
-
-						<Box
-							sx={{
-								borderRadius: 2.2,
-								border: `1px solid ${isDark ? "rgba(255,255,255,0.09)" : "rgba(20,27,45,0.12)"
-									}`,
-								px: 1.2,
-								display: "flex",
-								alignItems: "center",
-							}}
-						>
-							<FormControlLabel
-								control={
-									<Switch
-										checked={form.emailVerified}
-										onChange={(e) =>
-											handleChange("emailVerified", e.target.checked)
-										}
-										color="secondary"
-									/>
-								}
-								label="E-mail verificado"
-							/>
-						</Box>
-					</Box>
-
-					<Divider sx={{ my: 2.5, opacity: 0.12 }} />
-
-					<SectionTitle
-						title="Permissões e aplicativos"
-						subtitle="Custom claims controladas pelo painel."
-					/>
-
-					<Box
-						sx={{
-							display: "grid",
-							gridTemplateColumns: {
-								xs: "1fr",
-								sm: "1fr 1fr",
-							},
-							gap: 1,
-						}}
-					>
-						<SwitchCard
-							label="Usuário ativo"
-							description="Controla isActive e acesso geral."
-							checked={form.isActive}
-							onChange={(value) => handleChange("isActive", value)}
-							colors={colors}
-						/>
-
-						<SwitchCard
-							label="Administrador"
-							description="Permissão admin nos claims."
-							checked={form.admin}
-							onChange={(value) => handleChange("admin", value)}
-							colors={colors}
-						/>
-
-						<SwitchCard
-							label="Balança"
-							description="Libera acesso ao módulo Balança."
-							checked={form.isBalanca}
-							onChange={(value) => handleChange("isBalanca", value)}
-							colors={colors}
-						/>
-
-						<SwitchCard
-							label="Classificação de cargas"
-							description="Libera a tela e o registro de classificação."
-							checked={form.canClassify}
-							onChange={(value) => handleChange("canClassify", value)}
-							colors={colors}
-						/>
-
-						<SwitchCard
-							label="Defensivos"
-							description="Libera acesso ao módulo Defensivos."
-							checked={form.isDefensivos}
-							onChange={(value) => handleChange("isDefensivos", value)}
-							colors={colors}
-						/>
-
-						<SwitchCard
-							label="Vendas"
-							description="Libera acesso ao módulo Vendas."
-							checked={form.isVendas}
-							onChange={(value) => handleChange("isVendas", value)}
-							colors={colors}
-						/>
-					</Box>
-
-					<Divider sx={{ my: 2.5, opacity: 0.12 }} />
-
-					<FarmPermissions key={user.uid} uid={user.uid} open={open} colors={colors} isAdmin={user.customClaims?.admin === true || form.admin === true} />
-					<SectionTitle
-						title="Projetos liberados"
-						subtitle="Selecione os projetos que este usuário poderá acessar."
-					/>
-
-					<ProjectMultiSelect
-						value={selectedProjects}
-						onChange={(projects) => handleChange("projetosLiberados", projects)}
-					/>
-
-					<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1.2 }}>
-						{selectedProjects.slice(0, 14).map((project) => (
-							<Chip
-								key={project}
-								label={project}
-								size="small"
-								sx={{
-									fontWeight: 800,
-									backgroundColor: "rgba(76,206,172,0.11)",
-									color: colors.greenAccent[400],
-								}}
-							/>
-						))}
-
-						{projetosCount > 14 && (
-							<Chip
-								label={`+${projetosCount - 14}`}
-								size="small"
-								sx={{ fontWeight: 900 }}
-							/>
-						)}
-					</Stack>
-
-					<Divider sx={{ my: 2.5, opacity: 0.12 }} />
-
-					<SectionTitle
-						title="Segurança"
-						subtitle="Ações sensíveis do Firebase Auth."
-					/>
-
-					<Box
-						sx={{
-							borderRadius: 3,
-							p: 1.5,
-							backgroundColor: isDark
-								? "rgba(255,255,255,0.04)"
-								: "rgba(20,27,45,0.035)",
-							border: `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(20,27,45,0.08)"
-								}`,
-						}}
-					>
-						<Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-							<TextField
-								label="Nova senha"
-								type="password"
-								size="small"
-								fullWidth
-								value={form.newPassword}
-								onChange={(e) => handleChange("newPassword", e.target.value)}
-								sx={inputSx}
-							/>
-
-							<Button
-								variant="outlined"
-								startIcon={
-									passwordLoading ? (
-										<CircularProgress size={16} color="inherit" />
-									) : (
-										<LockResetRoundedIcon />
-									)
-								}
-								onClick={handlePassword}
-								disabled={passwordLoading || isActionLoading || !form.newPassword}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-									whiteSpace: "nowrap",
-								}}
-							>
-								Alterar senha
-							</Button>
-						</Stack>
-
-						<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
-							<Button
-								variant="outlined"
-								startIcon={
-									form.isActive ? <BlockRoundedIcon /> : <CheckCircleRoundedIcon />
-								}
-								color={form.isActive ? "error" : "success"}
-								onClick={() => onToggleStatus?.(user)}
-								disabled={isActionLoading}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-								}}
-							>
-								{form.isActive ? "Desativar" : "Ativar"}
-							</Button>
-
-							<Button
-								variant="outlined"
-								color="warning"
-								startIcon={<LogoutRoundedIcon />}
-								onClick={() => onRevokeSessions?.(user)}
-								disabled={isActionLoading}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-								}}
-							>
-								Revogar sessões
-							</Button>
-
-							<Button
-								variant="outlined"
-								color="error"
-								startIcon={<DeleteOutlineRoundedIcon />}
-								onClick={() => onDeleteUser?.(user)}
-								disabled={isActionLoading}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-									ml: {
-										sm: "auto",
-									},
-								}}
-							>
-								Excluir
-							</Button>
-						</Stack>
-					</Box>
-				</Box>
-
-				<Box
-					sx={{
-						p: 2,
-						borderTop: `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(20,27,45,0.08)"
-							}`,
-						backgroundColor: isDark ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.9)",
-					}}
-				>
-					<Stack direction="row" justifyContent="space-between" spacing={1}>
-						<Tooltip title="Copiar UID">
-							<Button
-								variant="outlined"
-								startIcon={<ContentCopyRoundedIcon />}
-								onClick={() => onCopyUid?.(user)}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-								}}
-							>
-								Copiar UID
-							</Button>
-						</Tooltip>
-
-						<Stack direction="row" spacing={1}>
-							<Button
-								variant="text"
-								onClick={onClose}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-									color: "inherit",
-								}}
-							>
-								Cancelar
-							</Button>
-
-							<Button
-								variant="contained"
-								startIcon={
-									isSaving ? (
-										<CircularProgress size={16} color="inherit" />
-									) : (
-										<SaveRoundedIcon />
-									)
-								}
-								onClick={handleSave}
-								disabled={isSaving || isActionLoading}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-									backgroundColor: colors.greenAccent[500],
-									color: colors.primary[800],
-									boxShadow: "none",
-									"&:hover": {
-										backgroundColor: colors.greenAccent[400],
-										boxShadow: "none",
-									},
-								}}
-							>
-								Salvar alterações
-							</Button>
-						</Stack>
-					</Stack>
-				</Box>
-			</Box>
-		</Drawer>
-	);
+ const buttonSx={borderRadius:1.5,textTransform:"none",fontWeight:600,boxShadow:"none"};
+ const primarySx={...buttonSx,bgcolor:"#28577d",color:"#fff","&:hover":{bgcolor:"#1d4566",boxShadow:"none"}};
+ const inputSx={"& .MuiOutlinedInput-root":{borderRadius:1.5}};
+ const gridSx={display:"grid",gridTemplateColumns:{xs:"1fr",sm:"1fr 1fr"},gap:2};
+ if(!user)return null;
+ return <Drawer anchor="right" open={open} onClose={isSaving||passwordLoading?undefined:onClose} PaperProps={{sx:{
+  width:{xs:"100%",sm:740},bgcolor:"background.paper",backgroundImage:"none",color:"text.primary",borderLeft:"1px solid",borderColor:"divider"
+ }}}>
+  <Box sx={{height:"100%",display:"flex",flexDirection:"column"}}>
+   <Box sx={{px:{xs:2,sm:3},pt:2.5,pb:1.5}}>
+    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
+     <Box sx={{minWidth:0}}>
+      <Typography variant="overline" color="text.secondary" sx={{letterSpacing:1,lineHeight:1.5}}>Gerenciar usuário</Typography>
+      <Typography variant="h5" fontWeight={650} sx={{overflowWrap:"anywhere"}}>{user.displayName||user.email||"Sem nome"}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{overflowWrap:"anywhere"}}>{user.email}</Typography>
+     </Box>
+     <IconButton aria-label="Fechar gerenciamento" onClick={onClose} disabled={isSaving||passwordLoading}><CloseRoundedIcon/></IconButton>
+    </Stack>
+    <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap" useFlexGap sx={{mt:1}}>
+     <Typography variant="caption" sx={{color:form.isActive?"success.main":"error.main",fontWeight:600}}>{form.isActive?"● Ativo":"● Inativo"}</Typography>
+     <Typography variant="caption" color="text.secondary">{form.admin?"Administrador":"Usuário regular"}</Typography>
+     <Typography variant="caption" color="text.secondary">{selectedProjects.length} projetos</Typography>
+     <Tooltip title={user.uid}><Button size="small" startIcon={<ContentCopyRoundedIcon fontSize="small"/>} onClick={()=>onCopyUid?.(user)} sx={{...buttonSx,color:"text.secondary",ml:{sm:"auto"}}}>Copiar UID</Button></Tooltip>
+    </Stack>
+   </Box>
+   <Tabs value={tab} onChange={(_,value)=>setTab(value)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Seções do usuário" sx={{px:{xs:1,sm:2},borderBottom:"1px solid",borderColor:"divider",minHeight:42,"& .MuiTab-root":{textTransform:"none",minHeight:42,fontWeight:600,minWidth:0,px:1.75},"& .Mui-selected":{color:"#39739d !important"},"& .MuiTabs-indicator":{bgcolor:"#39739d"}}}>
+    {["Dados","Acessos gerais","Projetos ("+selectedProjects.length+")","FarmApplicacoes","Segurança"].map((label,i)=><Tab key={i} id={"user-tab-"+i} aria-controls={"user-panel-"+i} label={label}/>)}
+   </Tabs>
+   <Box sx={{flex:1,minHeight:0,overflowY:"auto",p:{xs:2,sm:3}}}>
+    <Box role="tabpanel" id="user-panel-0" aria-labelledby="user-tab-0" hidden={tab!==0}>
+     <SectionTitle title="Dados da conta" subtitle="Identificação, contato e unidade operacional."/>
+     <Box sx={gridSx}>
+      <TextField label="Nome" size="small" value={form.displayName} onChange={e=>handleChange("displayName",e.target.value)} sx={inputSx}/>
+      <TextField label="E-mail" size="small" value={form.email} onChange={e=>handleChange("email",e.target.value)} sx={inputSx}/>
+      <TextField label="Telefone" size="small" value={form.phoneNumber} onChange={e=>handleChange("phoneNumber",e.target.value)} helperText="Use formato +55..." sx={inputSx}/>
+      <TextField select label="Unidade operacional" size="small" value={form.unidadeOp} onChange={e=>handleChange("unidadeOp",e.target.value)} sx={inputSx}><MenuItem value="">Sem unidade</MenuItem>{UNIDADES.map(item=><MenuItem key={item} value={item}>{item}</MenuItem>)}</TextField>
+      <TextField select label="Categoria" size="small" value={form.category} onChange={e=>handleChange("category",e.target.value)} sx={inputSx}>{CATEGORIES.map(item=><MenuItem key={item} value={item}>{item}</MenuItem>)}</TextField>
+      <PermissionRow label="E-mail verificado" checked={form.emailVerified} onChange={value=>handleChange("emailVerified",value)}/>
+     </Box>
+    </Box>
+    <Box role="tabpanel" id="user-panel-1" aria-labelledby="user-tab-1" hidden={tab!==1}>
+     <SectionTitle title="Acessos gerais" subtitle="Permissões dos módulos e status da conta."/>
+     <Box sx={{border:"1px solid",borderColor:"divider",borderRadius:1.5,overflow:"hidden"}}>
+      {[
+       ["isActive","Usuário ativo","Controla isActive e acesso geral."],
+       ["admin","Administrador","Permissão administrativa nos claims."],
+       ["isBalanca","Balança","Libera o módulo Balança."],
+       ["canClassify","Classificação de cargas","Libera a tela e o registro de classificação."],
+       ["isDefensivos","Defensivos","Libera o módulo Defensivos."],
+       ["isVendas","Vendas","Libera o módulo Vendas."]
+      ].map(([field,label,description])=><PermissionRow key={field} label={label} description={description} checked={form[field]} onChange={value=>handleChange(field,value)}/>)}
+     </Box>
+    </Box>
+    <Box role="tabpanel" id="user-panel-2" aria-labelledby="user-tab-2" hidden={tab!==2}>
+     <SectionTitle title="Projetos" subtitle="Defina o acesso por projeto ou por fazenda. Esta seleção também é utilizada pelo FarmApplicacoes."/>
+     <ProjectMultiSelect key={user.uid+":"+open} value={selectedProjects} onChange={projects=>handleChange("projetosLiberados",projects)}/>
+    </Box>
+    <Box role="tabpanel" id="user-panel-3" aria-labelledby="user-tab-3" hidden={tab!==3}>
+     <FarmPermissions key={user.uid} uid={user.uid} open={open} isAdmin={user.customClaims?.admin===true||form.admin===true}/>
+    </Box>
+    <Box role="tabpanel" id="user-panel-4" aria-labelledby="user-tab-4" hidden={tab!==4}>
+     <SectionTitle title="Segurança" subtitle="Gerencie a senha, sessões e status da conta."/>
+     <Typography variant="body2" fontWeight={600} sx={{mb:1}}>Alterar senha</Typography>
+     <Stack direction={{xs:"column",sm:"row"}} spacing={1}>
+      <TextField label="Nova senha" type="password" size="small" fullWidth value={form.newPassword} onChange={e=>handleChange("newPassword",e.target.value)} sx={inputSx}/>
+      <Button variant="outlined" startIcon={passwordLoading?<CircularProgress size={16} color="inherit"/>:<LockResetRoundedIcon/>} onClick={handlePassword} disabled={passwordLoading||isActionLoading||!form.newPassword} sx={{...buttonSx,whiteSpace:"nowrap"}}>Alterar senha</Button>
+     </Stack>
+     <Divider sx={{my:3}}/>
+     <Typography variant="body2" fontWeight={600} sx={{mb:1}}>Ações da conta</Typography>
+     <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+      <Button variant="outlined" startIcon={getIsActive(user)?<BlockRoundedIcon/>:<CheckCircleRoundedIcon/>} color={getIsActive(user)?"error":"success"} onClick={()=>onToggleStatus?.(user)} disabled={isActionLoading} sx={buttonSx}>{getIsActive(user)?"Desativar":"Ativar"}</Button>
+      <Button variant="outlined" color="warning" startIcon={<LogoutRoundedIcon/>} onClick={()=>onRevokeSessions?.(user)} disabled={isActionLoading} sx={buttonSx}>Revogar sessões</Button>
+      <Button variant="outlined" color="error" startIcon={<DeleteOutlineRoundedIcon/>} onClick={()=>onDeleteUser?.(user)} disabled={isActionLoading} sx={buttonSx}>Excluir usuário</Button>
+     </Stack>
+    </Box>
+   </Box>
+   <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{xs:"stretch",sm:"center"}} spacing={1} sx={{p:2,borderTop:"1px solid",borderColor:"divider",bgcolor:"background.paper"}}>
+    <Typography variant="caption" color="text.secondary">{tab===3?"FarmApplicacoes possui seu próprio botão de salvar.":"Salva dados, acessos gerais e projetos."}</Typography>
+    <Stack direction="row" justifyContent="flex-end" spacing={1}>
+     <Button onClick={onClose} disabled={isSaving||passwordLoading} sx={{...buttonSx,color:"text.secondary"}}>Fechar</Button>
+     {tab!==3&&<Button variant="contained" startIcon={isSaving?<CircularProgress size={16} color="inherit"/>:<SaveRoundedIcon/>} onClick={handleSave} disabled={isSaving||isActionLoading} sx={primarySx}>Salvar alterações</Button>}
+    </Stack>
+   </Stack>
+  </Box>
+ </Drawer>;
 };
-
-const SectionTitle = ({ title, subtitle }) => (
-	<Box sx={{ mb: 1.35 }}>
-		<Typography variant="h5" fontWeight={900}>
-			{title}
-		</Typography>
-
-		<Typography variant="caption" sx={{ opacity: 0.62 }}>
-			{subtitle}
-		</Typography>
-	</Box>
-);
-
-const SwitchCard = ({ label, description, checked, onChange, colors }) => (
-	<Box
-		sx={{
-			borderRadius: 2.5,
-			p: 1.25,
-			border: `1px solid ${checked ? "rgba(76,206,172,0.26)" : "rgba(255,255,255,0.08)"
-				}`,
-			backgroundColor: checked ? "rgba(76,206,172,0.09)" : "rgba(255,255,255,0.035)",
-			display: "flex",
-			alignItems: "center",
-			justifyContent: "space-between",
-			gap: 1,
-		}}
-	>
-		<Box>
-			<Typography variant="body2" fontWeight={900}>
-				{label}
-			</Typography>
-
-			<Typography variant="caption" sx={{ opacity: 0.58 }}>
-				{description}
-			</Typography>
-		</Box>
-
-		<Switch
-			checked={checked}
-			onChange={(e) => onChange(e.target.checked)}
-			color="secondary"
-			sx={{
-				"& .MuiSwitch-switchBase.Mui-checked": {
-					color: colors.greenAccent[500],
-				},
-				"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": {
-					backgroundColor: colors.greenAccent[500],
-				},
-			}}
-		/>
-	</Box>
-);
-
+const SectionTitle=({title,subtitle})=><Box sx={{mb:2}}><Typography variant="subtitle1" fontWeight={650}>{title}</Typography><Typography variant="body2" color="text.secondary">{subtitle}</Typography></Box>;
+const PermissionRow=({label,description,checked,onChange})=><Stack direction="row" alignItems="center" spacing={2} sx={{px:1.5,py:1,borderBottom:"1px solid",borderColor:"divider","&:last-child":{borderBottom:0}}}><Box sx={{flex:1}}><Typography variant="body2" fontWeight={600}>{label}</Typography>{description&&<Typography variant="caption" color="text.secondary">{description}</Typography>}</Box><Switch size="small" checked={checked} inputProps={{"aria-label":label}} onChange={e=>onChange(e.target.checked)} sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:"#39739d"},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:"#39739d"}}}/></Stack>;
 export default UserDrawer;
