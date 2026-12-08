@@ -168,35 +168,35 @@ const UsersTable = ({
 	}, [mappedUsers, search, statusFilter, roleFilter, appFilter, unitFilter]);
 
 
- const inputSx={"& .MuiOutlinedInput-root":{borderRadius:1.5}};
+ const inputSx={"& .MuiOutlinedInput-root":{borderRadius:"8px"}};
  const resetFilters=()=>{setSearch("");setStatusFilter("all");setRoleFilter("all");setAppFilter("all");setUnitFilter("all")};
  const hasFilters=Boolean(search||statusFilter!=="all"||roleFilter!=="all"||appFilter!=="all"||unitFilter!=="all");
  return <Box sx={{width:"100%",minWidth:0}}>
-  <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"minmax(220px,2fr) repeat(4,minmax(105px,1fr))"},gap:1.25,mb:1.5}}>
+  <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",md:"minmax(220px,2fr) repeat(4,minmax(105px,1fr))"},gap:1.5,mb:2}}>
    <TextField size="small" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar usuário, UID ou projeto" inputProps={{"aria-label":"Buscar usuário, UID ou projeto"}} sx={{...inputSx,gridColumn:{xs:"1 / -1",md:"auto"}}} InputProps={{startAdornment:<InputAdornment position="start"><SearchRoundedIcon fontSize="small"/></InputAdornment>}}/>
    <TextField select size="small" label="Status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} sx={inputSx}><MenuItem value="all">Todos</MenuItem><MenuItem value="active">Ativos</MenuItem><MenuItem value="inactive">Inativos</MenuItem></TextField>
    <TextField select size="small" label="Perfil" value={roleFilter} onChange={e=>setRoleFilter(e.target.value)} sx={inputSx}><MenuItem value="all">Todos</MenuItem><MenuItem value="admin">Admins</MenuItem><MenuItem value="regular">Regulares</MenuItem></TextField>
    <TextField select size="small" label="App" value={appFilter} onChange={e=>setAppFilter(e.target.value)} sx={inputSx}><MenuItem value="all">Todos</MenuItem><MenuItem value="balanca">Balança</MenuItem><MenuItem value="defensivos">Defensivos</MenuItem><MenuItem value="vendas">Vendas</MenuItem></TextField>
    <TextField select size="small" label="Unidade" value={unitFilter} onChange={e=>setUnitFilter(e.target.value)} sx={inputSx}><MenuItem value="all">Todas</MenuItem>{unidades.map(unidade=><MenuItem key={unidade} value={unidade}>{unidade}</MenuItem>)}</TextField>
   </Box>
-  <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap" useFlexGap sx={{mb:1.5}}>
+  <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap" useFlexGap sx={{mb:2}}>
    <Typography variant="body2" color="text.secondary">{filteredUsers.length} de {mappedUsers.length} usuários</Typography>
    {hasFilters&&<Button size="small" onClick={resetFilters} sx={{textTransform:"none",color:"text.primary"}}>Limpar filtros</Button>}
    <Box sx={{flex:1}}/>
    {[[ "Balança","isBalanca"],["Defensivos","isDefensivos"],["Vendas","isVendas"]].map(([label,key])=><Typography key={key} variant="caption" color="text.secondary">{label}: <Box component="span" sx={{fontWeight:650,color:"text.primary"}}>{mappedUsers.filter(u=>u[key]).length}</Box></Typography>)}
   </Stack>
-  <TableContainer sx={{border:"1px solid",borderColor:"divider",borderRadius:1.5,maxHeight:{xs:"none",md:"calc(100dvh - 280px)"},minHeight:{md:220},bgcolor:"background.paper"}}>
-   <Table stickyHeader size="small" sx={{minWidth:{xs:0,md:1050},display:{xs:"block",md:"table"},"& .MuiTableCell-root":{borderColor:"divider",px:1.5,py:1.25,verticalAlign:"top"},"& .MuiTableCell-head":{bgcolor:"background.default",fontWeight:650,color:"text.secondary",fontSize:12,whiteSpace:"nowrap"}}}>
+  <TableContainer sx={{border:"1px solid",borderColor:"divider",borderRadius:"10px",maxHeight:{xs:"none",md:"max(320px, calc(100dvh - 340px))"},minHeight:{md:220},bgcolor:"background.paper"}}>
+   <Table stickyHeader size="small" sx={{minWidth:{xs:0,md:1050},display:{xs:"block",md:"table"},"& .MuiTableCell-root":{borderColor:"divider",px:2,py:1.65,verticalAlign:"top"},"& .MuiTableCell-head":{bgcolor:"#e9eef1",fontWeight:650,color:"#364b57",fontSize:12,whiteSpace:"nowrap"}}}>
     <TableHead sx={{display:{xs:"none",md:"table-header-group"}}}><TableRow>{["Usuário","Status / perfil","Unidade / módulos","Projetos","Atividade","Ações"].map(label=><TableCell key={label} align={label==="Ações"?"right":"left"}>{label}</TableCell>)}</TableRow></TableHead>
     <TableBody sx={{display:{xs:"block",md:"table-row-group"}}}>
      {filteredUsers.map(user=>{
       const busy=actionLoadingUid===user.uid;
-      return <TableRow key={user.uid} hover sx={{display:{xs:"grid",md:"table-row"},gridTemplateColumns:{xs:"minmax(0,1fr) minmax(0,1fr)"},borderBottom:{xs:"1px solid",md:0},borderColor:"divider","&:last-child":{borderBottom:0},"& .MuiTableCell-root":{display:{xs:"block",md:"table-cell"},minWidth:0,borderBottom:{xs:0,md:"1px solid"},borderColor:"divider"},"& .MuiTableCell-root:first-of-type, & .MuiTableCell-root:last-of-type":{gridColumn:{xs:"1 / -1",md:"auto"}}}}>
+      return <TableRow key={user.uid} hover sx={{display:{xs:"grid",md:"table-row"},gridTemplateColumns:{xs:"minmax(0,1fr) minmax(0,1fr)"},"&.MuiTableRow-hover:hover":{bgcolor:"#f0f4f6"},"&:nth-of-type(even):not(:hover)":{bgcolor:"#fafbfc"},borderBottom:{xs:"1px solid",md:0},borderColor:"divider","&:last-child":{borderBottom:0},"& .MuiTableCell-root":{display:{xs:"block",md:"table-cell"},minWidth:0,borderBottom:{xs:0,md:"1px solid"},borderColor:"divider"},"& .MuiTableCell-root:first-of-type, & .MuiTableCell-root:last-of-type":{gridColumn:{xs:"1 / -1",md:"auto"}}}}>
        <TableCell sx={{width:{md:"27%"}}}>
         <Stack direction="row" alignItems="flex-start" spacing={1.25}>
-         <Avatar sx={{width:34,height:34,fontSize:12,fontWeight:600,bgcolor:"action.selected",color:"text.primary"}}>{getInitials(user.displayName,user.email)}</Avatar>
+         <Avatar sx={{width:36,height:36,fontSize:12,fontWeight:650,bgcolor:"#e4edf1",color:"#364b57"}}>{getInitials(user.displayName,user.email)}</Avatar>
          <Box sx={{minWidth:0}}>
-          <Button size="small" onClick={()=>onOpenUser?.(user.original)} sx={{p:0,minWidth:0,color:"text.primary",textTransform:"none",fontWeight:650,textAlign:"left",justifyContent:"flex-start",lineHeight:1.4}}>{user.displayName||"Sem nome"}</Button>
+          <Button size="small" onClick={()=>onOpenUser?.(user.original)} sx={{p:"2px 4px",ml:"-4px",minHeight:0,minWidth:0,color:"#26343c",textTransform:"none",fontWeight:650,textAlign:"left",justifyContent:"flex-start",lineHeight:1.4,"&:hover":{color:"#26343c",bgcolor:"#dce8ee",textDecoration:"underline"}}}>{user.displayName||"Sem nome"}</Button>
           <Typography variant="caption" color="text.secondary" display="block" sx={{overflowWrap:"anywhere"}}>{user.email||"—"}</Typography>
           {user.phoneNumber&&<Typography variant="caption" color="text.secondary" display="block">{user.phoneNumber}</Typography>}
           <Tooltip title={user.uid}><Typography variant="caption" color="text.secondary" display="block" noWrap sx={{maxWidth:180,fontSize:10}}>{user.uid}</Typography></Tooltip>
@@ -213,7 +213,7 @@ const UsersTable = ({
         <Typography variant="body2" fontWeight={550}>{user.unidadeOp||"Sem unidade"}</Typography>
         <Typography variant="caption" color="text.secondary" display="block">{user.category||"Sem categoria"}</Typography>
         <Stack direction="row" flexWrap="wrap" useFlexGap spacing={.6} sx={{mt:.65}}>
-         {[["Balança",user.isBalanca],["Defensivos",user.isDefensivos],["Vendas",user.isVendas]].map(([label,active])=><Tooltip key={label} title={active?"Liberado":"Não liberado"}><Typography variant="caption" sx={{px:.65,py:.1,border:"1px solid",borderColor:"divider",borderRadius:1,color:active?"text.primary":"text.secondary",textDecoration:active?"none":"line-through",bgcolor:active?"action.selected":"transparent"}}>{label}</Typography></Tooltip>)}
+         {[["Balança",user.isBalanca],["Defensivos",user.isDefensivos],["Vendas",user.isVendas]].map(([label,active])=><Tooltip key={label} title={active?"Liberado":"Não liberado"}><Typography variant="caption" sx={{px:.8,py:.25,border:"1px solid",borderColor:active?"#d2e4da":"#e0e5e8",borderRadius:"6px",color:active?"#286747":"#65737c",textDecoration:active?"none":"line-through",bgcolor:active?"#edf5f0":"#f6f7f8"}}>{label}</Typography></Tooltip>)}
         </Stack>
        </TableCell>
        <TableCell sx={{width:{md:"18%"}}}>
@@ -231,7 +231,7 @@ const UsersTable = ({
          <Tooltip title="Copiar UID"><IconButton size="small" aria-label="Copiar UID" onClick={()=>onCopyUid?.(user)}><ContentCopyRoundedIcon fontSize="small"/></IconButton></Tooltip>
          <Tooltip title={user.isActive?"Desativar usuário":"Ativar usuário"}><span><IconButton size="small" aria-label={user.isActive?"Desativar usuário":"Ativar usuário"} disabled={busy} onClick={()=>onToggleStatus?.(user.original)} color={user.isActive?"error":"success"}>{busy?<CircularProgress size={16}/>:user.isActive?<BlockRoundedIcon fontSize="small"/>:<CheckCircleRoundedIcon fontSize="small"/>}</IconButton></span></Tooltip>
          <Tooltip title="Revogar sessões"><span><IconButton size="small" aria-label="Revogar sessões" disabled={busy} onClick={()=>onRevokeSessions?.(user.original)}><LogoutRoundedIcon fontSize="small"/></IconButton></span></Tooltip>
-         <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon fontSize="small"/>} onClick={()=>onOpenUser?.(user.original)} sx={{textTransform:"none",borderRadius:1.5,color:"text.primary",borderColor:"divider",whiteSpace:"nowrap"}}>Gerenciar</Button>
+         <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon fontSize="small"/>} onClick={()=>onOpenUser?.(user.original)} sx={{textTransform:"none",borderRadius:"8px",color:"#364b57",borderColor:"#bdcbd2",bgcolor:"#fff",whiteSpace:"nowrap","&:hover":{bgcolor:"#e5edf1",color:"#26343c",borderColor:"#8099a7"}}}>Gerenciar</Button>
         </Stack>
        </TableCell>
       </TableRow>
