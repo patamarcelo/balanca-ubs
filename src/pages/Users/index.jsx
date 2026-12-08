@@ -6,14 +6,11 @@ import {
 	Snackbar,
 	Stack,
 	Typography,
-	useTheme,
 } from "@mui/material";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import PersonAddAltRoundedIcon from "@mui/icons-material/PersonAddAltRounded";
-import ManageAccountsRoundedIcon from "@mui/icons-material/ManageAccountsRounded";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import LocalShippingRoundedIcon from "@mui/icons-material/LocalShippingRounded";
 import AgricultureRoundedIcon from "@mui/icons-material/AgricultureRounded";
 
@@ -21,7 +18,6 @@ import AgricultureRoundedIcon from "@mui/icons-material/AgricultureRounded";
 import UsersTable from "../../components/users";
 import UserDrawer from "../../components/users/UserDrawer";
 import CreateUserDialog from "../../components/users/CreateUserDialog";
-import { tokens } from "../../theme";
 
 import {
 	getAllUsers,
@@ -55,8 +51,6 @@ Android:
 https://play.google.com/store/apps/details?id=com.patamarcelo.fetchapp`;
 
 const UsersPage = () => {
-	const theme = useTheme();
-	const colors = tokens(theme.palette.mode);
 
 	const [isLoading, setIsLoading] = useState(false);
 	const [actionLoadingUid, setActionLoadingUid] = useState("");
@@ -367,358 +361,32 @@ const UsersPage = () => {
 		};
 	}, [usersArr]);
 
-	if (isLoading && usersArr.length === 0) {
-		return (
-			<Box
-				sx={{
-					width: "100%",
-					minHeight: "72vh",
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					background:
-						theme.palette.mode === "dark"
-							? `linear-gradient(135deg, ${colors.primary[700]}, ${colors.primary[800]})`
-							: colors.blueOrigin[700],
-				}}
-			>
-				<CircularProgress color="secondary" />
-			</Box>
-		);
-	}
-
-	return (
-		<Box
-			sx={{
-				width: "100%",
-				minHeight: "calc(100vh - 64px)",
-				// p: 2.5,
-				background:
-					theme.palette.mode === "dark"
-						? `radial-gradient(circle at top left, ${colors.blueOrigin[900]} 0%, ${colors.primary[700]} 34%, ${colors.primary[800]} 100%)`
-						: `linear-gradient(135deg, ${colors.blueOrigin[700]} 0%, #ffffff 100%)`,
-			}}
-		>
-			<Box
-				sx={{
-					// borderRadius: 4,
-					border: `1px solid ${theme.palette.mode === "dark"
-						? "rgba(255,255,255,0.08)"
-						: "rgba(20,27,45,0.08)"
-						}`,
-					backgroundColor:
-						theme.palette.mode === "dark"
-							? "rgba(8,11,18,0.74)"
-							: "rgba(255,255,255,0.84)",
-					backdropFilter: "blur(18px)",
-					boxShadow:
-						theme.palette.mode === "dark"
-							? "0 24px 70px rgba(0,0,0,0.32)"
-							: "0 24px 70px rgba(31,42,64,0.12)",
-					overflow: "hidden",
-				}}
-			>
-				<Box
-					sx={{
-						p: 3,
-						borderBottom: `1px solid ${theme.palette.mode === "dark"
-							? "rgba(255,255,255,0.08)"
-							: "rgba(20,27,45,0.08)"
-							}`,
-					}}
-				>
-					<Stack
-						direction={{ xs: "column", md: "row" }}
-						alignItems={{ xs: "flex-start", md: "center" }}
-						justifyContent="space-between"
-						spacing={2}
-					>
-						<Stack direction="row" spacing={1.5} alignItems="center">
-							<Box
-								sx={{
-									width: 46,
-									height: 46,
-									borderRadius: 3,
-									display: "flex",
-									alignItems: "center",
-									justifyContent: "center",
-									backgroundColor:
-										theme.palette.mode === "dark"
-											? "rgba(76,206,172,0.14)"
-											: colors.greenAccent[900],
-									color:
-										theme.palette.mode === "dark"
-											? colors.greenAccent[400]
-											: colors.greenAccent[200],
-								}}
-							>
-								<ManageAccountsRoundedIcon />
-							</Box>
-
-							<Box>
-								<Typography variant="h3" fontWeight={900}>
-									Gerenciamento de Usuários
-								</Typography>
-
-								<Typography
-									variant="body2"
-									sx={{
-										opacity: 0.68,
-										mt: 0.4,
-										maxWidth: 760,
-									}}
-								>
-									Controle usuários Firebase, custom claims, apps liberados,
-									projetos, status de acesso, senha e sessões.
-								</Typography>
-							</Box>
-						</Stack>
-
-						<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-							<Button
-								variant="outlined"
-								startIcon={<LocalShippingRoundedIcon />}
-								onClick={() =>
-									handleCopyText(FARM_TRUCK_LINKS_TEXT, "Links do Farm Truck copiados.")
-								}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 800,
-									px: 2,
-									borderColor:
-										theme.palette.mode === "dark"
-											? "rgba(255,255,255,0.16)"
-											: "rgba(20,27,45,0.16)",
-									color: "inherit",
-									"&:hover": {
-										borderColor: colors.greenAccent[500],
-										backgroundColor: "rgba(76,206,172,0.08)",
-									},
-								}}
-							>
-								Farm Truck
-							</Button>
-
-							<Button
-								variant="outlined"
-								startIcon={<AgricultureRoundedIcon />}
-								onClick={() =>
-									handleCopyText(
-										FARM_APLICACOES_LINKS_TEXT,
-										"Links do Farm Aplicações copiados."
-									)
-								}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 800,
-									px: 2,
-									borderColor:
-										theme.palette.mode === "dark"
-											? "rgba(255,255,255,0.16)"
-											: "rgba(20,27,45,0.16)",
-									color: "inherit",
-									"&:hover": {
-										borderColor: colors.greenAccent[500],
-										backgroundColor: "rgba(76,206,172,0.08)",
-									},
-								}}
-							>
-								Farm Aplicações
-							</Button>
-							<Button
-								variant="outlined"
-								startIcon={<RefreshRoundedIcon />}
-								onClick={loadUsers}
-								disabled={isLoading}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 800,
-									px: 2,
-									borderColor:
-										theme.palette.mode === "dark"
-											? "rgba(255,255,255,0.16)"
-											: "rgba(20,27,45,0.16)",
-									color: "inherit",
-								}}
-							>
-								Atualizar
-							</Button>
-
-							<Button
-								variant="contained"
-								startIcon={<PersonAddAltRoundedIcon />}
-								onClick={() => setCreateDialogOpen(true)}
-								sx={{
-									borderRadius: 999,
-									textTransform: "none",
-									fontWeight: 900,
-									px: 2.2,
-									backgroundColor: colors.greenAccent[500],
-									color: colors.primary[800],
-									boxShadow: "none",
-									"&:hover": {
-										backgroundColor: colors.greenAccent[400],
-										boxShadow: "0 14px 30px rgba(76,206,172,0.18)",
-									},
-								}}
-							>
-								Novo usuário
-							</Button>
-						</Stack>
-					</Stack>
-
-					<Stack
-						direction="row"
-						spacing={1}
-						flexWrap="wrap"
-						useFlexGap
-						sx={{ mt: 2.5 }}
-					>
-						<StatPill label="Total" value={pageStats.total} colors={colors} />
-						<StatPill
-							label="Ativos"
-							value={pageStats.active}
-							colors={colors}
-							tone="success"
-						/>
-						<StatPill
-							label="Inativos"
-							value={pageStats.inactive}
-							colors={colors}
-							tone="danger"
-						/>
-						<StatPill
-							label="Admins"
-							value={pageStats.admins}
-							colors={colors}
-							tone="info"
-						/>
-					</Stack>
-				</Box>
-
-				{error && (
-					<Box sx={{ px: 3, pt: 2 }}>
-						<Alert severity="error">{error}</Alert>
-					</Box>
-				)}
-
-				{isLoading && usersArr.length > 0 && (
-					<Box sx={{ px: 3, pt: 2 }}>
-						<Alert severity="info">Atualizando lista de usuários...</Alert>
-					</Box>
-				)}
-
-				<Box sx={{ p: 3, pt: error || isLoading ? 2 : 3 }}>
-					<UsersTable
-						users={usersArr}
-						actionLoadingUid={actionLoadingUid}
-						onOpenUser={handleOpenUser}
-						onToggleStatus={handleToggleStatus}
-						onRevokeSessions={handleRevokeSessions}
-						onCopyUid={handleCopyUid}
-					/>
-				</Box>
-			</Box>
-
-			<UserDrawer
-				open={drawerOpen}
-				user={selectedUser}
-				actionLoadingUid={actionLoadingUid}
-				onClose={handleCloseDrawer}
-				onSave={handleSaveUser}
-				onChangePassword={handleChangePassword}
-				onToggleStatus={handleToggleStatus}
-				onRevokeSessions={handleRevokeSessions}
-				onDeleteUser={handleDeleteUser}
-				onCopyUid={handleCopyUid}
-			/>
-
-			<CreateUserDialog
-				open={createDialogOpen}
-				onClose={() => setCreateDialogOpen(false)}
-				onCreate={handleCreateUser}
-				onCopyFeedback={showToast}
-			/>
-
-			<Snackbar
-				open={toast.open}
-				autoHideDuration={3600}
-				onClose={closeToast}
-				anchorOrigin={{
-					vertical: "bottom",
-					horizontal: "right",
-				}}
-			>
-				<Alert
-					onClose={closeToast}
-					severity={toast.severity}
-					variant="filled"
-					sx={{ width: "100%" }}
-				>
-					{toast.message}
-				</Alert>
-			</Snackbar>
-		</Box>
-	);
+ const actionSx={borderRadius:1.5,textTransform:"none",fontWeight:600,boxShadow:"none",color:"text.primary",borderColor:"divider","&:hover":{borderColor:"text.secondary",bgcolor:"action.hover"}};
+ return <Box sx={{width:"100%",minWidth:0,minHeight:"calc(100dvh - 64px)",bgcolor:"background.default",color:"text.primary",p:{xs:1.5,md:2.5}}}>
+  <Stack direction={{xs:"column",lg:"row"}} alignItems={{xs:"flex-start",lg:"center"}} justifyContent="space-between" spacing={2} sx={{mb:2}}>
+   <Box>
+    <Typography variant="h4" fontWeight={650}>Usuários</Typography>
+    <Typography variant="body2" color="text.secondary" sx={{mt:.4}}>Gerencie contas, permissões e projetos.</Typography>
+   </Box>
+   <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+    <Button size="small" variant="outlined" startIcon={<LocalShippingRoundedIcon/>} onClick={()=>handleCopyText(FARM_TRUCK_LINKS_TEXT,"Links do Farm Truck copiados.")} sx={actionSx}>Farm Truck</Button>
+    <Button size="small" variant="outlined" startIcon={<AgricultureRoundedIcon/>} onClick={()=>handleCopyText(FARM_APLICACOES_LINKS_TEXT,"Links do Farm Aplicações copiados.")} sx={actionSx}>Farm Aplicações</Button>
+    <Button size="small" variant="outlined" startIcon={<RefreshRoundedIcon/>} onClick={loadUsers} disabled={isLoading} sx={actionSx}>Atualizar</Button>
+    <Button size="small" variant="contained" startIcon={<PersonAddAltRoundedIcon/>} onClick={()=>setCreateDialogOpen(true)} sx={{...actionSx,bgcolor:"#28577d",color:"#fff","&:hover":{bgcolor:"#1d4566",boxShadow:"none"}}}>Novo usuário</Button>
+   </Stack>
+  </Stack>
+  <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",sm:"repeat(4,1fr)"},border:"1px solid",borderColor:"divider",borderRadius:1.5,bgcolor:"background.paper",mb:2,overflow:"hidden"}}>
+   {[[ "Total",pageStats.total,"text.primary"],["Ativos",pageStats.active,"success.main"],["Inativos",pageStats.inactive,"error.main"],["Administradores",pageStats.admins,"text.primary"]].map(([label,value,color],i)=><Box key={label} sx={{px:2,py:1.4,borderRight:{xs:i%2===0?"1px solid":"none",sm:i<3?"1px solid":"none"},borderBottom:{xs:i<2?"1px solid":"none",sm:"none"},borderColor:"divider"}}>
+    <Typography variant="caption" color="text.secondary">{label}</Typography>
+    <Typography variant="h5" fontWeight={650} color={color}>{value}</Typography>
+   </Box>)}
+  </Box>
+  {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}
+  {isLoading&&<Stack direction="row" alignItems="center" spacing={1} sx={{mb:2}}><CircularProgress size={16}/><Typography variant="body2" color="text.secondary">{usersArr.length?"Atualizando lista…":"Carregando usuários…"}</Typography></Stack>}
+  {(!isLoading||usersArr.length>0)&&<UsersTable users={usersArr} actionLoadingUid={actionLoadingUid} onOpenUser={handleOpenUser} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onCopyUid={handleCopyUid}/>}
+  <UserDrawer open={drawerOpen} user={selectedUser} actionLoadingUid={actionLoadingUid} onClose={handleCloseDrawer} onSave={handleSaveUser} onChangePassword={handleChangePassword} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onDeleteUser={handleDeleteUser} onCopyUid={handleCopyUid}/>
+  <CreateUserDialog open={createDialogOpen} onClose={()=>setCreateDialogOpen(false)} onCreate={handleCreateUser} onCopyFeedback={showToast}/>
+  <Snackbar open={toast.open} autoHideDuration={3600} onClose={closeToast} anchorOrigin={{vertical:"bottom",horizontal:"right"}}><Alert onClose={closeToast} severity={toast.severity} variant="filled" sx={{width:"100%"}}>{toast.message}</Alert></Snackbar>
+ </Box>;
 };
-
-const StatPill = ({ label, value, colors, tone = "default" }) => {
-	const toneMap = {
-		default: {
-			bg: "rgba(255,255,255,0.06)",
-			color: colors.grey[100],
-			border: "rgba(255,255,255,0.08)",
-		},
-		success: {
-			bg: "rgba(76,206,172,0.12)",
-			color: colors.greenAccent[400],
-			border: "rgba(76,206,172,0.22)",
-		},
-		danger: {
-			bg: "rgba(219,79,74,0.12)",
-			color: colors.redAccent[400],
-			border: "rgba(219,79,74,0.22)",
-		},
-		info: {
-			bg: "rgba(104,112,250,0.12)",
-			color: colors.blueAccent[400],
-			border: "rgba(104,112,250,0.22)",
-		},
-	};
-
-	const current = toneMap[tone] || toneMap.default;
-
-	return (
-		<Box
-			sx={{
-				px: 1.5,
-				py: 0.9,
-				borderRadius: 999,
-				border: `1px solid ${current.border}`,
-				backgroundColor: current.bg,
-				display: "flex",
-				alignItems: "center",
-				gap: 1,
-			}}
-		>
-			<Typography variant="caption" sx={{ opacity: 0.7, fontWeight: 800 }}>
-				{label}
-			</Typography>
-
-			<Typography
-				variant="body2"
-				sx={{
-					fontWeight: 900,
-					color: current.color,
-				}}
-			>
-				{value}
-			</Typography>
-		</Box>
-	);
-};
-
 export default UsersPage;
