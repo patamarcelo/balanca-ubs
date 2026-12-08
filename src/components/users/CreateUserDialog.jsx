@@ -1,7 +1,6 @@
 import {
 	Box,
 	Button,
-	Chip,
 	CircularProgress,
 	Dialog,
 	DialogContent,
@@ -21,10 +20,8 @@ import {
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import PersonAddAltRoundedIcon from "@mui/icons-material/PersonAddAltRounded";
 import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
-import FolderSharedRoundedIcon from "@mui/icons-material/FolderSharedRounded";
 import { useMemo, useState } from "react";
 
-import { tokens } from "../../theme";
 
 
 import ProjectMultiSelect from "./ProjectMultiSelect";
@@ -74,7 +71,7 @@ const normalizePhone = (value) => {
 
 const CreateUserDialog = ({ open, onClose, onCreate, onCopyFeedback }) => {
 	const theme = useTheme();
-	const colors = tokens(theme.palette.mode);
+	const colors = {greenAccent:{400:"#39739d",500:"#28577d"},primary:{800:"#fff"}};
 	const isDark = theme.palette.mode === "dark";
 
 	const [form, setForm] = useState(initialForm);
@@ -161,14 +158,14 @@ Senha: ${password}`;
 			setIsSubmitting(true);
 			await onCreate?.(payload);
 			setForm(initialForm);
-		} finally {
+		} catch { /* Parent displays the create error. */ } finally {
 			setIsSubmitting(false);
 		}
 	};
 
 	const inputSx = {
 		"& .MuiOutlinedInput-root": {
-			borderRadius: 2.2,
+			borderRadius: 1.5,
 			backgroundColor: isDark ? "rgba(255,255,255,0.045)" : "#fff",
 			"& fieldset": {
 				borderColor: isDark ? "rgba(255,255,255,0.09)" : "rgba(20,27,45,0.12)",
@@ -190,15 +187,13 @@ Senha: ${password}`;
 			maxWidth="md"
 			PaperProps={{
 				sx: {
-					borderRadius: 4,
-					background:
-						theme.palette.mode === "dark"
-							? `linear-gradient(180deg, ${colors.primary[700]} 0%, ${colors.primary[800]} 100%)`
-							: "#ffffff",
+					borderRadius: 1.5,
+					bgcolor: "background.paper",
+					backgroundImage: "none",
 					color: "inherit",
 					border: `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(20,27,45,0.08)"
 						}`,
-					boxShadow: "0 26px 80px rgba(0,0,0,0.36)",
+					boxShadow: 8,
 				},
 			}}
 		>
@@ -215,11 +210,11 @@ Senha: ${password}`;
 							sx={{
 								width: 44,
 								height: 44,
-								borderRadius: 3,
+								borderRadius: 1.5,
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "center",
-								backgroundColor: "rgba(76,206,172,0.14)",
+								backgroundColor: "rgba(57,115,157,0.12)",
 								color: colors.greenAccent[400],
 							}}
 						>
@@ -227,12 +222,12 @@ Senha: ${password}`;
 						</Box>
 
 						<Box>
-							<Typography variant="h4" fontWeight={900}>
+							<Typography variant="h5" fontWeight={650}>
 								Novo usuário
 							</Typography>
 
 							<Typography variant="caption" sx={{ opacity: 0.62 }}>
-								Crie usuário no Firebase Auth já com custom claims iniciais.
+								Dados de acesso e permissões iniciais.
 							</Typography>
 						</Box>
 					</Stack>
@@ -318,14 +313,14 @@ Senha: ${password}`;
 						startIcon={<ContentCopyRoundedIcon />}
 						onClick={handleCopyCredentials}
 						sx={{
-							borderRadius: 999,
+							borderRadius: 1.5,
 							textTransform: "none",
-							fontWeight: 900,
+							fontWeight: 600,
 							borderColor: isDark ? "rgba(255,255,255,0.16)" : "rgba(20,27,45,0.16)",
 							color: "inherit",
 							"&:hover": {
 								borderColor: colors.greenAccent[500],
-								backgroundColor: "rgba(76,206,172,0.08)",
+								backgroundColor: "rgba(57,115,157,0.12)",
 							},
 						}}
 					>
@@ -338,7 +333,7 @@ Senha: ${password}`;
 							<Switch
 								checked={form.emailVerified}
 								onChange={(e) => handleChange("emailVerified", e.target.checked)}
-								color="secondary"
+								sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:"#39739d"},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:"#39739d"}}}
 							/>
 						}
 						label="E-mail verificado"
@@ -456,47 +451,15 @@ Senha: ${password}`;
 					helperText="Selecione os projetos iniciais do usuário."
 				/>
 
-				<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1.2 }}>
-					<Chip
-						icon={<FolderSharedRoundedIcon />}
-						label={`${projetos.length} projeto(s)`}
-						size="small"
-						sx={{
-							fontWeight: 900,
-							backgroundColor: "rgba(76,206,172,0.12)",
-							color: colors.greenAccent[400],
-							"& .MuiChip-icon": {
-								color: colors.greenAccent[400],
-							},
-						}}
-					/>
-
-					{projetos.slice(0, 10).map((project) => (
-						<Chip
-							key={project}
-							label={project}
-							size="small"
-							sx={{
-								fontWeight: 800,
-								backgroundColor: "rgba(255,255,255,0.06)",
-							}}
-						/>
-					))}
-
-					{projetos.length > 10 && (
-						<Chip label={`+${projetos.length - 10}`} size="small" />
-					)}
-				</Stack>
-
 				<Stack direction="row" justifyContent="flex-end" spacing={1.2} sx={{ mt: 3 }}>
 					<Button
 						variant="text"
 						onClick={resetAndClose}
 						disabled={isSubmitting}
 						sx={{
-							borderRadius: 999,
+							borderRadius: 1.5,
 							textTransform: "none",
-							fontWeight: 900,
+							fontWeight: 600,
 							color: "inherit",
 						}}
 					>
@@ -515,9 +478,9 @@ Senha: ${password}`;
 						onClick={handleSubmit}
 						disabled={isSubmitting}
 						sx={{
-							borderRadius: 999,
+							borderRadius: 1.5,
 							textTransform: "none",
-							fontWeight: 900,
+							fontWeight: 600,
 							backgroundColor: colors.greenAccent[500],
 							color: colors.primary[800],
 							boxShadow: "none",
@@ -537,7 +500,7 @@ Senha: ${password}`;
 };
 
 const SectionTitle = ({ title }) => (
-	<Typography variant="h5" fontWeight={900} sx={{ mb: 1.35 }}>
+	<Typography variant="subtitle1" fontWeight={650} sx={{ mb: 1.35 }}>
 		{title}
 	</Typography>
 );
@@ -545,18 +508,17 @@ const SectionTitle = ({ title }) => (
 const SwitchCard = ({ label, checked, onChange, colors }) => (
 	<Box
 		sx={{
-			borderRadius: 2.5,
+			borderRadius: 1.5,
 			px: 1.1,
 			py: 0.9,
 			display: "flex",
 			alignItems: "center",
 			justifyContent: "space-between",
-			border: `1px solid ${checked ? "rgba(76,206,172,0.28)" : "rgba(255,255,255,0.08)"
-				}`,
-			backgroundColor: checked ? "rgba(76,206,172,0.09)" : "rgba(255,255,255,0.035)",
+			border: `1px solid ${checked ? "rgba(57,115,157,0.12)" : "rgba(120,135,150,0.24)"}`,
+			backgroundColor: checked ? "rgba(57,115,157,0.12)" : "rgba(255,255,255,0.035)",
 		}}
 	>
-		<Typography variant="body2" fontWeight={900}>
+		<Typography variant="body2" fontWeight={650}>
 			{label}
 		</Typography>
 
