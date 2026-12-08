@@ -204,7 +204,7 @@ const UserDrawer = ({
   width:{xs:"100%",sm:740},top:{xs:0,sm:16},right:{xs:0,sm:16},height:{xs:"100%",sm:"calc(100% - 32px)"},borderRadius:{xs:0,sm:"14px"},bgcolor:"background.paper",backgroundImage:"none",color:"text.primary",border:"1px solid",borderColor:"divider",overflow:"hidden","& ::-webkit-scrollbar-track":{background:"#edf1f3"},"& ::-webkit-scrollbar-thumb":{background:"#b8c4cb",borderRadius:"8px"}
  }}}>
   <Box sx={{height:"100%",display:"flex",flexDirection:"column"}}>
-   <Box sx={{px:{xs:2,sm:3},pt:3,pb:2}}>
+   <Box sx={{px:{xs:2.5,sm:3.5},pt:3.5,pb:2.5}}>
     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
      <Box sx={{minWidth:0}}>
       <Typography variant="overline" color="text.secondary" sx={{letterSpacing:1,lineHeight:1.5}}>Gerenciar usuário</Typography>
@@ -213,17 +213,17 @@ const UserDrawer = ({
      </Box>
      <IconButton aria-label="Fechar gerenciamento" onClick={onClose} disabled={isSaving||passwordLoading}><CloseRoundedIcon/></IconButton>
     </Stack>
-    <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap" useFlexGap sx={{mt:1}}>
+    <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap" useFlexGap sx={{mt:1.5}}>
      <Typography variant="caption" sx={{color:form.isActive?"success.main":"error.main",fontWeight:600}}>{form.isActive?"● Ativo":"● Inativo"}</Typography>
      <Typography variant="caption" color="text.secondary">{form.admin?"Administrador":"Usuário regular"}</Typography>
      <Typography variant="caption" color="text.secondary">{selectedProjects.length} projetos</Typography>
      <Tooltip title={user.uid}><Button size="small" startIcon={<ContentCopyRoundedIcon fontSize="small"/>} onClick={()=>onCopyUid?.(user)} sx={{...buttonSx,color:"text.secondary",ml:{sm:"auto"}}}>Copiar UID</Button></Tooltip>
     </Stack>
    </Box>
-   <Tabs value={tab} onChange={(_,value)=>setTab(value)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Seções do usuário" sx={{mx:{xs:1.5,sm:3},px:.5,mb:1,bgcolor:"#f0f3f5",borderRadius:"10px",minHeight:46,"& .MuiTab-root":{textTransform:"none",minHeight:42,fontWeight:600,minWidth:0,px:1.75,my:.25,borderRadius:"8px",color:"#52616b","&:hover":{bgcolor:"#e1e9ee",color:"#26343c"}},"& .MuiTab-root.Mui-selected":{bgcolor:"#fff",color:"#26343c",boxShadow:"0 1px 4px rgba(38,52,60,.12)"},"& .MuiTabs-indicator":{display:"none"}}}>
+   <Tabs value={tab} onChange={(_,value)=>setTab(value)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Seções do usuário" sx={{mx:{xs:2.5,sm:3.5},px:.5,mb:2,bgcolor:"#f0f3f5",borderRadius:"10px",minHeight:46,"& .MuiTab-root":{textTransform:"none",minHeight:42,fontWeight:600,minWidth:0,px:1.75,my:.25,borderRadius:"8px",color:"#52616b","&:hover":{bgcolor:"#e1e9ee",color:"#26343c"}},"&& .MuiTab-root.Mui-selected, && .MuiTab-root.Mui-selected:hover":{backgroundColor:"#fff !important",color:"#26343c !important",border:"1px solid #d4dfe5 !important",boxShadow:"0 1px 4px rgba(38,52,60,.12)"},"& .MuiTabs-indicator":{display:"none"}}}>
     {["Dados","Acessos gerais","Projetos ("+selectedProjects.length+")","FarmApplicacoes","Segurança"].map((label,i)=><Tab key={i} id={"user-tab-"+i} aria-controls={"user-panel-"+i} label={label}/>)}
    </Tabs>
-   <Box sx={{flex:1,minHeight:0,overflowY:"auto",p:{xs:2,sm:3},bgcolor:"#f5f7f8","& > [role=tabpanel]:not([hidden])":{bgcolor:"#fff",border:"1px solid #dde3e7",borderRadius:"12px",p:{xs:2,sm:2.5}}}}>
+   <Box sx={{flex:1,minHeight:0,overflowY:"auto",p:{xs:2.5,sm:3.5},bgcolor:"#f5f7f8","& > [role=tabpanel]:not([hidden])":{bgcolor:"#fff",border:"1px solid #dde3e7",borderRadius:"12px",p:{xs:2,sm:3}}}}>
     <Box role="tabpanel" id="user-panel-0" aria-labelledby="user-tab-0" hidden={tab!==0}>
      <SectionTitle title="Dados da conta" subtitle="Identificação, contato e unidade operacional."/>
      <Box sx={gridSx}>
@@ -236,17 +236,20 @@ const UserDrawer = ({
      </Box>
     </Box>
     <Box role="tabpanel" id="user-panel-1" aria-labelledby="user-tab-1" hidden={tab!==1}>
-     <SectionTitle title="Acessos gerais" subtitle="Permissões dos módulos e status da conta."/>
-     <Box sx={{border:"1px solid",borderColor:"divider",borderRadius:"10px",overflow:"hidden"}}>
-      {[
-       ["isActive","Usuário ativo","Controla isActive e acesso geral."],
-       ["admin","Administrador","Permissão administrativa nos claims."],
-       ["isBalanca","Balança","Libera o módulo Balança."],
-       ["canClassify","Classificação de cargas","Libera a tela e o registro de classificação."],
-       ["isDefensivos","Defensivos","Libera o módulo Defensivos."],
-       ["isVendas","Vendas","Libera o módulo Vendas."]
-      ].map(([field,label,description])=><PermissionRow key={field} label={label} description={description} checked={form[field]} onChange={value=>handleChange(field,value)}/>)}
-     </Box>
+     <SectionTitle title="Acessos gerais" subtitle="Controle a conta e os acessos ao sistema. Veja abaixo o efeito de desligar cada permissão."/>
+     <Stack spacing={2.5}>
+      <PermissionGroup title="Conta e administração">
+       <PermissionRow label="Usuário ativo" description="Desligado: desativa a conta no Firebase Auth ao salvar e impede novos logins." scopes={["Firebase Auth","FarmApplicacoes"]} checked={form.isActive} onChange={value=>handleChange("isActive",value)}/>
+       <PermissionRow label="Administrador" description="Desligado: oculta o menu Usuários e bloqueia sua rota; restringe operações administrativas, como excluir romaneios (também exige Balança)." scopes={["Menu","Rota web","Ações na interface"]} checked={form.admin} onChange={value=>handleChange("admin",value)}/>
+      </PermissionGroup>
+      <PermissionGroup title="Módulos e operações">
+       <PermissionRow label="Balança" description="Desligado: restringe edição de romaneios na tela inicial e no relatório; a exclusão na tela inicial também exige Administrador. Não bloqueia a consulta dessas páginas." scopes={["Ações na interface"]} checked={form.isBalanca} onChange={value=>handleChange("isBalanca",value)}/>
+       <PermissionRow label="Classificação de cargas" description="Desligado: oculta o menu Classificação e impede a abertura da tela pela rota /classificacao-cargas." scopes={["Menu","Rota web"]} checked={form.canClassify} onChange={value=>handleChange("canClassify",value)}/>
+       <PermissionRow label="Defensivos" description="Desligado: oculta os menus e bloqueia as rotas Defensivos, Visitas e Plantio / Colheita." scopes={["Menu","Rotas web"]} checked={form.isDefensivos} onChange={value=>handleChange("isDefensivos",value)}/>
+       <PermissionRow label="Vendas" description="Desligado: no formulário de romaneio, limita as origens à unidade operacional e retira os projetos das opções de destino. Não bloqueia uma rota de Vendas." scopes={["Campos do romaneio"]} checked={form.isVendas} onChange={value=>handleChange("isVendas",value)}/>
+      </PermissionGroup>
+      <Typography variant="caption" color="text.secondary" sx={{display:"block",lineHeight:1.6}}>Os efeitos descritos correspondem às verificações identificadas no sistema web e no gerenciamento da conta. Bloqueios de interface não substituem autorização no backend. Projetos e permissões do FarmApplicacoes são configurados nas abas próprias.</Typography>
+     </Stack>
     </Box>
     <Box role="tabpanel" id="user-panel-2" aria-labelledby="user-tab-2" hidden={tab!==2}>
      <SectionTitle title="Projetos" subtitle="Defina o acesso por projeto ou por fazenda. Esta seleção também é utilizada pelo FarmApplicacoes."/>
@@ -281,6 +284,22 @@ const UserDrawer = ({
   </Box>
  </Drawer>;
 };
-const SectionTitle=({title,subtitle})=><Box sx={{mb:2}}><Typography variant="subtitle1" fontWeight={650}>{title}</Typography><Typography variant="body2" color="text.secondary">{subtitle}</Typography></Box>;
-const PermissionRow=({label,description,checked,onChange})=><Stack direction="row" alignItems="center" spacing={2} sx={{px:2,py:1.5,borderBottom:"1px solid",borderColor:"divider","&:hover":{bgcolor:"#f3f6f8"},"&:last-child":{borderBottom:0}}}><Box sx={{flex:1}}><Typography variant="body2" fontWeight={600}>{label}</Typography>{description&&<Typography variant="caption" color="text.secondary">{description}</Typography>}</Box><Switch size="small" checked={checked} inputProps={{"aria-label":label}} onChange={e=>onChange(e.target.checked)} sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:"primary.main"},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:"primary.main"}}}/></Stack>;
+const SectionTitle=({title,subtitle})=><Box sx={{mb:2.5}}><Typography variant="subtitle1" fontWeight={650}>{title}</Typography><Typography variant="body2" color="text.secondary">{subtitle}</Typography></Box>;
+const PermissionGroup=({title,children})=><Box>
+ <Typography variant="body2" fontWeight={650} sx={{mb:1,px:.25,color:"#364b57"}}>{title}</Typography>
+ <Box sx={{border:"1px solid #dde3e7",borderRadius:"10px",overflow:"hidden"}}>{children}</Box>
+</Box>;
+const PermissionRow=({label,description,scopes=[],checked,onChange})=>(
+ <Stack direction="row" alignItems="center" spacing={2} sx={{px:2,py:1.75,borderBottom:"1px solid #e1e6ea","&:hover":{bgcolor:"#f3f6f8"},"&:last-child":{borderBottom:0}}}>
+  <Box sx={{flex:1,minWidth:0}}>
+   <Typography variant="body2" fontWeight={650}>{label}</Typography>
+   {description&&<Typography variant="caption" color="text.secondary" display="block" sx={{mt:.4,lineHeight:1.5}}>{description}</Typography>}
+   {scopes.length>0&&<Stack direction="row" spacing={.65} useFlexGap flexWrap="wrap" sx={{mt:.8}}>{scopes.map(scope=><Typography key={scope} variant="caption" sx={{fontSize:11,color:"#465b66",bgcolor:"#edf2f5",border:"1px solid #dce4e9",borderRadius:"5px",px:.75,py:.15}}>{scope}</Typography>)}</Stack>}
+  </Box>
+  <Stack alignItems="center" spacing={.25} sx={{minWidth:68,flexShrink:0}}>
+   <Switch size="small" checked={checked} inputProps={{"aria-label":label}} onChange={e=>onChange(e.target.checked)} sx={{"& .MuiSwitch-switchBase.Mui-checked":{color:"primary.main"},"& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":{backgroundColor:"primary.main"}}}/>
+   <Typography variant="caption" sx={{fontSize:11,fontWeight:600,color:checked?"#286747":"#a83838"}}>{scopes.length?(checked?"Liberado":"Bloqueado"):(checked?"Sim":"Não")}</Typography>
+  </Stack>
+ </Stack>
+);
 export default UserDrawer;
