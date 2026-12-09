@@ -84,8 +84,17 @@ const UserDrawer = ({
 
 
 	const [form, setForm] = useState(defaultForm);
-	const [tab,setTab]=useState(0);
-	useEffect(()=>{if(open)setTab(0)},[open,user?.uid]);
+	const [tab, setTab] = useState(0);
+	const [visitedTabs, setVisitedTabs] = useState([]);
+	useEffect(() => {
+		setTab(0);
+		setVisitedTabs([]);
+	}, [open, user?.uid]);
+
+	const handleTabChange = (_, value) => {
+		setTab(value);
+		setVisitedTabs(prev => prev.includes(value) ? prev : [...prev, value]);
+	};
 	const [isSaving, setIsSaving] = useState(false);
 	const [passwordLoading, setPasswordLoading] = useState(false);
 
@@ -201,10 +210,10 @@ const UserDrawer = ({
  const gridSx={display:"grid",gridTemplateColumns:{xs:"1fr",sm:"1fr 1fr"},gap:2};
  if(!user)return null;
  return <Drawer anchor="right" open={open} onClose={isSaving||passwordLoading?undefined:onClose} PaperProps={{sx:{
-  width:{xs:"100%",sm:740},top:{xs:0,sm:16},right:{xs:0,sm:16},height:{xs:"100%",sm:"calc(100% - 32px)"},borderRadius:{xs:0,sm:"14px"},bgcolor:"background.paper",backgroundImage:"none",color:"text.primary",border:"1px solid",borderColor:"divider",overflow:"hidden","& ::-webkit-scrollbar-track":{background:"#edf1f3"},"& ::-webkit-scrollbar-thumb":{background:"#b8c4cb",borderRadius:"8px"}
+  width:{xs:"100%",sm:740},maxWidth:"100vw",top:0,right:0,bottom:0,height:"100%",borderRadius:0,boxSizing:"border-box",bgcolor:"background.paper",backgroundImage:"none",color:"text.primary",border:0,borderLeft:{xs:0,sm:"1px solid"},borderColor:"divider",overflow:"hidden","& ::-webkit-scrollbar-track":{background:"#edf1f3"},"& ::-webkit-scrollbar-thumb":{background:"#b8c4cb",borderRadius:"8px"}
  }}}>
   <Box sx={{height:"100%",display:"flex",flexDirection:"column"}}>
-   <Box sx={{px:{xs:2.5,sm:3.5},pt:3.5,pb:2.5}}>
+   <Box sx={{flexShrink:0,px:{xs:2.5,sm:3.5},pt:3.5,pb:2.5}}>
     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
      <Box sx={{minWidth:0}}>
       <Typography variant="overline" color="text.secondary" sx={{letterSpacing:1,lineHeight:1.5}}>Gerenciar usuário</Typography>
@@ -220,7 +229,7 @@ const UserDrawer = ({
      <Tooltip title={user.uid}><Button size="small" startIcon={<ContentCopyRoundedIcon fontSize="small"/>} onClick={()=>onCopyUid?.(user)} sx={{...buttonSx,color:"text.secondary",ml:{sm:"auto"}}}>Copiar UID</Button></Tooltip>
     </Stack>
    </Box>
-   <Tabs value={tab} onChange={(_,value)=>setTab(value)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Seções do usuário" sx={{mx:{xs:2.5,sm:3.5},px:.5,mb:2,bgcolor:"#f0f3f5",borderRadius:"10px",minHeight:46,"& .MuiTab-root":{textTransform:"none",minHeight:42,fontWeight:600,minWidth:0,px:1.75,my:.25,borderRadius:"8px",color:"#52616b","&:hover":{bgcolor:"#e1e9ee",color:"#26343c"}},"&& .MuiTab-root.Mui-selected, && .MuiTab-root.Mui-selected:hover":{backgroundColor:"#fff !important",color:"#26343c !important",border:"1px solid #d4dfe5 !important",boxShadow:"0 1px 4px rgba(38,52,60,.12)"},"& .MuiTabs-indicator":{display:"none"}}}>
+   <Tabs value={tab} onChange={handleTabChange} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Seções do usuário" sx={{flexShrink:0,mx:{xs:2.5,sm:3.5},px:.5,mb:2,bgcolor:"#f0f3f5",borderRadius:"10px",minHeight:46,"& .MuiTab-root":{textTransform:"none",minHeight:42,fontWeight:600,minWidth:0,px:1.75,my:.25,borderRadius:"8px",color:"#52616b","&:hover":{bgcolor:"#e1e9ee",color:"#26343c"}},"&& .MuiTab-root.Mui-selected, && .MuiTab-root.Mui-selected:hover":{backgroundColor:"#fff !important",color:"#26343c !important",border:"1px solid #d4dfe5 !important",boxShadow:"0 1px 4px rgba(38,52,60,.12)"},"& .MuiTabs-indicator":{display:"none"}}}>
     {["Dados","Acessos gerais","Projetos ("+selectedProjects.length+")","FarmApplicacoes","Segurança"].map((label,i)=><Tab key={i} id={"user-tab-"+i} aria-controls={"user-panel-"+i} label={label}/>)}
    </Tabs>
    <Box sx={{flex:1,minHeight:0,overflowY:"auto",p:{xs:2.5,sm:3.5},bgcolor:"#f5f7f8","& > [role=tabpanel]:not([hidden])":{bgcolor:"#fff",border:"1px solid #dde3e7",borderRadius:"12px",p:{xs:2,sm:3}}}}>
@@ -253,10 +262,10 @@ const UserDrawer = ({
     </Box>
     <Box role="tabpanel" id="user-panel-2" aria-labelledby="user-tab-2" hidden={tab!==2}>
      <SectionTitle title="Projetos" subtitle="Defina o acesso por projeto ou por fazenda. Esta seleção também é utilizada pelo FarmApplicacoes."/>
-     <ProjectMultiSelect key={user.uid+":"+open} value={selectedProjects} onChange={projects=>handleChange("projetosLiberados",projects)}/>
+     {visitedTabs.includes(2)&&<ProjectMultiSelect key={user.uid+":"+open} value={selectedProjects} onChange={projects=>handleChange("projetosLiberados",projects)}/>}
     </Box>
     <Box role="tabpanel" id="user-panel-3" aria-labelledby="user-tab-3" hidden={tab!==3}>
-     <FarmPermissions key={user.uid} uid={user.uid} open={open} isAdmin={user.customClaims?.admin===true||form.admin===true}/>
+     {visitedTabs.includes(3)&&<FarmPermissions key={user.uid} uid={user.uid} open={open} isAdmin={user.customClaims?.admin===true||form.admin===true}/>}
     </Box>
     <Box role="tabpanel" id="user-panel-4" aria-labelledby="user-tab-4" hidden={tab!==4}>
      <SectionTitle title="Segurança" subtitle="Gerencie a senha, sessões e status da conta."/>
@@ -274,7 +283,7 @@ const UserDrawer = ({
      </Stack>
     </Box>
    </Box>
-   <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{xs:"stretch",sm:"center"}} spacing={1} sx={{p:{xs:2,sm:2.5},borderTop:"1px solid",borderColor:"divider",bgcolor:"background.paper"}}>
+   <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{xs:"stretch",sm:"center"}} spacing={1} sx={{flexShrink:0,p:{xs:2,sm:2.5},borderTop:"1px solid",borderColor:"divider",bgcolor:"background.paper"}}>
     <Typography variant="caption" color="text.secondary">{tab===3?"FarmApplicacoes possui seu próprio botão de salvar.":"Salva dados, acessos gerais e projetos."}</Typography>
     <Stack direction="row" justifyContent="flex-end" spacing={1}>
      <Button onClick={onClose} disabled={isSaving||passwordLoading} sx={{...buttonSx,color:"text.secondary"}}>Fechar</Button>
