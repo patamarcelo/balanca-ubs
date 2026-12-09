@@ -20,7 +20,7 @@ export function buildMapRows(base,plantios,mode,{matchingIds,selectedBaseIds=[],
     const filterMatch=matching.has(p.id),checked=filterMatch&&selected.has(p.id);
     const inScope=filterMatch&&(!manual||checked);
     const color=inScope?(mode==="executado"?executionColor(p):cultureColor(p)):"#ffffff";
-    const opacity=!inScope ? .24 : (!hasCulture(p)||!hasVariety(p)) ? .3 : mode==="executado" ? (!isExecuted(p) ? .24 : isInProgress(p) ? .48 : .7) : .46;
+    const opacity=!inScope ? .24 : (!hasCulture(p)||!hasVariety(p)) ? .3 : mode==="executado" ? (!isExecuted(p) ? .24 : isInProgress(p) ? .58 : .7) : .46;
     rows.push({kind:"plantio",id:p.id,source:p,name:p.id_talhao,color,strokeColor:checked?SELECTED_STROKE:color,
       opacity,selected:checked,inScope,filterMatch,status:statusLabel(p),culture:p.cultura,variety:p.variedade,
       planned:plannedArea(p),executed:executedArea(p),remaining:remainingArea(p),path:toPath(p.map_geo_points),center:p.map_centro_id});

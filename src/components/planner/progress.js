@@ -16,7 +16,7 @@ export const cultureColor = p => {
   if (!hasCulture(p) || !hasVariety(p)) return "#ffffff";
   try { return Color(p.cor || "#ffffff").hex(); } catch { return "#ffffff"; }
 };
-export const executionColor = p => !hasCulture(p) || !hasVariety(p) || !isExecuted(p) ? "#ffffff" : isInProgress(p) ? Color(cultureColor(p)).lighten(0.3).hex() : cultureColor(p);
+export const executionColor = p => !hasCulture(p) || !hasVariety(p) || !isExecuted(p) ? "#ffffff" : isInProgress(p) ? Color(cultureColor(p)).mix(Color("#ffffff"), 0.18).hex() : cultureColor(p);
 export function summarize(rows) {
   const sum = fn => rows.reduce((acc,p) => acc+Math.round(fn(p)*100),0)/100;
   const planned=sum(plannedArea), executed=sum(executedArea);
