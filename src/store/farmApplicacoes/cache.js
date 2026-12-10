@@ -7,6 +7,11 @@ export function farmApplicacoesReducer(state=initial,action){
  if(type==="farmCache/session")return state.uid===uid?state:{uid,entries:{}};
  if(uid!==state.uid)return state;
  if(type==="farmCache/set")return {...state,entries:{...state.entries,[key]:{value,at}}};
+ if(type==="farmCache/staleStock"){
+  const entries={...state.entries};
+  for(const k of Object.keys(entries))if(k.startsWith(key)&&k.endsWith("/stock/"))entries[k]={...entries[k],at:0};
+  return {...state,entries};
+ }
  if(type==="farmCache/invalidate"){
   const entries={...state.entries};
   for(const k of Object.keys(entries))if(k.startsWith(key))delete entries[k];
@@ -64,6 +69,8 @@ export async function cachedFarmRequest(path,{force=false}={}){
  const generation=epoch;
  const promise=farmRequest(path).then(value=>{
   if(generation===epoch&&current()===owner&&inflight.get(path)===promise)boundStore.dispatch({type:"farmCache/set",uid:owner,key:path,value,at:Date.now()});
+  if(generation!==epoch||current()!==owner)throw new Error("Sessão alterada.");
+  if(inflight.get(path)!==promise)return peekFarm(path)??Promise.reject(new Error("Consulta substituída."));
   return value;
  }).finally(()=>{if(inflight.get(path)===promise)inflight.delete(path)});
  inflight.set(path,promise);
@@ -80,4 +87,11 @@ export function invalidateFarm(prefix){
  const owner=ensureSession();
  for(const key of inflight.keys())if(key.startsWith(prefix))inflight.delete(key);
  boundStore.dispatch({type:"farmCache/invalidate",uid:owner,key:prefix});
+}
+
+export function staleProjectStock(project){
+ if(!boundStore||!current())return;
+ const owner=ensureSession(),key="projects/"+project+"/warehouses/";
+ for(const path of inflight.keys())if(path.startsWith(key)&&path.endsWith("/stock/"))inflight.delete(path);
+ boundStore.dispatch({type:"farmCache/staleStock",uid:owner,key});
 }
