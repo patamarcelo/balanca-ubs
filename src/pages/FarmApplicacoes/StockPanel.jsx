@@ -11,7 +11,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import WarehouseIcon from "@mui/icons-material/WarehouseOutlined";
 import {farmRequest} from "../../services/farmApplicacoesApi";
-import {cachedFarmRequest,peekFarm,writeFarm} from "../../store/farmApplicacoes/cache";
+import {cachedFarmRequest,peekFarm,writeFarm,PRODUCT_CATALOG_PATH,stockProducts} from "../../store/farmApplicacoes/cache";
 import InputCategory from "./InputCategory";
 const types={opening:"Saldo inicial",entry:"Entrada",exit:"Saída",adjustment_in:"Ajuste positivo",adjustment_out:"Ajuste negativo"};
 const operationStyles={
@@ -56,9 +56,9 @@ export default function StockPanel({project,viewState,onViewState}){
  const warehouseRef=useRef(warehouse);warehouseRef.current=warehouse;
  useEffect(()=>{let live=true;cachedFarmRequest(warehousePath(project)).then(r=>{if(!live)return;const list=r.warehouses||[];setWarehouses(list);const current=warehouseRef.current;if(!list.some(w=>w.id===current)){const next=defaultWarehouse(list);setWarehouse(next);if(next==="")setLoading(false);}}).catch(e=>{if(live){setError(errorText(e));setLoading(false)}});return()=>{live=false}},[project]);
  useEffect(()=>{if(warehouse==="")return;let live=true;const cached=peekFarm(base);setData(cached||null);setLoading(!cached);setError("");const force=refresh!==lastRefresh.current;lastRefresh.current=refresh;cachedFarmRequest(base,{force}).then(r=>{if(live)setData(r)}).catch(e=>{if(live)setError(errorText(e))}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[base,warehouse,refresh]);
- const loadCatalog=async()=>{const generation=++catalogGeneration.current;setCatalogLoading(true);setModalError("");try{const r=await cachedFarmRequest(base+"catalog/",{force:!!modalError});if(generation===catalogGeneration.current)setCatalog(r.products||[])}catch(e){if(generation===catalogGeneration.current)setModalError(errorText(e))}finally{if(generation===catalogGeneration.current)setCatalogLoading(false)}};
+ const loadCatalog=async()=>{const generation=++catalogGeneration.current;const cached=peekFarm(PRODUCT_CATALOG_PATH);if(cached)setCatalog(stockProducts(cached.products));setCatalogLoading(!cached);setModalError("");try{const r=await cachedFarmRequest(PRODUCT_CATALOG_PATH,{force:!!modalError});if(generation===catalogGeneration.current)setCatalog(stockProducts(r.products))}catch(e){if(generation===catalogGeneration.current)setModalError(errorText(e))}finally{if(generation===catalogGeneration.current)setCatalogLoading(false)}};
  const close=()=>{if(!lock.current){catalogGeneration.current++;setCatalogLoading(false);setOpen(false)}};
- const begin=()=>{setSelected(null);setKind("opening");setAmount("");setNote("");setCatalog([]);op.current=crypto.randomUUID();setOpen(true);loadCatalog()};
+ const begin=()=>{setSelected(null);setKind("opening");setAmount("");setNote("");setCatalog(stockProducts(peekFarm(PRODUCT_CATALOG_PATH)?.products));op.current=crypto.randomUUID();setOpen(true);loadCatalog()};
  const control=async(action)=>{if(controlLock.current)return;controlLock.current=true;setControlBusy(true);setControlError("");try{await farmRequest(base+action+"/","POST",action==="activate"?{confirm_inventory:true}:{});setActivationOpen(false)}catch(e){setControlError(errorText(e));setActivationOpen(false)}finally{controlLock.current=false;setControlBusy(false);setRefresh(n=>n+1)}};
  const applyMutation=result=>{
   if(!result?.movement||result.warehouse_id!==Math.abs(warehouse)||!Object.prototype.hasOwnProperty.call(result,"balance"))throw new Error("Resposta de movimentação incompatível. Atualize o almoxarifado para conferir o lançamento.");
