@@ -7,6 +7,7 @@ import DoneAllIcon from "@mui/icons-material/DoneAll";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { farmRequest } from "../../services/farmApplicacoesApi";
 
+export const isOperation=row=>String(row?.input?.input_type_name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase()==="operacao";
 const fmt=n=>Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:6});
 const doseFmt=n=>Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:4,maximumFractionDigits:4});
 const decimalText=n=>Number(n).toLocaleString("pt-BR",{useGrouping:false,maximumFractionDigits:6});
@@ -29,7 +30,7 @@ const errorText=e=>String(e.response?.data?.detail||e.message||"Não foi possív
 export default function MovementDialog({app,project,onClose,onSaved}){
  const [warehouses,setWarehouses]=useState([]),[storage,setStorage]=useState(""),[kind,setKind]=useState("removed"),[values,setValues]=useState({}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[confirm,setConfirm]=useState(false),[catalogError,setCatalogError]=useState(false),[reload,setReload]=useState(0);
  const lock=useRef(false),operation=useRef(null);
- const rows=kind==="removed"?(app.inputs||[]):[...(app.inputs||[]),...(app.farm_removed_inputs||[])];
+ const rows=(kind==="removed"?(app.inputs||[]):[...(app.inputs||[]),...(app.farm_removed_inputs||[])]).filter(r=>!isOperation(r));
  useEffect(()=>{let live=true;setLoading(true);setCatalogError(false);setError("");setStorage("");setWarehouses([]);loadWarehouses(project).then(r=>{if(!live)return;if(!Array.isArray(r?.warehouses))throw new Error("Resposta inválida ao consultar almoxarifados.");const list=r.warehouses.filter(w=>w.active===true);setWarehouses(list);setStorage(list.find(w=>w.is_default===true)?.id??(list.length===1?list[0].id:""))}).catch(e=>{if(live){setCatalogError(true);setError("Não foi possível consultar os almoxarifados do projeto "+project+": "+errorText(e))}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[project,reload]);
  const close=()=>{if(!lock.current)onClose()};
  const reset=()=>{setValues({});setConfirm(false);operation.current=null};
@@ -52,7 +53,9 @@ export default function MovementDialog({app,project,onClose,onSaved}){
 export function MovementHistory({app,project,canClose,canMove,onSaved}){
  const [expanded,setExpanded]=useState(false),[target,setTarget]=useState(null),[warehouses,setWarehouses]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const lock=useRef(false),operation=useRef(null);
- const moves=app.input_movimentations||[],rows=[...(app.inputs||[]),...(app.farm_removed_inputs||[])];
+ const allRows=[...(app.inputs||[]),...(app.farm_removed_inputs||[])];
+ const operationalIds=new Set(allRows.filter(isOperation).map(r=>r.input.id));
+ const moves=(app.input_movimentations||[]).filter(m=>!operationalIds.has(m.input_id)),rows=allRows.filter(r=>!isOperation(r));
  const hasMoves=moves.length>0;
  useEffect(()=>{if(!hasMoves||!expanded)return;let live=true;loadWarehouses(project).then(r=>{if(live)setWarehouses(r.warehouses||[])}).catch(()=>{});return()=>{live=false}},[project,hasMoves,expanded]);
  const area=(app.plantations||[]).reduce((s,r)=>s+Number(r.applied_area||0),0);
