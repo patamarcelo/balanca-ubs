@@ -22,3 +22,5 @@ export const selectDjangoToken = (state) => state.user.token;
 
 export const selectCanClassifyUser = (state) =>
 	state.user.canClassify;
+
+export const selectCanAccessFarmApplicacoes = (state) => state.user.canAccessFarmApplicacoes === true;
