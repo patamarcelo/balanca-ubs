@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { ThemeProvider, createTheme, Box, Typography, TextField, Button, Alert, Paper, Stack, CssBaseline } from "@mui/material";
 import { authUser, signOutUser, triggerResetEmail } from "../../utils/firebase/firebase";
-import { farmRequest } from "../../services/farmApplicacoesApi";
+import { cachedFarmRequest, peekFarm, writeFarm, invalidateFarm } from "../../store/farmApplicacoes/cache";
 import logo from "../../utils/assets/icons/farm_applicacoes.png";
 
 import Workspace from "./Workspace";
@@ -15,18 +15,19 @@ export default function FarmApplicacoesApp({session}){
  const [access,setAccess]=useState(null),[project,setProject]=useState(null),[apps,setApps]=useState([]),[loading,setLoading]=useState(false),[listError,setListError]=useState("");
  useEffect(()=>{
   let live=true;requestGeneration.current++;activeProject.current=null;loadedProject.current=null;setAccess(null);setProject(null);setApps([]);setError("");
-  if(session.ready&&session.user&&!session.error) farmRequest("projects/").then(v=>{if(live){setAccess(v);activeProject.current=v.projects[0]?.id??null;setLoading(activeProject.current!==null);setProject(activeProject.current)}}).catch(e=>{if(live)setError(e.response?.data?.detail||"Não foi possível validar o acesso.")});
+  if(session.ready&&session.user&&!session.error) cachedFarmRequest("projects/",{force:true}).then(v=>{if(live){setAccess(v);activeProject.current=v.projects[0]?.id??null;setLoading(activeProject.current!==null);setProject(activeProject.current)}}).catch(e=>{if(live)setError(e.response?.data?.detail||"Não foi possível validar o acesso.")});
   return ()=>{live=false};
  },[session.ready,session.user,session.error]);
  useEffect(()=>{
   let live=true;const generation=++requestGeneration.current;setListError("");
-  if(loadedProject.current!==project){setApps([]);loadedProject.current=project;}
-  if(project!==null&&access){setLoading(true);farmRequest("projects/"+project+"/applications/").then(v=>{if(live&&generation===requestGeneration.current){setApps(v.applications||[])}}).catch(e=>{if(live&&generation===requestGeneration.current)setListError(e.response?.data?.detail||"Não foi possível consultar aplicações.")}).finally(()=>{if(live&&generation===requestGeneration.current)setLoading(false)})}else setLoading(false);
+  const path="projects/"+project+"/applications/";const cached=project!==null?peekFarm(path):null;
+  if(loadedProject.current!==project){setApps(cached?.applications||[]);loadedProject.current=project;}
+  if(project!==null&&access){setLoading(!cached);cachedFarmRequest(path,{force:refresh!==0}).then(v=>{if(live&&generation===requestGeneration.current){setApps(v.applications||[])}}).catch(e=>{if(live&&generation===requestGeneration.current)setListError(e.response?.data?.detail||"Não foi possível consultar aplicações.")}).finally(()=>{if(live&&generation===requestGeneration.current)setLoading(false)})}else setLoading(false);
   return ()=>{live=false};
  },[project,access,refresh]);
- const chooseProject=useCallback(id=>{if(activeProject.current===id)return;activeProject.current=id;requestGeneration.current++;setApps([]);setLoading(true);setProject(id)},[]);
- const updateApplication=useCallback((projectId,application)=>{if(activeProject.current!==projectId)return;if(!application){setRefresh(n=>n+1);return;}requestGeneration.current++;setLoading(false);setListError("");setApps(previous=>previous.map(a=>a.id===application.id?application:a))},[]);
- const deleteApplication=useCallback((projectId,id)=>{if(activeProject.current!==projectId)return;requestGeneration.current++;setLoading(false);setListError("");setApps(previous=>previous.filter(a=>a.id!==id))},[]);
+ const chooseProject=useCallback(id=>{if(activeProject.current===id)return;activeProject.current=id;requestGeneration.current++;const cached=peekFarm("projects/"+id+"/applications/");setApps(cached?.applications||[]);setLoading(!cached);setProject(id)},[]);
+ const updateApplication=useCallback((projectId,application)=>{if(activeProject.current!==projectId)return;if(!application){setRefresh(n=>n+1);return;}requestGeneration.current++;setLoading(false);setListError("");const path="projects/"+projectId+"/applications/";const cached=peekFarm(path);if(cached)writeFarm(path,{...cached,applications:(cached.applications||[]).map(a=>a.id===application.id?application:a)});else invalidateFarm(path);invalidateFarm("projects/"+projectId+"/warehouses/");invalidateFarm("projects/"+projectId+"/applications/"+application.id+"/map/");setApps(previous=>previous.map(a=>a.id===application.id?application:a))},[]);
+ const deleteApplication=useCallback((projectId,id)=>{if(activeProject.current!==projectId)return;requestGeneration.current++;setLoading(false);setListError("");const path="projects/"+projectId+"/applications/";const cached=peekFarm(path);if(cached)writeFarm(path,{...cached,applications:(cached.applications||[]).filter(a=>a.id!==id)});else invalidateFarm(path);invalidateFarm("projects/"+projectId+"/applications/"+id+"/");setApps(previous=>previous.filter(a=>a.id!==id))},[]);
  const login=async e=>{e.preventDefault();setBusy(true);setError("");try{await authUser(email.trim(),password);setPassword("")}catch{setError("Não foi possível entrar. Confira suas credenciais.")}finally{setBusy(false)}};
  const reset=async()=>{setMessage("");setError("");if(!email.trim()){setError("Informe seu e-mail.");return}try{await triggerResetEmail(email.trim());setMessage("Se a conta existir, confira seu e-mail.")}catch{setError("Não foi possível solicitar a recuperação.")}};
  const preparing=!session.ready||(!session.error&&!!session.user&&!access&&!error);
