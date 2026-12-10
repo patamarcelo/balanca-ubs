@@ -1,3 +1,4 @@
+import { formatUnit, formatQuantityUnit } from "./units";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, Snackbar, ButtonBase, Skeleton } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
@@ -14,8 +15,8 @@ import {cachedFarmRequest,peekFarm,PRODUCT_CATALOG_PATH} from "../../store/farmA
 const fmt=n=>Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const parse=v=>{const s=String(v??"").trim();return /^\d+(?:[,.]\d{1,6})?$/.test(s)?Number(s.replace(",",".")):NaN};
 const decimalText=n=>Number.isFinite(n)?n.toLocaleString("pt-BR",{useGrouping:false,maximumFractionDigits:6}):"";
-const quantityUnit=v=>({l_ha:"L",kg_ha:"kg",un_ha:"un"}[v]||"");
-const unit=v=>({l_ha:"L/ha",kg_ha:"kg/ha",un_ha:"un/ha"}[v]||v);
+const quantityUnit=formatQuantityUnit;
+const unit=formatUnit;
 const errorText=e=>{const d=e.response?.data?.detail;return Array.isArray(d)?d.join(" "):typeof d==="string"?d:"Não foi possível concluir a operação."};
 const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const tableSx={"&& .MuiTableCell-root":{padding:"9px 12px !important",border:0,borderBottom:"1px solid #e4ebf3 !important",color:"#24384d !important",fontSize:13},"&& .MuiTableCell-head":{backgroundColor:"#eaf0f7 !important",fontWeight:700,whiteSpace:"nowrap"},"&& .MuiTableBody-root .MuiTableRow-root":{backgroundColor:"#fff !important",color:"#24384d !important"},"&& .MuiTableBody-root .MuiTableRow-root .MuiTableCell-root":{backgroundColor:"#fff !important",backgroundImage:"none !important",color:"#24384d !important"},"&& .MuiTableBody-root .MuiTableRow-root:hover":{backgroundColor:"#f0f5fa !important",color:"#24384d !important"},"&& .MuiTableBody-root .MuiTableRow-root:hover .MuiTableCell-root":{backgroundColor:"#f0f5fa !important",color:"#24384d !important"}};
