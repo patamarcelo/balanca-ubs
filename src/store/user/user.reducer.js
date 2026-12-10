@@ -19,12 +19,13 @@ export const INITIAL_STATE = {
 	isVendas: false,
 	isDefensivos: false,
 	canClassify: false,
+	canAccessFarmApplicacoes: false,
 };
 
 export const userReducer = (state = INITIAL_STATE, action = {}) => {
 	// process.env.NODE_ENV !== "production" && console.log("dispatch");
 	// process.env.NODE_ENV !== "production" && console.log(action);
-	const { type, payload } = action;
+	const { type, payload, claims } = action;
 	switch (type) {
 		case USER_ACTIONS_TYPES.SET_CURRENT_USER:
 			const isAdminUser = setIsAdminUserReducer(payload);
@@ -44,6 +45,7 @@ export const userReducer = (state = INITIAL_STATE, action = {}) => {
 				isVendas: isVendas,
 				isDefensivos: isDefensivos,
 				canClassify,
+				canAccessFarmApplicacoes: !!payload && (claims ? claims.canAccessFarmApplicacoes === true && claims.isActive !== false : state.currentUser?.uid === payload.uid && state.canAccessFarmApplicacoes === true),
 			};
 		case USER_ACTIONS_TYPES.SET_AUTH_USER:
 			return {
@@ -56,9 +58,7 @@ export const userReducer = (state = INITIAL_STATE, action = {}) => {
 				isAdmin: payload
 			};
 		case USER_ACTIONS_TYPES.LOG_OFF_USER:
-			return {
-				state: INITIAL_STATE
-			};
+			return INITIAL_STATE;
 		default:
 			return state;
 	}
