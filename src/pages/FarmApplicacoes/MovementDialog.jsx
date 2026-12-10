@@ -25,7 +25,7 @@ function loadWarehouses(project){
  }
  return warehouseRequests.get(project);
 }
-const errorText=e=>String(e.response?.data?.detail||e.message||"Não foi possível concluir a operação.");
+const errorText=e=>{const d=e.response?.data;if(typeof d==="string"&&!d.startsWith("<"))return d;if(Array.isArray(d))return d.join(" ");if(d?.detail)return String(d.detail);if(d&&typeof d==="object")return Object.values(d).flat().join(" ")||"Não foi possível concluir a operação.";return e.message||"Não foi possível concluir a operação."};
 
 export default function MovementDialog({app,project,onClose,onSaved}){
  const [warehouses,setWarehouses]=useState([]),[storage,setStorage]=useState(""),[kind,setKind]=useState("removed"),[values,setValues]=useState({}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[confirm,setConfirm]=useState(false),[catalogError,setCatalogError]=useState(false),[reload,setReload]=useState(0);
