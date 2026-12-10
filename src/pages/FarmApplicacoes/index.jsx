@@ -5,16 +5,18 @@ import { farmRequest } from "../../services/farmApplicacoesApi";
 import logo from "../../utils/assets/icons/farm_applicacoes.png";
 
 import Workspace from "./Workspace";
+import StockPanel from "./StockPanel";
 import WorkspaceSkeleton from "./WorkspaceSkeleton";
 
 const theme=createTheme({palette:{mode:"light",primary:{main:"#245783"},background:{default:"#f5f7fa",paper:"#fff"},text:{primary:"#172b42",secondary:"#64748b"}},shape:{borderRadius:4},components:{MuiPaper:{styleOverrides:{rounded:{borderRadius:6}}},MuiButton:{styleOverrides:{root:{borderRadius:4,boxShadow:"none"}}},MuiOutlinedInput:{styleOverrides:{root:{borderRadius:4}}}},typography:{fontFamily:"Inter, system-ui, sans-serif",button:{textTransform:"none",fontWeight:600}}});
 export default function FarmApplicacoesApp({session}){
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const [refresh,setRefresh]=useState(0);
+ const [stockView,setStockView]=useState(false);
  const requestGeneration=useRef(0), activeProject=useRef(null), loadedProject=useRef(null);
  const [access,setAccess]=useState(null),[project,setProject]=useState(null),[apps,setApps]=useState([]),[loading,setLoading]=useState(false),[listError,setListError]=useState("");
  useEffect(()=>{
-  let live=true;requestGeneration.current++;activeProject.current=null;loadedProject.current=null;setAccess(null);setProject(null);setApps([]);setError("");
+  let live=true;requestGeneration.current++;activeProject.current=null;loadedProject.current=null;setAccess(null);setStockView(false);setProject(null);setApps([]);setError("");
   if(session.ready&&session.user&&!session.error) farmRequest("projects/").then(v=>{if(live){setAccess(v);activeProject.current=v.projects[0]?.id??null;setLoading(activeProject.current!==null);setProject(activeProject.current)}}).catch(e=>{if(live)setError(e.response?.data?.detail||"Não foi possível validar o acesso.")});
   return ()=>{live=false};
  },[session.ready,session.user,session.error]);
@@ -36,6 +38,6 @@ export default function FarmApplicacoesApp({session}){
  {preparing?<WorkspaceSkeleton/>:center?<Box sx={{minHeight:"100dvh",display:"grid",placeItems:"center",p:2}}><Paper elevation={0} sx={{p:{xs:3,sm:4},width:"100%",maxWidth:420,border:"1px solid #e2e8f0"}}><Stack spacing={2.5}>{brand}
  {session.error?<><Alert severity="error">Não foi possível validar a sessão.</Alert><Button onClick={signOutUser}>Sair</Button></>:!session.user?<Box component="form" onSubmit={login}><Stack spacing={2}><Typography variant="h5" fontWeight={700}>Acesse sua conta</Typography>{error&&<Alert severity="error">{error}</Alert>}{message&&<Alert severity="info">{message}</Alert>}<TextField label="E-mail" type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/><TextField label="Senha" type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><Button type="submit" variant="contained" disabled={busy}>Entrar</Button><Button onClick={reset}>Esqueci minha senha</Button></Stack></Box>:error?<><Alert severity="warning">{error}</Alert><Button onClick={signOutUser}>Sair</Button></>:null}
  <Typography variant="caption" color="text.secondary">Acesso exclusivo para usuários autorizados.</Typography></Stack></Paper></Box>:
- <Workspace access={access} project={project} setProject={chooseProject} onApplicationUpdated={updateApplication} onApplicationDeleted={deleteApplication} apps={apps} loading={loading} listError={listError} onRefresh={()=>setRefresh(n=>n+1)} session={session} />}
+ stockView&&access.permissions?.canManageFarmStock&&project!==null?<StockPanel key={project} project={project} onBack={()=>setStockView(false)}/>:<Workspace onOpenStock={()=>setStockView(true)} access={access} project={project} setProject={chooseProject} onApplicationUpdated={updateApplication} onApplicationDeleted={deleteApplication} apps={apps} loading={loading} listError={listError} onRefresh={()=>setRefresh(n=>n+1)} session={session} />}
  </Box></ThemeProvider>
 }
