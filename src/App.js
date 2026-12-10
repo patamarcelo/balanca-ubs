@@ -42,7 +42,7 @@ function App() {
 				if (!active || id !== generation) return;
 				const only = claims.farmApplicacoesOnly === true;
 				setSession({ready:true,user:nextUser,only,error:false});
-				dispatch(setUser(only ? null : nextUser));
+				dispatch(setUser(only ? null : nextUser, claims));
 			} catch {
 				if (active && id === generation) setSession({ready:true,user:nextUser,only:false,error:true});
 			}
