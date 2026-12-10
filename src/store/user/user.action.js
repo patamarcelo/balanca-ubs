@@ -88,8 +88,8 @@ export const setToken = (user) => {
 	return token;
 };
 
-export const setUser = (user) => {
-	return createAction(USER_ACTIONS_TYPES.SET_CURRENT_USER, user);
+export const setUser = (user, claims) => {
+	return {...createAction(USER_ACTIONS_TYPES.SET_CURRENT_USER, user), claims};
 };
 
 export const setIsAuthUser = (boolean) => {
