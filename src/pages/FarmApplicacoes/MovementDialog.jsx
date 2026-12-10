@@ -6,6 +6,7 @@ import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import DoneAllIcon from "@mui/icons-material/DoneAll";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { farmRequest } from "../../services/farmApplicacoesApi";
+import {cachedFarmRequest} from "../../store/farmApplicacoes/cache";
 
 export const isOperation=row=>String(row?.input?.input_type_name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase()==="operacao";
 const fmt=n=>Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:6});
@@ -17,21 +18,14 @@ const tableSx={"&& .MuiTableCell-root":{padding:"6px 10px !important",border:"0 
 const compactField={width:118,"& .MuiOutlinedInput-root":{height:32,borderRadius:"4px",bgcolor:"#fff",fontSize:12},"& .MuiOutlinedInput-input":{py:0,px:1,textAlign:"right",fontVariantNumeric:"tabular-nums"}};
 const selectSx={"& .MuiOutlinedInput-root":{height:38,borderRadius:"4px",bgcolor:"#fff",fontSize:13},"& .MuiInputLabel-root":{fontSize:13}};
 const menuProps={PaperProps:{sx:{"&& .MuiMenuItem-root":{fontSize:13,color:"#24384d",backgroundColor:"#fff !important"},"&& .MuiMenuItem-root:hover":{backgroundColor:"#edf3fa !important",color:"#24384d !important"},"&& .MuiMenuItem-root.Mui-selected":{backgroundColor:"#e4eef8 !important",color:"#24384d !important"}}}};
-const warehouseRequests=new Map();
-function loadWarehouses(project){
- if(!warehouseRequests.has(project)){
-  const request=farmRequest("projects/"+project+"/warehouses/").finally(()=>warehouseRequests.delete(project));
-  warehouseRequests.set(project,request);
- }
- return warehouseRequests.get(project);
-}
+const loadWarehouses=(project,force=false)=>cachedFarmRequest("projects/"+project+"/warehouses/",{force});
 const errorText=e=>{const d=e.response?.data;if(typeof d==="string"&&!d.startsWith("<"))return d;if(Array.isArray(d))return d.join(" ");if(d?.detail)return String(d.detail);if(d&&typeof d==="object")return Object.values(d).flat().join(" ")||"Não foi possível concluir a operação.";return e.message||"Não foi possível concluir a operação."};
 
 export default function MovementDialog({app,project,onClose,onSaved}){
  const [warehouses,setWarehouses]=useState([]),[storage,setStorage]=useState(""),[kind,setKind]=useState("removed"),[values,setValues]=useState({}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[confirm,setConfirm]=useState(false),[catalogError,setCatalogError]=useState(false),[reload,setReload]=useState(0);
  const lock=useRef(false),operation=useRef(null);
  const rows=(kind==="removed"?(app.inputs||[]):[...(app.inputs||[]),...(app.farm_removed_inputs||[])]).filter(r=>!isOperation(r));
- useEffect(()=>{let live=true;setLoading(true);setCatalogError(false);setError("");setStorage("");setWarehouses([]);loadWarehouses(project).then(r=>{if(!live)return;if(!Array.isArray(r?.warehouses))throw new Error("Resposta inválida ao consultar almoxarifados.");const list=r.warehouses.filter(w=>w.active===true);setWarehouses(list);setStorage(list.find(w=>w.is_default===true)?.id??(list.length===1?list[0].id:""))}).catch(e=>{if(live){setCatalogError(true);setError("Não foi possível consultar os almoxarifados do projeto "+project+": "+errorText(e))}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[project,reload]);
+ useEffect(()=>{let live=true;setLoading(true);setCatalogError(false);setError("");setStorage("");setWarehouses([]);loadWarehouses(project,reload>0).then(r=>{if(!live)return;if(!Array.isArray(r?.warehouses))throw new Error("Resposta inválida ao consultar almoxarifados.");const list=r.warehouses.filter(w=>w.active===true);setWarehouses(list);setStorage(list.find(w=>w.is_default===true)?.id??(list.length===1?list[0].id:""))}).catch(e=>{if(live){setCatalogError(true);setError("Não foi possível consultar os almoxarifados do projeto "+project+": "+errorText(e))}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[project,reload]);
  const close=()=>{if(!lock.current)onClose()};
  const reset=()=>{setValues({});setConfirm(false);operation.current=null};
  const selected=rows.filter(r=>String(values[r.input.id]??"").trim()!=="");
