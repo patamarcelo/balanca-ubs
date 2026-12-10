@@ -40,6 +40,7 @@ export default function FarmPermissions({uid, open, isAdmin}) {
  const labels={
   canAccessFarmApplicacoes:["Acessar e consultar aplicações","Libera a entrada na central."],
   canExecuteFarmApplicacoes:["Registrar progressões","Permite registrar o avanço da aplicação."],
+  canMoveFarmInputs:["Movimentar insumos","Permite registrar retiradas e devoluções nos almoxarifados do projeto."],
   canEditFarmApplicacoes:["Editar aplicações","Permite alterar talhões, insumos e progressões conforme as regras atuais."],
   canCloseFarmApplicacoes:["Encerrar aplicações","Permite encerrar e reabrir aplicações."],
   farmApplicacoesOnly:["Acesso exclusivo ao FarmApplicacoes","Oculta e bloqueia a interface do sistema geral."]

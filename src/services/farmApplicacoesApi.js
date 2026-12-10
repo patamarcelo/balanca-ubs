@@ -4,6 +4,7 @@ import djangoApi from "../utils/axios/axios.utils";
 export const FARM_CLAIMS = [
  ["canAccessFarmApplicacoes","Acessar central"],
  ["canExecuteFarmApplicacoes","Registrar progressões"],
+ ["canMoveFarmInputs","Movimentar insumos"],
  ["canEditFarmApplicacoes","Editar aplicações"],
  ["canCloseFarmApplicacoes","Encerrar aplicações"],
  ["farmApplicacoesOnly","Acesso exclusivo ao FarmApplicacoes"],
