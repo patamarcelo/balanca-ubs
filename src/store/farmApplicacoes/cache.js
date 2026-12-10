@@ -53,7 +53,7 @@ export function peekFarm(path){
 function ttl(path){
  if(path==="projects/")return 0;
  if(path.endsWith("/warehouses/"))return 600000;
- if(path.endsWith("/stock/catalog/"))return 900000;
+ if(path==="catalog/products/"||path.endsWith("/stock/catalog/"))return 900000;
  if(path.endsWith("/stock/"))return 30000;
  if(path.endsWith("/applications/"))return 60000;
  if(path.endsWith("/map/"))return 900000;
@@ -95,3 +95,6 @@ export function staleProjectStock(project){
  for(const path of inflight.keys())if(path.startsWith(key)&&path.endsWith("/stock/"))inflight.delete(path);
  boundStore.dispatch({type:"farmCache/staleStock",uid:owner,key});
 }
+
+export const PRODUCT_CATALOG_PATH="catalog/products/";
+export const stockProducts=rows=>(rows||[]).filter(p=>p.category_code!=="operacao").map(p=>({...p,unit:p.stock_unit}));
