@@ -47,7 +47,7 @@ const fmt=n=>number(n).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFr
 const date=v=>{const m=String(v||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]:(v||"—")};
 const status=a=>({sought:["Aberta","#e1f3e8","#236b40"],active:["Em execução","#fff2d9","#946314"],finalized:["Encerrada","#e8edf2","#46586c"],closed:["Encerrada","#e8edf2","#46586c"],canceled:["Cancelada","#fae8e7","#a34238"],cancelled:["Cancelada","#fae8e7","#a34238"]}[a.status]||[a.status||"Sem status","#edf0ef","#53645c"]);
 const totals=a=>{const rows=a?.plantations||[];const total=rows.reduce((s,r)=>s+number(r.sought_area),0),done=rows.reduce((s,r)=>s+number(r.applied_area),0);return {total,done,remaining:Math.max(0,total-done),pct:total>0?Math.max(0,done/total*100):0}};
-const percent=n=>number(n).toLocaleString("pt-BR",{maximumFractionDigits:1})+"%";
+const percent=n=>number(n).toLocaleString("pt-BR",{minimumFractionDigits:0,maximumFractionDigits:0})+"%";
 const unit=formatUnit;
 const quantity=n=>n==null?"—":number(n).toLocaleString("pt-BR",{maximumFractionDigits:6});
 const dose=n=>n==null?"—":number(n).toLocaleString("pt-BR",{minimumFractionDigits:4,maximumFractionDigits:4});
