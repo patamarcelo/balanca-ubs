@@ -21,7 +21,6 @@ import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
 import { faMapLocationDot } from "@fortawesome/free-solid-svg-icons";
 import { faTractor } from "@fortawesome/free-solid-svg-icons";
 import farmLogo from "../../utils/assets/icons/farm_applicacoes.png";
-import { getAuth } from "firebase/auth";
 
 import { useNavigate } from "react-router-dom";
 
@@ -31,9 +30,9 @@ import {
 	selectIsDefensivosUser,
 	selectIsAdminUser,
 	selectCanClassifyUser,
+	selectCanAccessFarmApplicacoes,
 } from "../../store/user/user.selector";
 
-import { useEffect, useState } from "react";
 
 export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 	const isDefensivosUser = useSelector(selectIsDefensivosUser);
@@ -47,20 +46,7 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 
 	const unidadeOpUser = useSelector(selectUnidadeOpUser);
 	const canClassifyUser = useSelector(selectCanClassifyUser);
-	const [filteredArr, setFilteredArr] = useState([]);
-	const [canAccessFarm, setCanAccessFarm] = useState(false);
-
-	useEffect(() => {
-		let active = true;
-		setCanAccessFarm(false);
-		if (isdrawerOpen) {
-			const user = getAuth().currentUser;
-			if (user) user.getIdTokenResult(true).then(({ claims }) => {
-				if (active) setCanAccessFarm(claims.canAccessFarmApplicacoes === true && claims.isActive !== false);
-			}).catch(() => { if (active) setCanAccessFarm(false); });
-		}
-		return () => { active = false; };
-	}, [isdrawerOpen]);
+	const canAccessFarm = useSelector(selectCanAccessFarmApplicacoes);
 
 	const NAVIGATION = [
 		{
@@ -136,16 +122,7 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 	];
 
 
-	useEffect(() => {
-		const newArr = NAVIGATION.filter((data) => data.permission === true);
-		setFilteredArr(newArr);
-	}, [
-		unidadeOpUser,
-		isDefensivosUser,
-		isAdminUser,
-		canClassifyUser,
-		canAccessFarm,
-	]);
+	const filteredArr = NAVIGATION.filter(data => data.permission === true);
 
 	const list = (anchor) => (
 		<Box
