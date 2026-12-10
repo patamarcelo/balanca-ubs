@@ -9,6 +9,7 @@ import DeleteIcon from "@mui/icons-material/DeleteOutline";
 import InputCategory from "./InputCategory";
 import CultureIcon from "./CultureIcon";
 import { farmRequest } from "../../services/farmApplicacoesApi";
+import {cachedFarmRequest,peekFarm,PRODUCT_CATALOG_PATH} from "../../store/farmApplicacoes/cache";
 
 const fmt=n=>Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const parse=v=>{const s=String(v??"").trim();return /^\d+(?:[,.]\d{1,6})?$/.test(s)?Number(s.replace(",",".")):NaN};
@@ -22,7 +23,7 @@ const compactField={width:"100%","& .MuiOutlinedInput-root":{height:32,borderRad
 const recipeTableSx={...tableSx,tableLayout:"fixed",minWidth:800,"&& .MuiTableCell-root":{...tableSx["&& .MuiTableCell-root"],padding:"6px 10px !important",fontSize:12,verticalAlign:"middle"},"&& .MuiTableCell-head":{...tableSx["&& .MuiTableCell-head"],fontSize:11}};
 export default function MaintenanceDialog({kind,app,project,onClose,onSaved}){
  const plots=kind==="plantations", base="projects/"+project+"/applications/"+app.id+"/";
- const [query,setQuery]=useState(""),[catalog,setCatalog]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const [query,setQuery]=useState(""),[catalog,setCatalog]=useState(()=>plots?[]:peekFarm(PRODUCT_CATALOG_PATH)?.products||[]),[loading,setLoading]=useState(()=>plots||!peekFarm(PRODUCT_CATALOG_PATH)),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [catalogError,setCatalogError]=useState(false);
  const [removed,setRemoved]=useState([]),[added,setAdded]=useState({});
  const [inputs,setInputs]=useState(()=>(app.inputs||[]).map(r=>({row_id:r.id,identity:r.input?.id,name:r.input?.name,category:r.input?.input_type_name,unit:r.sought_dosage_unit,applied:Number(r.farm_estimated_applied??r.applied??0),dose:String(r.sought_dosage_value??"").replace(".",",")})));
@@ -31,7 +32,7 @@ export default function MaintenanceDialog({kind,app,project,onClose,onSaved}){
  const notify=message=>setToast({message,key:Date.now()});
  const locked=new Set((app.progresses||[]).flatMap(p=>(p.plantations||[]).map(r=>r.id)));
  const hasExecution=!plots&&((app.progresses||[]).length>0||(app.input_movimentations||[]).length>0||(app.plantations||[]).some(r=>Number(r.applied_area)>0)||(app.inputs||[]).some(r=>Number(r.applied)>0||Number(r.consumed)>0));
- useEffect(()=>{let live=true;setLoading(true);setCatalogError(false);setError("");farmRequest(base+"catalog/"+kind+"/").then(v=>{if(live)setCatalog(v[kind]||[])}).catch(e=>{if(live){setCatalog([]);setCatalogError(true);setError(errorText(e))}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[base,kind]);
+ useEffect(()=>{let live=true;const cached=!plots?peekFarm(PRODUCT_CATALOG_PATH):null;setLoading(!cached);setCatalogError(false);setError("");if(cached)setCatalog(cached.products||[]);const request=plots?farmRequest(base+"catalog/"+kind+"/"):cachedFarmRequest(PRODUCT_CATALOG_PATH);request.then(v=>{if(live)setCatalog((plots?v[kind]:v.products)||[])}).catch(e=>{if(live){if(!cached){setCatalog([]);setCatalogError(true)}setError(errorText(e))}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[base,kind,plots]);
  const edit=fn=>{op.current=null;fn()};
  const current=app.plantations||[];
  const existing=current.map(r=>({row_id:r.id,name:r.plantation?.name,culture:r.plantation?.culture_name||r.plantation?.planned_culture_name,area:r.sought_area,locked:locked.has(r.id)||Number(r.applied_area)>0}));

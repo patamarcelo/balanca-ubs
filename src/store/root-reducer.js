@@ -7,6 +7,8 @@ import { programaReducer } from "./programas/programa.reducer";
 import { taskMonitorReducer } from "./tasks/tasks-monitor.reducer";
 import { uiReducer } from './ui/ui.reducer';
 
+import { farmApplicacoesReducer } from "./farmApplicacoes/cache";
+
 export const rootReducer = combineReducers({
 	user: userReducer,
 	truckLoads: TruckReport,
@@ -14,4 +16,5 @@ export const rootReducer = combineReducers({
 	programa: programaReducer,
 	taskMonitor: taskMonitorReducer,
 	ui: uiReducer,
+	farmApplicacoes: farmApplicacoesReducer,
 });
