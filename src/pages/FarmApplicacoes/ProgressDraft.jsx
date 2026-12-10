@@ -26,7 +26,7 @@ export default function ProgressDraft({app,project,onClose,onSaved}){
  const [date,setDate]=useState(today);
  const [note,setNote]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
- const op=useRef(null);
+ const op=useRef(null),lock=useRef(false);
  const validValue=r=>{const n=parse(areas[r.id]);return Number.isFinite(n)&&n>=0&&n<=remaining(r)};
  const selected=rows.filter(r=>validValue(r)&&parse(areas[r.id])>0);
  const total=selected.reduce((s,r)=>s+parse(areas[r.id]),0);
@@ -38,8 +38,8 @@ export default function ProgressDraft({app,project,onClose,onSaved}){
  const clear=r=>change(r.id,"0,00");
  const fillAll=()=>{op.current=null;setAreas(Object.fromEntries(rows.map(r=>[r.id,inputValue(remaining(r))])));};
  const clearAll=()=>{op.current=null;setAreas(Object.fromEntries(rows.map(r=>[r.id,"0,00"])))};
- const save=async()=>{if(busy||invalid||!total||!date)return;setBusy(true);setError("");try{if(!op.current)op.current=crypto.randomUUID();const result=await farmRequest("projects/"+project+"/applications/"+app.id+"/actions/","POST",{action:"progress",operation_id:op.current,version:app.updated_at,date,observations:note,plantations:selected.map(r=>({id:r.id,applied_area:parse(areas[r.id])/100}))});onSaved(result.application)}catch(e){setError(e.response?.data?.detail||"Não foi possível registrar a progressão.")}finally{setBusy(false)}};
- return <Dialog open onClose={()=>{if(!busy)onClose()}} maxWidth="lg" fullWidth fullScreen={fullScreen} PaperProps={{sx:{borderRadius:fullScreen?0:"6px",overflow:"hidden"}}}>
+ const save=async()=>{if(lock.current||invalid||!total||!date)return;lock.current=true;setBusy(true);setError("");try{if(!op.current)op.current=crypto.randomUUID();const result=await farmRequest("projects/"+project+"/applications/"+app.id+"/actions/","POST",{action:"progress",operation_id:op.current,version:app.updated_at,date,observations:note,plantations:selected.map(r=>({id:r.id,applied_area:parse(areas[r.id])/100}))});onSaved(result.application)}catch(e){setError(e.response?.data?.detail||"Não foi possível registrar a progressão.")}finally{lock.current=false;setBusy(false)}};
+ return <Dialog open onClose={()=>{if(!lock.current)onClose()}} disableEscapeKeyDown={busy} maxWidth="lg" fullWidth fullScreen={fullScreen} PaperProps={{sx:{borderRadius:fullScreen?0:"6px",overflow:"hidden"}}}>
   <DialogTitle sx={{bgcolor:"#142c48",color:"#fff",py:1.6,px:2.5}}>
    <Stack direction="row" alignItems="center" justifyContent="space-between"><Box><Typography fontWeight={750} fontSize={19}>Nova progressão na {app.code}</Typography><Typography variant="caption" sx={{color:"#c3d3e4"}}>Registro de áreas aplicadas</Typography></Box><IconButton aria-label="Fechar progressão" disabled={busy} onClick={onClose} sx={{color:"#fff"}}><CloseIcon/></IconButton></Stack>
   </DialogTitle>
@@ -53,7 +53,7 @@ export default function ProgressDraft({app,project,onClose,onSaved}){
     <Box sx={{border:"1px solid #dce4ed",borderRadius:"6px",bgcolor:"#fff",overflow:"hidden"}}>
      <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{sm:"center"}} spacing={1} sx={{p:1.5}}>
       <Stack direction="row" alignItems="center" spacing={1}><LayersIcon sx={{color:"#245783"}}/><Typography fontWeight={700}>Talhões ({rows.length})</Typography><Typography variant="caption" color="text.secondary">{pending} com saldo</Typography></Stack>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap><Button size="small" variant="outlined" color="error" startIcon={<CloseIcon/>} onClick={clearAll} disabled={busy||!pending}>Limpar</Button><Button size="small" variant="contained" startIcon={<DoneAllIcon/>} onClick={fillAll} disabled={!pending}>Selecionar todos</Button></Stack>
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap><Button size="small" variant="outlined" color="error" startIcon={<CloseIcon/>} onClick={clearAll} disabled={busy||!pending}>Limpar</Button><Button size="small" variant="contained" startIcon={<DoneAllIcon/>} onClick={fillAll} disabled={busy||!pending}>Selecionar todos</Button></Stack>
      </Stack>
      <Divider/>
      <TableContainer sx={{maxHeight:440}}><Table stickyHeader size="small" aria-label="Áreas da nova progressão" sx={{...tableStyle,minWidth:760}}>
@@ -73,7 +73,7 @@ export default function ProgressDraft({app,project,onClose,onSaved}){
   </DialogContent>
   <DialogActions sx={{p:2,bgcolor:"#fff",display:"flex",flexWrap:"wrap",gap:1,justifyContent:"space-between"}}>
    <Box><Typography variant="caption" color="text.secondary">{selected.length} de {rows.length} talhões · saldo após progressão: {fmt(Math.max(0,balance-total))} ha</Typography><Typography fontSize={21} fontWeight={750} color="#245783">{fmt(total)} ha <Typography component="span" fontSize={12} color="text.secondary">nesta progressão</Typography></Typography></Box>
-   <Stack direction="row" spacing={1}><Button disabled={busy} onClick={onClose}>Cancelar</Button><Button disabled={busy||invalid||!total||!date} variant="contained" onClick={save} startIcon={busy?<CircularProgress size={16} color="inherit"/>:undefined}>Registrar progressão</Button></Stack>
+   <Stack direction="row" spacing={1}><Button disabled={busy} onClick={onClose}>Cancelar</Button><Button disabled={busy||invalid||!total||!date} variant="contained" onClick={save} startIcon={busy?<CircularProgress size={16} color="inherit"/>:undefined} aria-busy={busy}>{busy?"Registrando…":"Registrar progressão"}</Button></Stack>
   </DialogActions>
  </Dialog>
 }
