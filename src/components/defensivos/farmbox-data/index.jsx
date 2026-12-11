@@ -28,6 +28,7 @@ import {
 import {
 	setApp,
 	setAppFarmBox,
+	setProjectConfig,
 	setPluvi
 } from "../../../store/plantio/plantio.actions";
 
@@ -516,7 +517,25 @@ const FarmBoxPage = () => {
 	};
 
 
+	const loadProjectConfig = useCallback(async () => {
+		try {
+			const res = await djangoApi.get("opensts/project-config/", {
+				headers: { Authorization: `Token ${process.env.REACT_APP_DJANGO_TOKEN}` }
+			});
+			if (!Array.isArray(res.data)) throw new Error("Catálogo de projetos inválido");
+			dispatch(setProjectConfig(res.data));
+		} catch (error) {
+			dispatch(setProjectConfig(null));
+			console.error("Erro ao carregar configurações de projetos", error);
+		}
+	}, [dispatch]);
+
+	useEffect(() => {
+		loadProjectConfig();
+	}, [loadProjectConfig]);
+
 	const getTrueApi = async () => {
+		loadProjectConfig();
 		try {
 			setLoadinData(true);
 			await nodeServer

@@ -8,9 +8,10 @@ import { tokens } from '../../../../theme';
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { flushSync } from 'react-dom';
 import { useSelector } from 'react-redux';
-import { selectApp } from '../../../../store/plantio/plantio.selector';
+import { selectApp, selectProjectConfig } from '../../../../store/plantio/plantio.selector';
+import { getPreStDestination, normalizeText } from './project-config';
 
-import { generalDataArr, generalProjecs, generalTypesProds, generalProds, generalAppsGeneral, getInsumosList, farmDictCOde, armazemDictCode } from './helper';
+import { generalDataArr, generalProjecs, generalTypesProds, generalProds, generalAppsGeneral, getInsumosList } from './helper';
 
 import { applyComplementAreas, getComplementError, syncComplementObservation } from "./partial-area";
 
@@ -42,6 +43,7 @@ const ProdutosConsolidados = () => {
     const isAdminUser = useSelector(selectIsAdminUser);
 
     const openApp = useSelector(selectApp);
+    const projectConfig = useSelector(selectProjectConfig);
 
 
     const [onlyDates, setOnlyDates] = useState([]);
@@ -75,7 +77,30 @@ const ProdutosConsolidados = () => {
     const [stOpened, setStOpened] = useState(null);
     const [stId, setStId] = useState(null);
     const [isCapturing, setIsCapturing] = useState(false);
-    const [filteredData, setFilteredData] = useState([]);
+    const [requirements, setRequirements] = useState({ key: "", data: [], error: "", loading: false });
+    const selectedProjectsKey = JSON.stringify(selectedData?.Projeto || []);
+    const route = useMemo(() => getPreStDestination(projectConfig, JSON.parse(selectedProjectsKey)), [projectConfig, selectedProjectsKey]);
+    const routeKey = route.error ? "" : JSON.stringify([selectedProjectsKey, route.filial, route.armazem]);
+    const filteredData = requirements.key === routeKey ? requirements.data : [];
+    const requirementsReady = Boolean(routeKey && requirements.key === routeKey && !requirements.loading && !requirements.error);
+
+    useEffect(() => {
+        if (!routeKey) return;
+        let current = true;
+        setRequirements({ key: routeKey, data: [], error: "", loading: true });
+        const params = new URLSearchParams();
+        JSON.parse(selectedProjectsKey).forEach((name) => params.append("projeto", name));
+        djangoApi.get("opensts/open-requirements/", {
+            params,
+            headers: { Authorization: `Token ${process.env.REACT_APP_DJANGO_TOKEN}` },
+        }).then((res) => {
+            if (!Array.isArray(res.data)) throw new Error("Resposta inválida");
+            if (current) setRequirements({ key: routeKey, data: res.data, error: "", loading: false });
+        }).catch((err) => {
+            if (current) setRequirements({ key: routeKey, data: [], loading: false, error: err?.response?.data?.msg || "Não foi possível consultar as aplicações em aberto." });
+        });
+        return () => { current = false; };
+    }, [routeKey, selectedProjectsKey, openApp]);
 
 
     const [isLoadingBtn, setIsLoadingBtn] = useState(false);
@@ -96,7 +121,7 @@ const ProdutosConsolidados = () => {
         setStOpened(null)
         setStId(null)
         setObservations("")
-        setFilteredData([])
+        setRequirements({ key: "", data: [], error: "", loading: false })
     }
 
     const savePreStImageToFirebase = async ({ dataUrl, stNumber }) => {
@@ -254,7 +279,11 @@ const ProdutosConsolidados = () => {
             toast.error(complementError);
             return;
         }
-        const projetoSelecionado = selectedData?.Projeto?.[0];
+        if (route.error || !requirementsReady) {
+            toast.error(route.error || requirements.error || "Aguarde a consulta dos insumos em aberto.");
+            return;
+        }
+        const selectedProjects = selectedData?.Projeto || [];
         const dataSelecionada = selectedData?.Data?.[0];
         const apSelecionada = selectedData?.Ap?.[0];
         const tipoSelecionado = selectedData?.Tipo?.[0];
@@ -268,7 +297,7 @@ const ProdutosConsolidados = () => {
 
             const appLabel = `${farmName?.replace('Fazenda ', '')} - ${appCode} | ${appDate}`;
 
-            const matchProjeto = !projetoSelecionado || farmName === projetoSelecionado;
+            const matchProjeto = !selectedProjects.length || selectedProjects.includes(farmName);
             const matchData = !dataSelecionada || appDate === dataSelecionada;
             const matchAp = !apSelecionada || appLabel === apSelecionada;
 
@@ -319,11 +348,11 @@ const ProdutosConsolidados = () => {
 
         setObservations(observacaoFinal);
 
-        const getCode = farmDictCOde.find((data) => data.projeto === selectedData.Projeto[0]).code;
-        const getArmazenCode = armazemDictCode.find((data) => data.projeto === selectedData.Projeto[0]).code;
+        const getCode = route.filial;
+        const getArmazenCode = route.armazem;
         const dataToSend = {
             ...selectedData,
-            produtos: prodcutsToProtheus?.filter((prod) => prod.inputType !== "Operação"),
+            produtos: prodcutsToProtheus?.filter((prod) => normalizeText(prod.inputType) !== "operacao"),
             fazendaDestino: getCode,
             armazemDestino: getArmazenCode,
             observacao: observacaoFinal,
@@ -474,7 +503,7 @@ const ProdutosConsolidados = () => {
                                 variant="contained"
                                 color="success"
                                 onClick={handlerStProtheus}
-                                disabled={Boolean(stOpened || complementError || isCapturing)}
+                                disabled={Boolean(stOpened || complementError || isCapturing || !requirementsReady || !selectedData?.Ap?.length || !prodcutsToProtheus?.some((prod) => normalizeText(prod.inputType) !== 'operacao'))}
                                 loading={isLoadingBtn}
                             >Gerar St</LoadingButton>
                         </Box>
@@ -557,7 +586,7 @@ const ProdutosConsolidados = () => {
                                     marginBottom: '40px'
                                 }}
                             >
-                                <OpenApsAllprodsPage data={openApp} selectedData={selectedData} setFilteredData={setFilteredData} filteredData={filteredData} />
+                                <OpenApsAllprodsPage filteredData={filteredData} loading={Boolean(routeKey && !requirementsReady && !requirements.error)} error={route.error || requirements.error} />
                             </Box>
                         </>
                     }
