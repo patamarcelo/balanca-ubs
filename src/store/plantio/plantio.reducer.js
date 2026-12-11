@@ -8,6 +8,7 @@ const INITIAL_STATE = {
 	plantio: [],
 	plantioMapAll: [],
 	app: [],
+	projectConfig: null,
 	appFarmBox: [],
 	safraCiclo: savedSafra ? JSON.parse(savedSafra) : { safra: "2025/2026", ciclo: "3" },
 	pluvi: [],
@@ -25,6 +26,8 @@ export const plantioReducer = (state = INITIAL_STATE, action = {}) => {
 				...state,
 				plantio: payload
 			};
+		case PLANTIO_ACTIONS_TYPES.SET_PROJECT_CONFIG:
+			return { ...state, projectConfig: payload };
 		case PLANTIO_ACTIONS_TYPES.SET_APP:
 			return {
 				...state,

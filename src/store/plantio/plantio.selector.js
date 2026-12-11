@@ -1,6 +1,6 @@
 import { getNextDays } from "../../utils/format-suport/data-format";
 import { createSelector } from 'reselect';
-import { farmDictProject } from "../../components/defensivos/farmbox-data/produtos-consolidados/helper";
+import { resolveProject } from "../../components/defensivos/farmbox-data/produtos-consolidados/project-config";
 
 export function buildMovByInputId(input_movimentations = []) {
 	const byId = new Map();
@@ -423,8 +423,8 @@ export const createDict = (state) => {
 			};
 		});
 
-		const newName = farmDictProject.find((name) => name.projeto === farm)
-		const farmName = newName?.mainFarm || 'Outros'
+		const project = resolveProject(state.plantio.projectConfig, farm, data?.plantations?.[0]?.plantation?.farm?.id);
+		const farmName = project?.fazenda_nome || farm;
 
 		return {
 			fazenda: farm,
@@ -596,8 +596,8 @@ export const createDictFarmBox = (state) => {
         }
 
 		// console.log(progressos);
-		const newName = farmDictProject.find((name) => name.projeto === farm)
-		const farmName = newName?.mainFarm || 'Outros'
+		const project = resolveProject(state.plantio.projectConfig, farm, data?.plantations?.[0]?.plantation?.farm?.id);
+		const farmName = project?.fazenda_nome || farm;
 
 		return {
 			fazenda: farm,
@@ -844,3 +844,5 @@ export const geralAppDetail = (showFutureApps, days, operationFilter) => (state)
 		fazendas: fazendasApp
 	};
 };
+
+export const selectProjectConfig = (state) => state.plantio.projectConfig;

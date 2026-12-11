@@ -48,3 +48,5 @@ export const setPlantioColheitaAtual = (plantioColheitaArray) => {
 export const setColheitaPortalData = (colheitaDataArray) => {
 	return createAction(PLANTIO_ACTIONS_TYPES.SET_COLHEITA_PORTAL_DATA, colheitaDataArray);
 };
+
+export const setProjectConfig = (projects) => createAction(PLANTIO_ACTIONS_TYPES.SET_PROJECT_CONFIG, projects);
