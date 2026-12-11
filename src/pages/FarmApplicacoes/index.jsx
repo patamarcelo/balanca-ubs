@@ -39,7 +39,7 @@ export default function FarmApplicacoesApp({session}){
   const path="projects/"+project+"/applications/";const cached=project!==null?peekFarm(path):null;
   if(loadedProject.current!==project){setApps(cached?.applications||[]);loadedProject.current=project;}
   const force=refresh!==lastRefresh.current;lastRefresh.current=refresh;
-  if(project!==null&&access){setLoading(!cached);cachedFarmRequest(path,{force}).then(v=>{if(live&&generation===requestGeneration.current){setApps(v.applications||[])}}).catch(e=>{if(live&&generation===requestGeneration.current)setListError(e.response?.data?.detail||"Não foi possível consultar aplicações.")}).finally(()=>{if(live&&generation===requestGeneration.current)setLoading(false)})}else setLoading(false);
+  if(project!==null&&access){setLoading(force||!cached);cachedFarmRequest(path,{force}).then(v=>{if(live&&generation===requestGeneration.current){setApps(v.applications||[])}}).catch(e=>{if(live&&generation===requestGeneration.current)setListError(e.response?.data?.detail||"Não foi possível consultar aplicações.")}).finally(()=>{if(live&&generation===requestGeneration.current)setLoading(false)})}else setLoading(false);
   return ()=>{live=false};
  },[project,access,refresh]);
  const chooseProject=useCallback(id=>{if(!session.ready||session.error||!session.user||!access?.projects.some(p=>p.id===id)||activeProject.current===id)return;saveLastProject(session.user.uid,id);activeProject.current=id;requestGeneration.current++;const cached=peekFarm("projects/"+id+"/applications/");setApps(cached?.applications||[]);setLoading(!cached);setProject(id)},[access,session.ready,session.error,session.user]);
