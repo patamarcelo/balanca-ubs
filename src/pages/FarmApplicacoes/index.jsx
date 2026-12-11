@@ -8,6 +8,22 @@ import Workspace from "./Workspace";
 import WorkspaceSkeleton from "./WorkspaceSkeleton";
 
 const theme=createTheme({palette:{mode:"light",primary:{main:"#245783"},background:{default:"#f5f7fa",paper:"#fff"},text:{primary:"#172b42",secondary:"#64748b"}},shape:{borderRadius:4},components:{MuiPaper:{styleOverrides:{rounded:{borderRadius:6}}},MuiButton:{styleOverrides:{root:{borderRadius:4,boxShadow:"none"}}},MuiOutlinedInput:{styleOverrides:{root:{borderRadius:4}}}},typography:{fontFamily:"Inter, system-ui, sans-serif",button:{textTransform:"none",fontWeight:600}}});
+// Persist only the last authorized project, never credentials or stock data.
+const projectStorageKey=uid=>"farmApplicacoes:lastProject:v1:"+uid;
+function readLastProject(uid,projects){
+ if(!uid)return projects[0]?.id??null;
+ try{
+  const saved=localStorage.getItem(projectStorageKey(uid));
+  return projects.find(p=>String(p.id)===saved)?.id??projects[0]?.id??null;
+ }catch{return projects[0]?.id??null;}
+}
+function saveLastProject(uid,id){
+ if(!uid)return;
+ try{
+  if(id==null)localStorage.removeItem(projectStorageKey(uid));
+  else localStorage.setItem(projectStorageKey(uid),String(id));
+ }catch{/* Private mode or unavailable storage: retain the shared in-memory selection. */}
+}
 export default function FarmApplicacoesApp({session}){
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const [refresh,setRefresh]=useState(0);
@@ -15,7 +31,7 @@ export default function FarmApplicacoesApp({session}){
  const [access,setAccess]=useState(null),[project,setProject]=useState(null),[apps,setApps]=useState([]),[loading,setLoading]=useState(false),[listError,setListError]=useState("");
  useEffect(()=>{
   let live=true;requestGeneration.current++;activeProject.current=null;loadedProject.current=null;setAccess(null);setProject(null);setApps([]);setError("");
-  if(session.ready&&session.user&&!session.error) cachedFarmRequest("projects/",{force:true}).then(v=>{if(live){setAccess(v);activeProject.current=v.projects[0]?.id??null;setLoading(activeProject.current!==null);setProject(activeProject.current)}}).catch(e=>{if(live)setError(e.response?.data?.detail||"Não foi possível validar o acesso.")});
+  if(session.ready&&session.user&&!session.error) cachedFarmRequest("projects/",{force:true}).then(v=>{if(live){const projects=Array.isArray(v.projects)?v.projects:[];setAccess({...v,projects});activeProject.current=readLastProject(session.user.uid,projects);saveLastProject(session.user.uid,activeProject.current);setLoading(activeProject.current!==null);setProject(activeProject.current)}}).catch(e=>{if(live)setError(e.response?.data?.detail||"Não foi possível validar o acesso.")});
   return ()=>{live=false};
  },[session.ready,session.user,session.error]);
  useEffect(()=>{
@@ -26,7 +42,7 @@ export default function FarmApplicacoesApp({session}){
   if(project!==null&&access){setLoading(!cached);cachedFarmRequest(path,{force}).then(v=>{if(live&&generation===requestGeneration.current){setApps(v.applications||[])}}).catch(e=>{if(live&&generation===requestGeneration.current)setListError(e.response?.data?.detail||"Não foi possível consultar aplicações.")}).finally(()=>{if(live&&generation===requestGeneration.current)setLoading(false)})}else setLoading(false);
   return ()=>{live=false};
  },[project,access,refresh]);
- const chooseProject=useCallback(id=>{if(activeProject.current===id)return;activeProject.current=id;requestGeneration.current++;const cached=peekFarm("projects/"+id+"/applications/");setApps(cached?.applications||[]);setLoading(!cached);setProject(id)},[]);
+ const chooseProject=useCallback(id=>{if(!session.ready||session.error||!session.user||!access?.projects.some(p=>p.id===id)||activeProject.current===id)return;saveLastProject(session.user.uid,id);activeProject.current=id;requestGeneration.current++;const cached=peekFarm("projects/"+id+"/applications/");setApps(cached?.applications||[]);setLoading(!cached);setProject(id)},[access,session.ready,session.error,session.user]);
  const updateApplication=useCallback((projectId,application)=>{if(activeProject.current!==projectId)return;if(!application){setRefresh(n=>n+1);return;}requestGeneration.current++;setLoading(false);setListError("");const path="projects/"+projectId+"/applications/";const cached=peekFarm(path);if(cached)writeFarm(path,{...cached,applications:(cached.applications||[]).map(a=>a.id===application.id?application:a)});else invalidateFarm(path);const old=cached?.applications?.find(a=>a.id===application.id);if(!old||JSON.stringify(old.input_movimentations||[])!==JSON.stringify(application.input_movimentations||[]))staleProjectStock(projectId);invalidateFarm("projects/"+projectId+"/applications/"+application.id+"/map/");setApps(previous=>previous.map(a=>a.id===application.id?application:a))},[]);
  const deleteApplication=useCallback((projectId,id)=>{if(activeProject.current!==projectId)return;requestGeneration.current++;setLoading(false);setListError("");const path="projects/"+projectId+"/applications/";const cached=peekFarm(path);if(cached)writeFarm(path,{...cached,applications:(cached.applications||[]).filter(a=>a.id!==id)});else invalidateFarm(path);invalidateFarm("projects/"+projectId+"/applications/"+id+"/");setApps(previous=>previous.filter(a=>a.id!==id))},[]);
  const login=async e=>{e.preventDefault();setBusy(true);setError("");try{await authUser(email.trim(),password);setPassword("")}catch{setError("Não foi possível entrar. Confira suas credenciais.")}finally{setBusy(false)}};
