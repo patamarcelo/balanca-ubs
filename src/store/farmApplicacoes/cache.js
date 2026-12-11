@@ -89,11 +89,25 @@ export function invalidateFarm(prefix){
  boundStore.dispatch({type:"farmCache/invalidate",uid:owner,key:prefix});
 }
 
+// Keep authorization-scoped cache entries; evict every alias of a changed physical warehouse.
+export function staleWarehouseStock(warehouse){
+ if(!boundStore||!current())return;
+ const owner=ensureSession(),suffix="/warehouses/"+Math.abs(warehouse)+"/stock/";
+ const paths=new Set([...Object.keys(boundStore.getState().farmApplicacoes.entries),...inflight.keys()]);
+ for(const path of paths)if(path.endsWith(suffix)){
+  inflight.delete(path);
+  boundStore.dispatch({type:"farmCache/invalidate",uid:owner,key:path});
+ }
+}
 export function staleProjectStock(project){
  if(!boundStore||!current())return;
- const owner=ensureSession(),key="projects/"+project+"/warehouses/";
- for(const path of inflight.keys())if(path.startsWith(key)&&path.endsWith("/stock/"))inflight.delete(path);
- boundStore.dispatch({type:"farmCache/staleStock",uid:owner,key});
+ // AP changes can affect a warehouse shared with another project.
+ const owner=ensureSession();
+ const paths=new Set([...Object.keys(boundStore.getState().farmApplicacoes.entries),...inflight.keys()]);
+ for(const path of paths)if(path.endsWith("/stock/")){
+  inflight.delete(path);
+  boundStore.dispatch({type:"farmCache/invalidate",uid:owner,key:path});
+ }
 }
 
 export const PRODUCT_CATALOG_PATH="catalog/products/";
