@@ -32,7 +32,7 @@ import LockIcon from "@mui/icons-material/LockOutlined";
 import LockOpenIcon from "@mui/icons-material/LockOpenOutlined";
 import EditIcon from "@mui/icons-material/EditOutlined";
 import MaintenanceDialog from "./MaintenanceDialog";
-import MovementDialog, { MovementHistory } from "./MovementDialog";
+import MovementDialog, { MovementHistory, isOperation } from "./MovementDialog";
 import InputCategory from "./InputCategory";
 import ProgressTimeline from "./ProgressTimeline";
 import CultureIcon, { ApplicationCultureIcons, plantationCulture } from "./CultureIcon";
