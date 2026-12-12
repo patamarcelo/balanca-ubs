@@ -50,7 +50,7 @@ export function MovementHistory({app,project,canClose,canMove,onSaved}){
  const lock=useRef(false),operation=useRef(null);
  const allRows=[...(app.inputs||[]),...(app.farm_removed_inputs||[])];
  const operationalIds=new Set(allRows.filter(isOperation).map(r=>r.input.id));
- const moves=(app.input_movimentations||[]).filter(m=>!operationalIds.has(m.input_id)),rows=allRows.filter(r=>!isOperation(r));
+ const moves=(app.input_movimentations||[]).filter(m=>!operationalIds.has(m.input_id)).sort((a,b)=>new Date(b.datetime)-new Date(a.datetime)),rows=allRows.filter(r=>!isOperation(r));
  const hasMoves=moves.length>0;
  useEffect(()=>{if(!hasMoves||!expanded)return;let live=true;loadWarehouses(project).then(r=>{if(live)setWarehouses(r.warehouses||[])}).catch(()=>{});return()=>{live=false}},[project,hasMoves,expanded]);
  const area=(app.plantations||[]).reduce((s,r)=>s+Number(r.applied_area||0),0);
