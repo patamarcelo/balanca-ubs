@@ -113,8 +113,18 @@ export default function Workspace({access,project,setProject,apps,loading,listEr
  const stockViewState=useRef({});
  const stockView=page==="stock"&&access.permissions?.canManageFarmStock===true;
  const receiptView=page==="receipts";
- const [receiptCount,setReceiptCount]=useState(0),[receiptVersion,setReceiptVersion]=useState(0);
- useEffect(()=>{let live=true;setReceiptCount(0);if(project)farmRequest("projects/"+project+"/receipts/count/").then(d=>{if(live)setReceiptCount(d.count||0)}).catch(()=>{});return()=>{live=false}},[project,receiptVersion,page]);
+ // Keep the last authoritative count per user and project while revalidating.
+ const [receiptCounts,setReceiptCounts]=useState({}),[receiptVersion,setReceiptVersion]=useState(0);
+ const receiptOwner=session.user?.uid;
+ const receiptKey=receiptOwner&&project!=null?receiptOwner+":"+project:null;
+ const receiptCount=receiptKey?receiptCounts[receiptKey]??0:0;
+ useEffect(()=>{
+  let live=true;
+  if(receiptKey)farmRequest("projects/"+project+"/receipts/count/").then(d=>{
+   if(live&&Number.isSafeInteger(d?.count)&&d.count>=0)setReceiptCounts(previous=>previous[receiptKey]===d.count?previous:{...previous,[receiptKey]:d.count});
+  }).catch(()=>{/* Keep last known count on transient errors; never interpret failure as zero. */});
+  return()=>{live=false};
+ },[project,receiptKey,receiptVersion,page]);
  const applicationView=!stockView&&!receiptView;
  const navigate=next=>{setPage(next);setMobile(false);};
  const navSx=active=>({justifyContent:"flex-start",bgcolor:active?"#25486d":"transparent",color:active?"#fff":"#bacde3",px:1.5,py:1,"&:hover":{bgcolor:"#25486d",color:"#fff"}});
