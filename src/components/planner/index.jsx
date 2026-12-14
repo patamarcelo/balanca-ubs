@@ -186,6 +186,7 @@ function PlannerWorkspace() {
   const diagnosticSeq = useRef(0);
   const previewSeq = useRef(0);
   const [areaMode, setAreaMode] = useState("none");
+  const [editArea, setEditArea] = useState("");
   const [cut, setCut] = useState(null);
   const [preview, setPreview] = useState([]);
   const [parts, setParts] = useState([]);
@@ -218,6 +219,14 @@ function PlannerWorkspace() {
   const allSelected = selectableIds.length > 0 && selectedRows.length === selectableIds.length;
   const selectedArea = selectedRows.reduce((sum, t) => sum + Number(t.area_total || 0), 0);
   const isWorking = Boolean(edit || cut || dialog || saving || exporting || diagnosing);
+  const originalEditArea = edit?.kind === "base" ? edit.row.area_total :
+    areaMode === "planted" ? edit?.row?.area_colheita : edit?.row?.area_planejamento_plantio;
+  const areaText = editArea.trim().replace(",", ".");
+  const updateArea = Boolean(edit && (edit.kind === "base" || areaMode !== "none") && areaText !== "" && Number(areaText) !== Number(originalEditArea));
+  const areaValid = !edit || (edit.kind !== "base" && areaMode === "none") ||
+    (/^\d+(?:\.\d{1,2})?$/.test(areaText) && Number(areaText) > 0 &&
+      Number(areaText) <= (edit.kind === "base" ? 9999.99 : 999999.99));
+  const suggestedArea = basePreview?.geometria?.area_ha;
   const canSplitPlantio = Boolean(active && catalog.permissions.split_plantio && !active.finalizado_colheita && !(Number(active.area_parcial)>0) && !(Number(active.veiculos_carregados)>0) && toPath(active.map_geo_points).length>=3 && Number(active.area_planejamento_plantio)>0);
 
   useEffect(() => {
@@ -325,13 +334,18 @@ function PlannerWorkspace() {
     if (!active || isWorking || !catalog.permissions.edit || active.finalizado_colheita || loadingPlantios || plantiosFailed) return;
     const path = toPath(active.map_geo_points);
     if (path.length < 3) { setError("Plantio sem contorno válido."); return; }
-    setAreaMode("none"); setEditPath(path); setEdit({ id: active.id, path, key: Date.now() });
+    setError(""); setBasePreview(null);
+    const mode = active.inicializado_plantio ? "planted" : "planned";
+    setAreaMode(mode);
+    setEditArea(String(mode === "planted" ? active.area_colheita ?? "" : active.area_planejamento_plantio ?? ""));
+    setEditPath(path); setEdit({ id: active.id, row: active, path, key: Date.now() });
   };
   const beginBaseEdit = row => {
     if (!row || isWorking || !catalog.permissions.edit_base) return;
     const path = toPath(row.map_geo_points);
     if (path.length < 3) { setError("Talhão sem contorno válido."); return; }
     setError(""); setBasePreview(null); setFocusConflict(null);
+    setEditArea(String(row.area_total ?? ""));
     setEditPath(path); setEdit({ id: row.id, kind: "base", row, path, key: Date.now() });
   };
   const diagnoseBase = async () => {
@@ -346,10 +360,11 @@ function PlannerWorkspace() {
   const basePayload = (recortar=false) => ({map_geo_points:toPoints(editPath),modificado:edit.row.modificado,recortar});
   // Debounced authoritative preview; ignore late responses after any edit/cancel.
   useEffect(() => {
-    if (edit?.kind !== "base" || editPath.length < 3 || saving) return;
+    if (!edit || editPath.length < 3 || saving) return;
     const seq = ++previewSeq.current;
     const timer = setTimeout(() => {
-      plannerApi.previewBase(edit.id, {map_geo_points:toPoints(editPath),modificado:edit.row.modificado})
+      const previewOperation = edit.kind === "base" ? plannerApi.previewBase : plannerApi.previewEdit;
+      previewOperation(edit.id, {map_geo_points:toPoints(editPath),modificado:edit.row.modificado})
         .then(data => { if (seq === previewSeq.current) setBasePreview(data); })
         .catch(e => { if (seq === previewSeq.current) setBasePreview({error:errorMessage(e)}); });
     }, 400);
@@ -366,13 +381,13 @@ function PlannerWorkspace() {
     } catch (e) { setError(errorMessage(e)); } finally { setSaving(false); }
   };
   const saveBase = async () => {
-    if (!basePreview || basePreview.error || basePreview.conflitos.length || saving) return;
+    if (!basePreview || basePreview.error || basePreview.conflitos.length || saving || !areaValid) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      const data = await plannerApi.editBase(edit.id, basePayload());
+      const data = await plannerApi.editBase(edit.id, {...basePayload(), ...(updateArea ? {area_ha:areaText} : {})});
       setBase(old => old.map(t => t.id === data.talhao.id ? data.talhao : t));
       setEdit(null); setBasePreview(null); setFocusConflict(null);
-      setNotice("Contorno base atualizado. Área oficial e plantios preservados.");
+      setNotice(updateArea ? "Contorno e área oficial atualizados. Plantios preservados." : "Contorno base atualizado. Área oficial e plantios preservados.");
       await diagnoseBase();
     } catch(e) { setError(errorMessage(e)); } finally { setSaving(false); }
   };
@@ -385,7 +400,17 @@ function PlannerWorkspace() {
     const path = toPath(original?.map_geo_points || active?.map_geo_points);
     setEditPath(path); setEdit(e => ({ ...e, path, key: Date.now() }));
   };
-  const saveEdit = () => run(() => plannerApi.edit(active.id, { map_geo_points: toPoints(editPath), modificado: active.modificado, area_mode: areaMode }), "Desenho atualizado. Proteção da geometria marcada.", () => setEdit(null));
+  const changeAreaMode = mode => {
+    setAreaMode(mode);
+    setEditArea(mode === "none" ? "" : String((mode === "planted" ? edit.row.area_colheita : edit.row.area_planejamento_plantio) ?? ""));
+  };
+  const saveEdit = () => {
+    if (!areaValid || !basePreview || basePreview.error || saving) return;
+    return run(() => plannerApi.edit(edit.id, {
+      map_geo_points: toPoints(editPath), modificado: edit.row.modificado,
+      area_mode: updateArea ? areaMode : "none", ...(updateArea ? {area_ha:areaText} : {}),
+    }), updateArea ? "Desenho e área atualizados. Proteção da geometria marcada." : "Desenho atualizado. Proteção da geometria marcada.", () => setEdit(null));
+  };
   const invalidatePreview = () => { setPreview([]); setParts([]); setSplitInfo(null); setRetained(0); setKeptActual(""); };
   const startCut = (source = null) => {
     const row=source || selectedRows[0];
@@ -601,8 +626,7 @@ function PlannerWorkspace() {
               <Alert severity="info">Arraste os vértices para mover e os pontos intermediários para adicionar. Para excluir, dê duplo clique no vértice ou selecione-o com um clique e pressione Delete/Backspace. O botão direito também funciona.</Alert>
               <Typography>{editPath.length} vértices</Typography>
               {edit.kind==="base"?<>
-                <Alert severity="info">Somente o contorno e o centro do talhão base serão atualizados. A área oficial e os plantios não serão alterados.</Alert>
-                <Typography variant="body2">Área oficial: {formatArea(edit.row.area_total)}</Typography>
+                <Alert severity="info">O contorno e a área oficial do talhão base podem ser atualizados. Os plantios existentes não serão alterados.</Alert>
                 {basePreview?.error?<Alert severity="error">{basePreview.error}</Alert>:basePreview?<>
                   <Typography variant="body2">Geometria anterior: {formatArea(basePreview.area_anterior_m2/10000)} · Nova: {formatArea(basePreview.area_nova_m2/10000)}</Typography>
                   <Alert severity={basePreview.conflitos.length?"error":"success"}>{basePreview.conflitos.length?basePreview.conflitos.map(c=>c.talhoes[1].nome+" ("+c.area_m2.toLocaleString("pt-BR")+" m²)").join(" · "):"Sem sobreposição no contorno."}</Alert>
@@ -610,13 +634,25 @@ function PlannerWorkspace() {
                   <Button color="warning" variant="outlined" disabled={saving||!basePreview.conflitos.length} onClick={trimBase}>Remover sobreposições (prévia)</Button>
                 </>:<Typography variant="caption">Validando contorno...</Typography>}
               </>:<FormControl size="small"><InputLabel sx={compactLabelSx}>Atualizar área</InputLabel>
-                <PlannerSelect label="Atualizar área" value={areaMode} onChange={e=>setAreaMode(e.target.value)} disabled={saving}>
+                <PlannerSelect label="Atualizar área" value={areaMode} onChange={e=>changeAreaMode(e.target.value)} disabled={saving}>
                   <MenuItem value="none">Somente geometria</MenuItem><MenuItem value="planned">Área planejada</MenuItem>
                   {active?.inicializado_plantio && <MenuItem value="planted">Área plantada</MenuItem>}
                 </PlannerSelect>
               </FormControl>}
+              {edit.kind!=="base" && (basePreview?.error ? <Alert severity="error">{basePreview.error}</Alert> :
+                !basePreview ? <Typography variant="caption">Calculando área do contorno...</Typography> : null)}
+              {(edit.kind==="base" || areaMode!=="none") && <Stack spacing={.75}>
+                <Typography variant="body2" color="text.secondary">Área cadastrada: {formatArea(originalEditArea)}</Typography>
+                <TextField size="small" fullWidth label={edit.kind==="base"?"Área oficial (ha)":areaMode==="planned"?"Área planejada (ha)":"Área plantada (ha)"}
+                  value={editArea} onChange={e=>setEditArea(e.target.value)} disabled={saving}
+                  inputProps={{inputMode:"decimal"}} error={!areaValid}
+                  helperText={!areaValid?"Informe uma área positiva com até duas casas decimais.":"Informe a área que será salva."}/>
+                <Typography variant="body2" color="text.secondary">Área sugerida pelo desenho: {suggestedArea==null?"Calculando...":formatArea(suggestedArea)}</Typography>
+                <Button size="small" variant="outlined" disabled={saving||suggestedArea==null||suggestedArea<=0||suggestedArea>(edit.kind==="base"?9999.99:999999.99)}
+                  onClick={()=>setEditArea(Number(suggestedArea).toFixed(2))}>Usar área sugerida</Button>
+              </Stack>}
               <Button onClick={restoreEdit} disabled={saving}>Restaurar desenho de referência</Button>
-              <Button variant="contained" onClick={edit.kind==="base"?saveBase:saveEdit} disabled={saving || editPath.length<3 || (edit.kind==="base"&&(!basePreview||basePreview.error||basePreview.conflitos.length>0))}>Salvar desenho</Button>
+              <Button variant="contained" onClick={edit.kind==="base"?saveBase:saveEdit} disabled={saving || !areaValid || editPath.length<3 || !basePreview || basePreview.error || (edit.kind==="base"&&basePreview.conflitos.length>0)}>Salvar desenho</Button>
               <Button onClick={()=>setEdit(null)} disabled={saving}>Cancelar</Button>
             </Stack> : cut ? <Stack spacing={1}>
               <Typography variant="h5">{cut.plantio_id?"Subdividir plantio":"Dividir talhão"} · {cut.originName}</Typography>
