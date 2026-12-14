@@ -6,7 +6,7 @@ import MailOutline from "@mui/icons-material/MailOutline";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import { authUser, signOutUser, triggerResetEmail } from "../../utils/firebase/firebase";
 import { cachedFarmRequest, peekFarm, writeFarm, invalidateFarm, staleProjectStock } from "../../store/farmApplicacoes/cache";
-import logo from "../../utils/assets/icons/farm_applicacoes.png";
+import background from "../../utils/assets/img/background.jpg";
 
 import Workspace from "./Workspace";
 import WorkspaceSkeleton from "./WorkspaceSkeleton";
@@ -60,9 +60,9 @@ export default function FarmApplicacoesApp({session}){
  const reset=async()=>{if(authPending.current)return;setMessage("");setError("");const address=email.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)){setError("Informe um e-mail válido para recuperar a senha.");return}authPending.current=true;setResetBusy(true);try{await triggerResetEmail(address);setMessage("Se a conta existir, confira seu e-mail e a caixa de spam.")}catch(e){if(e?.code==="auth/user-not-found")setMessage("Se a conta existir, confira seu e-mail e a caixa de spam.");else setError("Não foi possível solicitar a recuperação. Tente novamente.")}finally{authPending.current=false;setResetBusy(false)}};
  const preparing=!session.ready||(!session.error&&!!session.user&&!access&&!error);
  const center=session.error||!session.user||!access;
- const brand=<Stack direction="row" spacing={1.5} alignItems="center"><Box component="img" src={logo} alt="" sx={{width:44,height:44,borderRadius:2}}/><Box><Typography variant="h6" fontWeight={750}>FarmApplicacoes</Typography><Typography variant="caption" color="text.secondary">Gestão de operações agrícolas</Typography></Box></Stack>;
+ const brand=<Box textAlign="center"><Typography variant="h6" fontWeight={750}>FarmApplicacoes</Typography><Typography variant="caption" color="text.secondary">Gestão de operações agrícolas</Typography></Box>;
  return <ThemeProvider theme={theme}><CssBaseline/><Box sx={{minHeight:"100dvh",width:"100%",bgcolor:"background.default",color:"text.primary",overflow:"auto"}}>
- {preparing?<WorkspaceSkeleton/>:center?<Box sx={{minHeight:"100dvh",display:"grid",placeItems:"center",p:2}}><Paper elevation={0} sx={{p:{xs:3,sm:4},width:"100%",maxWidth:420,border:"1px solid #dce4ed",borderRadius:2,boxShadow:"0 12px 36px rgba(23,43,66,.08)"}}><Stack spacing={2.5}>{brand}
+ {preparing?<WorkspaceSkeleton/>:center?<Box sx={{minHeight:"100dvh",display:"grid",placeItems:"center",p:2,...(!session.user&&!session.error?{backgroundImage:`linear-gradient(rgba(12,30,45,.28),rgba(12,30,45,.38)),url(${background})`,backgroundSize:"cover",backgroundPosition:"center"}:{})}}><Paper elevation={0} sx={{p:{xs:3,sm:4},width:"100%",maxWidth:420,border:"1px solid #dce4ed",borderRadius:2,boxShadow:"0 12px 36px rgba(23,43,66,.08)",...(!session.user&&!session.error?{backgroundColor:"rgba(248,251,255,.76)",backgroundImage:"none",backdropFilter:"blur(28px) saturate(145%)",WebkitBackdropFilter:"blur(28px) saturate(145%)",border:"1px solid rgba(255,255,255,.64)",borderRadius:3,boxShadow:"0 18px 48px rgba(10,28,44,.22)"}:{})}}><Stack spacing={2.5}>{brand}
  {session.error?<><Alert severity="error">Não foi possível validar a sessão.</Alert><Button onClick={signOutUser}>Sair</Button></>:!session.user?<Box component="form" onSubmit={login} aria-busy={busy||resetBusy}><Stack spacing={2}>
  <Box><Typography variant="h5" fontWeight={750}>Acesse sua conta</Typography><Typography variant="body2" color="text.secondary" sx={{mt:.5}}>Informe suas credenciais para continuar.</Typography></Box>
  {error&&<Alert severity="error" role="alert">{error}</Alert>}{message&&<Alert severity="info">{message}</Alert>}
