@@ -342,7 +342,7 @@ const ProdutosConsolidados = () => {
             : "";
 
         const observacaoFinal = [
-            observations?.trim(),
+            syncComplementObservation(observations || '', hasComplement).trim(),
             observacaoCulturas,
         ].filter(Boolean).join("\n");
 
@@ -566,7 +566,7 @@ const ProdutosConsolidados = () => {
 
                             }
                         </Box>
-                        <ListProducts selectedData={selectedData} productsArr={complementProducts} setprodcutsToProtheus={setprodcutsToProtheus} setObservations={setObservations} observations={observations} />
+                        <ListProducts selectedData={selectedData} productsArr={complementProducts} setprodcutsToProtheus={setprodcutsToProtheus} setObservations={setObservations} observations={observations} hasComplement={hasComplement} />
                     </Box>
                     <ComplementAreasTable
                         aps={selectedData.Ap || []}
