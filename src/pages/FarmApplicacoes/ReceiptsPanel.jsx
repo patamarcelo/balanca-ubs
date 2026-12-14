@@ -1,10 +1,20 @@
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Alert,Box,Button,Checkbox,Chip,CircularProgress,FormControlLabel,MenuItem,Paper,Stack,TextField,Typography,Autocomplete,Divider,Dialog,DialogTitle,DialogContent,DialogActions} from "@mui/material";
+import {Alert,Box,Button as MuiButton,Checkbox,Chip,CircularProgress,FormControlLabel,MenuItem,Paper,Stack,TextField,Typography,Autocomplete,Divider,Dialog,DialogTitle,DialogContent,DialogActions} from "@mui/material";
 import DoneAllIcon from "@mui/icons-material/DoneAll";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import {farmRequest} from "../../services/farmApplicacoesApi";
 import {staleWarehouseStock} from "../../store/farmApplicacoes/cache";
+// Compact buttons scoped to the fiscal receiving screen, including dialogs.
+function Button({sx, ...props}){
+ return <MuiButton {...props} size="small" sx={[
+  {minHeight:26,minWidth:0,px:1.1,py:.25,fontSize:11.5,lineHeight:1.45,fontWeight:600,
+   "& .MuiButton-startIcon":{mr:.5,ml:0},
+   "& .MuiButton-endIcon":{ml:.5,mr:0},
+   "& .MuiButton-startIcon > *:nth-of-type(1), & .MuiButton-endIcon > *:nth-of-type(1)":{fontSize:14}},
+  ...(Array.isArray(sx)?sx:sx?[sx]:[])
+ ]}/>;
+}
 const labels={unassigned:"Sem destino",pending:"Pendente",partial:"Parcial",review:"Divergência",received:"Recebida"};
 const msg=e=>{const d=e.response?.data;return typeof d?.detail==="string"?d.detail:Array.isArray(d)?d.join(" "):"Não foi possível concluir a operação."};
 const unit=u=>({l:"L",kg:"Kg",un:"Un"}[u]||u||"");
