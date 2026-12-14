@@ -73,7 +73,7 @@ function EditablePolygon({ initialPath, onChange, fillColor = "#45a772" }) {
       callback.current(next);
     };
     listeners.current = [
-      path.addListener("set_at", changed),
+      path.addListener("set_at", index => { selectVertex(index); changed(); }),
       path.addListener("insert_at", index => { selectVertex(index); changed(); }),
       path.addListener("remove_at", () => { selectVertex(null); changed(); }),
     ];
@@ -83,7 +83,12 @@ function EditablePolygon({ initialPath, onChange, fillColor = "#45a772" }) {
   return <>
     <PolygonF onLoad={load} onUnmount={cleanup}
       options={polygonOptions}
-      onClick={e => selectVertex(Number.isInteger(e.vertex) ? e.vertex : null)}
+      onMouseDown={e => selectVertex(Number.isInteger(e.vertex) ? e.vertex : null)}
+      onClick={e => {
+        // A drag can finish with a click that has no vertex metadata.
+        // Keep the selection established by the MVCArray set_at event.
+        if (Number.isInteger(e.vertex)) selectVertex(e.vertex);
+      }}
       onDblClick={e => {
         if (Number.isInteger(e.vertex)) { e.stop?.(); removeVertex(e.vertex); }
       }}
