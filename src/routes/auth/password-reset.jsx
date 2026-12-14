@@ -1,97 +1,44 @@
-import { Box, Typography, useTheme } from "@mui/material";
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, TextField } from "@mui/material";
+import LoadingButton from "@mui/lab/LoadingButton";
+import { useRef, useState } from "react";
+import * as yup from "yup";
+import toast from "react-hot-toast";
 import { triggerResetEmail } from "../../utils/firebase/firebase";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
-import Button from "@mui/material/Button";
-import TextField from "@mui/material/TextField";
-import { useState } from "react";
-import toast from 'react-hot-toast';
 
-import { tokens } from "../../theme";
-
-const PassswordReset = () => {
-	const [open, setOpen] = useState(false);
-	const [email, setEmail] = useState("");
-	const theme = useTheme();
-	const colors = tokens(theme.palette.mode);
-
-	const handleReset = () => {
-		setOpen(true);
-	};
-
-	const handleClose = (e) => {
-		e.stopPropagation();
-		setOpen(false);
-	};
-
-	const handleSendReset = async () => {
-		try {
-			await triggerResetEmail(email).then(data => console.log(data))
-			setEmail('')
-			setOpen(false);
-			toast.success('Email de redefinição enviado!!');
-		} catch (error) {
-			toast.error(`Erro ao enviar o Email: ${error}`);
-
-		}
-	}
-
-	const handleChangeMail = (e) => {
-		setEmail(e.target.value)
-	}
-
-	return (
-		<Box
-			displa="flex"
-			justifyContent="center"
-			sx={{
-				marginTop: "20px",
-				cursor: "pointer"
-			}}
-			onClick={handleReset}
-		>
-			<Typography
-				variant="h6"
-				color="yellow"
-				style={{ textDecoration: "underline" }}
-			>
-				Esqueci minha senha
-			</Typography>
-			<Dialog open={open} onClose={handleClose}>
-				<DialogTitle>Redefinir a Senha</DialogTitle>
-				<DialogContent>
-					<DialogContentText>
-						Insira seu e-mail de cadastro para resetar a senha, um
-						email será enviado com um link para redefinição. Por
-						favor verifcar se não foi para o spam.
-					</DialogContentText>
-					<TextField
-						autoFocus
-						margin="dense"
-						id="email"
-						label="E-mail"
-						type="email"
-						fullWidth
-						variant="standard"
-						onChange={handleChangeMail}
-						sx={{
-							"& .MuiInputLabel-root": { color: "#777" }, // cor padrão
-							"& .MuiInputLabel-root.Mui-focused": { color: 'whitesmoke' }, // cor quando focado
-							"& .MuiInput-underline:before": { borderBottomColor: colors.blueOrigin[200] }, // linha padrão
-							"& .MuiInput-underline:after": { borderBottomColor: colors.blueOrigin[500] }, // linha quando focado
-						}}
-					/>
-				</DialogContent>
-				<DialogActions>
-					<Button color="warning" onClick={handleClose}>Cancelar</Button>
-					<Button color="success" onClick={handleSendReset}>Redefinir</Button>
-				</DialogActions>
-			</Dialog>
-		</Box>
-	);
-};
-
-export default PassswordReset;
+const emailSchema=yup.string().trim().email().required();
+export default function PasswordReset({initialEmail="",disabled=false}){
+ const [open,setOpen]=useState(false),[email,setEmail]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const sending=useRef(false);
+ function close(){if(!sending.current)setOpen(false)}
+ async function send(event){
+  event.preventDefault();
+  if(sending.current)return;
+  const address=email.trim().toLowerCase();
+  if(!emailSchema.isValidSync(address)){setError("Informe um e-mail válido.");return;}
+  sending.current=true;setBusy(true);setError("");
+  try{
+   await triggerResetEmail(address);
+   setOpen(false);
+   toast.success("Se o e-mail estiver cadastrado, você receberá as instruções de redefinição.");
+  }catch(e){
+   if(e?.code==="auth/user-not-found"){
+    setOpen(false);
+    toast.success("Se o e-mail estiver cadastrado, você receberá as instruções de redefinição.");
+   }else setError(e?.code==="auth/network-request-failed"?"Verifique sua conexão e tente novamente.":"Não foi possível enviar as instruções. Tente novamente.");
+  }finally{sending.current=false;setBusy(false)}
+ }
+ return <Box sx={{textAlign:"center"}}>
+  <Button type="button" disabled={disabled} onClick={()=>{setEmail(initialEmail.trim());setError("");setOpen(true)}} sx={{color:"#245783",fontSize:13,fontWeight:600}}>Esqueci minha senha</Button>
+  <Dialog open={open} onClose={close} fullWidth maxWidth="xs" onClick={e=>e.stopPropagation()}>
+   <Box component="form" noValidate onSubmit={e=>{e.stopPropagation();send(e)}}>
+    <DialogTitle sx={{fontWeight:700}}>Redefinir senha</DialogTitle>
+    <DialogContent><Stack spacing={2}>
+     <DialogContentText>Informe seu e-mail de cadastro. Enviaremos um link de redefinição de senha. Confira também a caixa de spam.</DialogContentText>
+     <TextField autoFocus fullWidth size="small" id="reset-email" label="E-mail" type="email" autoComplete="email" value={email} disabled={busy} onChange={e=>{setEmail(e.target.value);setError("")}} error={!!error&&error==="Informe um e-mail válido."} inputProps={{autoCapitalize:"none",spellCheck:false}}/>
+     {error&&<Alert severity="error">{error}</Alert>}
+    </Stack></DialogContent>
+    <DialogActions><Button type="button" disabled={busy} onClick={close}>Cancelar</Button><LoadingButton type="submit" variant="contained" loading={busy} disabled={busy||!email.trim()}>Enviar link</LoadingButton></DialogActions>
+   </Box>
+  </Dialog>
+ </Box>
+}
