@@ -17,6 +17,7 @@ export const plannerApi = {
   create: data => request("post", "criar-plantios/", { data }),
   split: data => request("post", "dividir-talhao/", { data }),
   confirmSplit: data => request("post", "confirmar-divisao/", { data }),
+  previewEdit: (id, data) => request("post", `plantios/${id}/geometria/`, { data }),
   edit: (id, data) => request("patch", `plantios/${id}/geometria/`, { data }),
 };
 
