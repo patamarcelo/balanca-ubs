@@ -32,7 +32,46 @@ const ComplementAreasTable = ({ aps, areas, setAreas, error }) => {
                     Informe a área apenas quando precisar de complemento. Deixe vazio para manter a quantidade original.
                 </Typography>
                 <TableContainer>
-                    <Table size="small" aria-label="Áreas de complemento por AP">
+                    <Table
+                        size="small"
+                        aria-label="Áreas de complemento por AP"
+                        sx={(theme) => {
+                            const dark = theme.palette.mode === 'dark';
+                            const header = dark ? theme.palette.grey[800] : '#eaf0f7';
+                            const ink = dark ? theme.palette.text.primary : '#24384d';
+                            const line = dark ? theme.palette.divider : '#d5e0ed';
+                            const body = dark ? theme.palette.background.paper : '#fff';
+                            const hover = dark ? theme.palette.grey[800] : '#edf4fc';
+                            return {
+                                '&& .MuiTableCell-root': {
+                                    padding: '6px 10px !important',
+                                    border: '0 !important',
+                                    borderBottom: `1px solid ${line} !important`,
+                                    color: `${ink} !important`,
+                                    backgroundImage: 'none !important',
+                                    fontSize: 13,
+                                },
+                                '&& .MuiTableHead-root, && .MuiTableHead-root .MuiTableRow-root, && .MuiTableCell-head': {
+                                    backgroundColor: `${header} !important`,
+                                    color: `${dark ? ink : '#344c66'} !important`,
+                                },
+                                '&& .MuiTableCell-head': {
+                                    height: 38,
+                                    boxSizing: 'border-box',
+                                    fontWeight: 700,
+                                    fontSize: 12,
+                                },
+                                '&& .MuiTableBody-root .MuiTableRow-root, && .MuiTableBody-root .MuiTableRow-root .MuiTableCell-root': {
+                                    backgroundColor: `${body} !important`,
+                                    color: `${ink} !important`,
+                                },
+                                '&& .MuiTableBody-root .MuiTableRow-root:hover, && .MuiTableBody-root .MuiTableRow-root:hover .MuiTableCell-root': {
+                                    backgroundColor: `${hover} !important`,
+                                    color: `${ink} !important`,
+                                },
+                            };
+                        }}
+                    >
                         <TableHead>
                             <TableRow>
                                 <TableCell>AP</TableCell>
