@@ -17,8 +17,12 @@ const ListProducts = (props) => {
 
     const [addObs, setAddObs] = useState(false);
 
-    const { selectedData, productsArr, setprodcutsToProtheus, setObservations, observations } = props;
+    const { selectedData, productsArr, setprodcutsToProtheus, setObservations, observations, hasComplement = false } = props;
     const { Data, Projeto, Ap, Tipo, Insumo } = selectedData;
+
+    useEffect(() => {
+        if (hasComplement) setAddObs(true);
+    }, [hasComplement]);
 
     const formatNumber = (number) => {
         return number?.toLocaleString('pt-br', {
@@ -37,8 +41,8 @@ const ListProducts = (props) => {
 
     const handlerObsOpen = () => {
         setAddObs((prev) => !prev);
-        // se estava aberto e vai fechar, limpa observações
-        if (addObs) {
+        // Fechar durante um complemento não pode apagar a observação enviada ao Protheus.
+        if (addObs && !hasComplement) {
             setObservations('');
         }
     };
