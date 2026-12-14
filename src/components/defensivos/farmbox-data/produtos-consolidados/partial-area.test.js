@@ -32,17 +32,21 @@ test('display and Protheus product list use recalculated quantities respecting e
     const setProducts = jest.fn();
     const selectedData = { Projeto: ['Fazenda Teste'], Data: ['2026-11-10'], Ap: [ap], Tipo: ['Operação'], Insumo: ['Produto B'] };
     const setAreas = jest.fn();
+    const setObservations = jest.fn();
     const renderList = (areas) => <ThemeProvider theme={createTheme()}>
         <div data-testid="capture-region">
         <ListProducts selectedData={selectedData} productsArr={applyComplementAreas(products, areas)}
-            setprodcutsToProtheus={setProducts} observations={syncComplementObservation("Observação manual", Boolean(areas[ap]))} setObservations={jest.fn()} />
+            setprodcutsToProtheus={setProducts} observations={syncComplementObservation("Observação manual", Boolean(areas[ap]))} setObservations={setObservations} hasComplement={Boolean(areas[ap])} />
         </div>
         <ComplementAreasTable aps={selectedData.Ap} areas={areas} setAreas={setAreas} />
     </ThemeProvider>;
     const view = render(renderList({ [ap]: '20' }));
     expect(screen.getAllByText('40,00')).toHaveLength(2);
     expect(screen.queryByText('Produto B')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Observações' })).toHaveValue('Observação manual\nComplemento de produto');
+    fireEvent.click(screen.getByRole('button', { name: 'delete' }));
     expect(screen.queryByRole('textbox', { name: 'Observações' })).not.toBeInTheDocument();
+    expect(setObservations).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'add' }));
     expect(screen.getByRole('textbox', { name: 'Observações' })).toHaveValue('Observação manual\nComplemento de produto');
     expect(setProducts.mock.calls.at(-1)[0]).toEqual([expect.objectContaining({ inputId: 1, quantidade: 40 })]);
@@ -68,8 +72,10 @@ test('display and Protheus product list use recalculated quantities respecting e
     expect(screen.getByRole('textbox', { name: 'Observações' })).toHaveValue('Observação manual');
     expect(setProducts.mock.calls.at(-1)[0][0].quantidade).toBe(200);
     fireEvent.click(screen.getByRole('button', { name: 'delete' }));
-    view.rerender(renderList({ [ap]: '20' }));
+    expect(setObservations).toHaveBeenCalledWith('');
     expect(screen.queryByRole('textbox', { name: 'Observações' })).not.toBeInTheDocument();
+    view.rerender(renderList({ [ap]: '20' }));
+    expect(screen.getByRole('textbox', { name: 'Observações' })).toHaveValue('Observação manual\nComplemento de produto');
 });
 
 test('complement observation preserves manual text without duplicating the marker', () => {
