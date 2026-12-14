@@ -62,7 +62,10 @@ function EditablePolygon({ initialPath, onChange, fillColor = "#45a772" }) {
   }, []);
   const load = poly => {
     cleanup();
+    // PolygonF reapplies the path prop after onLoad, replacing the MVCArray.
+    // Initialize it here instead so the editable path and its listeners stay together.
     ref.current = poly;
+    poly.setPath(start.current);
     const path = poly.getPath();
     const changed = () => {
       const next = path.getArray().map(p => ({ lat: p.lat(), lng: p.lng() }));
@@ -78,7 +81,7 @@ function EditablePolygon({ initialPath, onChange, fillColor = "#45a772" }) {
   const polygonOptions = useMemo(() => ({ editable: true, draggable: false, strokeColor: "#fff",
     strokeWeight: 3, fillColor, fillOpacity: .45, zIndex: 30 }), [fillColor]);
   return <>
-    <PolygonF path={start.current} onLoad={load} onUnmount={cleanup}
+    <PolygonF onLoad={load} onUnmount={cleanup}
       options={polygonOptions}
       onClick={e => selectVertex(Number.isInteger(e.vertex) ? e.vertex : null)}
       onDblClick={e => {
