@@ -29,16 +29,31 @@ const BarPlantioPlanner = ({ forecast }) => {
         ['Encerramento estimado', forecastEnd || '—', ORANGE],
     ];
     const keys = Object.keys(labels);
-    const maxValue = Math.max(1, average || 0, ...chart.map(row => Math.max(...keys.map(key => row[key] || 0)))) * 1.12;
+    // Empty calendar weeks are omitted only in the visual layer, not in the forecast or average.
+    const visibleChart = chart.filter(row => keys.some(key => Math.abs(row[key] || 0) > 0.000001));
+    const maxValue = Math.max(1, average || 0, ...visibleChart.map(row => Math.max(...keys.map(key => row[key] || 0)))) * 1.12;
+    const currentWeekLayer = ({ xScale, innerWidth, innerHeight }) => {
+        const start = xScale(forecast.currentWeek);
+        if (start == null) return null;
+        const band = xScale.bandwidth();
+        const gap = Math.max(0, xScale.step() - band);
+        const left = Math.max(0, start - gap / 2);
+        const right = Math.min(innerWidth, start + band + gap / 2);
+        return <rect x={left} y={0} width={Math.max(0, right - left)} height={innerHeight} fill="rgba(71, 137, 206, 0.18)" pointerEvents="none" />;
+    };
     const averageLayer = ({ yScale, innerWidth }) => {
         if (!(average > 0)) return null;
         const y = yScale(average);
+        const label = 'Média: ' + formatNumber(average) + ' ha';
+        const ctx = document.createElement('canvas').getContext('2d');
+        if (ctx) ctx.font = 'bold 11px Arial, sans-serif';
+        const labelWidth = Math.ceil(ctx ? ctx.measureText(label).width : label.length * 6.5) + 12;
         return (
             <g pointerEvents="none">
                 <line x1={0} x2={innerWidth} y1={y} y2={y} stroke={BLUE} strokeWidth={2} strokeDasharray="7 5" />
-                <rect x={Math.max(0, innerWidth - 150)} y={y - 19} width={150} height={17} rx={2} fill={BLUE} />
-                <text x={innerWidth - 5} y={y - 6} textAnchor="end" fill="#fff" fontSize={11} fontWeight="bold">
-                    Média: {formatNumber(average)} ha
+                <rect x={Math.max(0, innerWidth - labelWidth)} y={y - 19} width={labelWidth} height={17} rx={2} fill={BLUE} />
+                <text x={innerWidth - 6} y={y - 6} textAnchor="end" fill="#fff" fontFamily="Arial, sans-serif" fontSize={11} fontWeight="bold">
+                    {label}
                 </text>
             </g>
         );
@@ -75,11 +90,11 @@ const BarPlantioPlanner = ({ forecast }) => {
                     <Typography variant="body2" fontWeight={600}>Média do realizado</Typography>
                 </Box>
             </Box>
-            <Typography variant="caption" color="text.secondary">Projeções alternativas, em hectares restantes; semana atual proporcional aos dias restantes (incluindo hoje). Intervalos superiores a 14 dias separam a janela principal.</Typography>
+            <Typography variant="caption" color="text.secondary">Projeções alternativas, em hectares restantes; semana atual proporcional aos dias restantes (incluindo hoje). Intervalos superiores a 14 dias separam a janela principal. Semanas sem movimento não são exibidas.</Typography>
             <Box sx={{ width: '100%', overflowX: 'auto' }}>
-                <Box sx={{ height: 400, minWidth: Math.max(1500, chart.length * 100 + 120), width: '100%' }}>
+                <Box sx={{ height: 400, minWidth: Math.max(0, visibleChart.length * 86 + 120), width: '100%' }}>
                     <ResponsiveBar
-                        data={chart}
+                        data={visibleChart}
                         keys={keys}
                         indexBy="week"
                         margin={{ top: 35, right: 22, bottom: 65, left: 95 }}
@@ -108,7 +123,7 @@ const BarPlantioPlanner = ({ forecast }) => {
                         labelSkipWidth={14}
                         labelSkipHeight={14}
                         labelTextColor="#252525"
-                        layers={['grid', 'axes', 'bars', averageLayer]}
+                        layers={[currentWeekLayer, 'grid', 'axes', 'bars', averageLayer]}
                         animate={false}
                         tooltip={({ id, value, indexValue }) => (
                             <Box sx={{ bgcolor: '#222', color: '#fff', p: 1.5, borderRadius: '4px' }}>
