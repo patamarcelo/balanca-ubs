@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import LocalShippingRoundedIcon from "@mui/icons-material/LocalShippingRounded";
 import AgricultureRoundedIcon from "@mui/icons-material/AgricultureRounded";
+import SmartphoneRoundedIcon from "@mui/icons-material/SmartphoneRounded";
 
 
 import UsersTable from "../../components/users";
@@ -51,6 +52,39 @@ https://testflight.apple.com/join/5yrl2KYq
 
 Android:
 https://play.google.com/store/apps/details?id=com.patamarcelo.fetchapp`;
+
+const FARM_APP_PWA_TEXT = `📱 *Instalação do FarmAplicações*
+
+O sistema FarmAplicações já está disponível para utilização diretamente pelo celular, com interface adaptada para dispositivos móveis.
+
+Para instalar, acesse o link:
+
+https://farmapp.diamanteagricola.com.br/farm-applicacoes
+
+*🍎 iPhone (iOS)*
+
+1. Abra o link pelo Safari.
+2. Toque no botão de compartilhar (quadrado com uma seta para cima).
+3. Selecione a opção "Adicionar à Tela de Início".
+4. Se aparecer a opção "Abrir como App da Web", mantenha-a ativada.
+5. Confirme em "Adicionar".
+
+*🤖 Android*
+
+1. Abra o link pelo Google Chrome.
+2. Toque nos três pontos no canto superior direito.
+3. Selecione "Instalar aplicativo" ou "Adicionar à tela inicial".
+4. Confirme a instalação.
+
+Após esse procedimento, o ícone do aplicativo estará disponível na tela inicial do celular.
+
+Basta abrir o aplicativo e acessar com suas credenciais.
+
+✅ Não é necessário baixar pela App Store ou Play Store.
+✅ As atualizações são disponibilizadas automaticamente.
+✅ O sistema permite consultar aplicações, registrar progressões, movimentar insumos e acessar almoxarifados, conforme as permissões de cada usuário.
+
+⚠️ Abra o link diretamente no Safari ou Chrome, e não no navegador interno do WhatsApp.`;
 
 // Deliberately independent of the application's light/dark setting.
 const usersTheme = createTheme({
@@ -423,7 +457,8 @@ const UsersPage = () => {
    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
     <Button size="small" variant="outlined" startIcon={<LocalShippingRoundedIcon/>} onClick={()=>handleCopyText(FARM_TRUCK_LINKS_TEXT,"Links do Farm Truck copiados.")} sx={actionSx}>Farm Truck</Button>
     <Button size="small" variant="outlined" startIcon={<AgricultureRoundedIcon/>} onClick={()=>handleCopyText(FARM_APLICACOES_LINKS_TEXT,"Links do Farm Aplicações copiados.")} sx={actionSx}>Farm Aplicações</Button>
-    <Button size="small" variant="outlined" startIcon={<RefreshRoundedIcon/>} onClick={loadUsers} disabled={isLoading} sx={actionSx}>Atualizar</Button>
+    <Button size="small" variant="outlined" startIcon={<SmartphoneRoundedIcon/>} onClick={()=>handleCopyText(FARM_APP_PWA_TEXT,"Instruções da PWA FarmApp copiadas.")} sx={actionSx}>PWA FarmApp</Button>
+     <Button size="small" variant="outlined" startIcon={<RefreshRoundedIcon/>} onClick={loadUsers} disabled={isLoading} sx={actionSx}>Atualizar</Button>
     <Button size="small" variant="contained" startIcon={<PersonAddAltRoundedIcon/>} onClick={()=>setCreateDialogOpen(true)} sx={{...actionSx,bgcolor:"primary.main",color:"#fff","&:hover":{bgcolor:"primary.dark",color:"#fff",boxShadow:"none"}}}>Novo usuário</Button>
    </Stack>
   </Stack>

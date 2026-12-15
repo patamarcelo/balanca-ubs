@@ -167,9 +167,9 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 					))}
 				</List>
 				<Divider />
-				<List sx={{display:{xs:"block",sm:"none"},pb:0,flexShrink:0}}>
+				<List sx={{display:{xs:"block",sm:"none"},pb:"20px",flexShrink:0}}>
 					<ListItem disablePadding>
-						<ListItemButton onClick={signOutUser} sx={{minHeight:44}}>
+						<ListItemButton onClick={signOutUser} sx={{minHeight:44,color:"error.main","& .MuiListItemIcon-root":{color:"inherit"}}}>
 							<ListItemIcon><LogoutIcon /></ListItemIcon>
 							<ListItemText primary="Sair" />
 						</ListItemButton>

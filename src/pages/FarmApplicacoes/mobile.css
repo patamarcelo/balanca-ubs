@@ -123,7 +123,8 @@
  .farm-project-drawer .farm-sidebar { flex:1 1 auto; min-height:0; max-height:100%; overflow-y:auto; }
  .farm-project-drawer .farm-sidebar > :not(.farm-sidebar-projects) { flex-shrink:0; }
  .farm-project-drawer .farm-sidebar-projects { flex:1 1 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
- .farm-project-drawer .farm-sidebar-footer { flex-shrink:0; background:#142c48; }
+ .farm-project-drawer .farm-sidebar-footer { flex-shrink:0; background:#142c48; padding-bottom:32px !important; }
+ .farm-project-drawer .farm-sidebar-footer .MuiButton-root:last-child { color:#ff8c8c !important; }
  .farm-sidebar-footer .MuiButton-root { min-height:40px; }
  .farm-movement-history-panel { min-width:0; width:100%; box-sizing:border-box; }
  .farm-movement-history-panel > .farm-card-table-wrap { margin-top:12px !important; }
