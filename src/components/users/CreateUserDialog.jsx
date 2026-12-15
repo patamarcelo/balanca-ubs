@@ -190,7 +190,10 @@ Senha: ${password}`;
 					borderRadius: "14px",
 					bgcolor: "background.paper",
 					backgroundImage: "none",
-					color: "inherit",
+					// Dialog is portaled to document.body; do not inherit the global text color.
+					color: "text.primary",
+					colorScheme: theme.palette.mode,
+					"& .MuiInputBase-input::placeholder": { color: "text.secondary", opacity: 1 },
 					border: `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(20,27,45,0.08)"
 						}`,
 					boxShadow: 8,
@@ -222,11 +225,11 @@ Senha: ${password}`;
 						</Box>
 
 						<Box>
-							<Typography variant="h5" fontWeight={650}>
+							<Typography variant="h5" fontWeight={650} color="text.primary">
 								Novo usuário
 							</Typography>
 
-							<Typography variant="caption" sx={{ opacity: 0.62 }}>
+							<Typography variant="caption" color="text.secondary">
 								Dados de acesso e permissões iniciais.
 							</Typography>
 						</Box>
@@ -317,7 +320,7 @@ Senha: ${password}`;
 							textTransform: "none",
 							fontWeight: 600,
 							borderColor: isDark ? "rgba(255,255,255,0.16)" : "rgba(20,27,45,0.16)",
-							color: "inherit",
+							color: "text.primary",
 							"&:hover": {
 								borderColor: colors.greenAccent[500],
 								backgroundColor: "rgba(49,86,106,0.10)",
@@ -460,7 +463,7 @@ Senha: ${password}`;
 							borderRadius: "8px",
 							textTransform: "none",
 							fontWeight: 600,
-							color: "inherit",
+							color: "text.primary",
 						}}
 					>
 						Cancelar
@@ -501,7 +504,7 @@ Senha: ${password}`;
 };
 
 const SectionTitle = ({ title }) => (
-	<Typography variant="subtitle1" fontWeight={650} sx={{ mb: 1.35 }}>
+	<Typography variant="subtitle1" fontWeight={650} color="text.primary" sx={{ mb: 1.35 }}>
 		{title}
 	</Typography>
 );
@@ -519,7 +522,7 @@ const SwitchCard = ({ label, checked, onChange, colors }) => (
 			backgroundColor: checked ? "#e9f0f3" : "#f6f8f9",
 		}}
 	>
-		<Typography variant="body2" fontWeight={650}>
+		<Typography variant="body2" fontWeight={650} color="text.primary">
 			{label}
 		</Typography>
 
