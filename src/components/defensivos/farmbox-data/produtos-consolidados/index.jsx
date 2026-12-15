@@ -387,10 +387,11 @@ const ProdutosConsolidados = () => {
 
                 const imageError = await handleCapture(st_number, st_id);
                 const internal = request_mode === "internal";
-                const emailMessage = internal ? "Registrada no histórico, sem envio ao Protheus ou por e-mail." : sent_by_email === "Não"
-                    ? "O e-mail não foi enviado."
-                    : `Enviada por e-mail: ${sent_by_email}`;
-                const hasWarning = Boolean(imageError || (!internal && sent_by_email === "Não"));
+                const emailMessage = [
+                    internal ? "Registrada no histórico, sem envio ao Protheus." : "",
+                    sent_by_email === "Não" ? "O e-mail não foi enviado." : `Enviada por e-mail: ${sent_by_email}`,
+                ].filter(Boolean).join(" ");
+                const hasWarning = Boolean(imageError || sent_by_email === "Não");
 
                 Swal.fire({
                     title: internal ? `Solicitação ${st_number} registrada` : `Pré-ST ${st_number} aberta`,
