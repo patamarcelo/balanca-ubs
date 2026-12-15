@@ -9,7 +9,10 @@
  .farm-phone-title { flex-direction:column; align-items:flex-start; min-width:0; }
  .farm-phone-title .MuiTypography-root { max-width:100%; line-height:1.25; }
  .farm-phone-title .MuiTypography-caption { color:#c4d4e4; }
- .farm-main-content { padding:8px !important; padding-bottom:max(8px,env(safe-area-inset-bottom,0px)) !important; }
+ /* Bottom navigation already owns the safe-area inset. Keep the scroll viewport flush. */
+ .farm-main-content { padding:8px 8px 0 !important; }
+ /* AP detail has no bottom navigation: reserve the inset inside its scrollable content. */
+ .farm-workspace .farm-apps-content.farm-has-selection { box-sizing:border-box; padding-bottom:max(8px,env(safe-area-inset-bottom,0px)); }
  .farm-project-drawer .MuiDrawer-paper { box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); background:#142c48; }
  .farm-workspace .farm-apps-content { display:block !important; overflow-y:auto !important; overflow-x:hidden !important; scrollbar-gutter:auto; overscroll-behavior-y:contain; }
  .farm-workspace .farm-app-panes { display:block !important; overflow:visible !important; border:none !important; background:transparent !important; }
