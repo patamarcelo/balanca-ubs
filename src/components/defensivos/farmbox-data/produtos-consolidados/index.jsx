@@ -80,7 +80,7 @@ const ProdutosConsolidados = () => {
     const [requirements, setRequirements] = useState({ key: "", data: [], error: "", loading: false });
     const selectedProjectsKey = JSON.stringify(selectedData?.Projeto || []);
     const route = useMemo(() => getPreStDestination(projectConfig, JSON.parse(selectedProjectsKey)), [projectConfig, selectedProjectsKey]);
-    const routeKey = route.error ? "" : JSON.stringify([selectedProjectsKey, route.filial, route.armazem]);
+    const routeKey = route.error ? "" : JSON.stringify([selectedProjectsKey, Boolean(route.internal), route.filial, route.armazem]);
     const filteredData = requirements.key === routeKey ? requirements.data : [];
     const requirementsReady = Boolean(routeKey && requirements.key === routeKey && !requirements.loading && !requirements.error);
 
@@ -367,7 +367,7 @@ const ProdutosConsolidados = () => {
 
             const res = await djangoApi.post(
                 "opensts/open_st_by_protheus/",
-                { dados_st: params },
+                { dados_st: params, request_mode: route.internal ? "internal" : "protheus" },
                 {
                     headers: {
                         Authorization: `Token ${process.env.REACT_APP_DJANGO_TOKEN}`,
@@ -378,7 +378,7 @@ const ProdutosConsolidados = () => {
             console.log("Resposta ao abrir ST:", res);
 
             if (res.status === 201) {
-                const { st_number, st_id, sent_by_email } = res.data;
+                const { st_number, st_id, sent_by_email, request_mode } = res.data;
 
                 flushSync(() => {
                     setStOpened(st_number);
@@ -386,13 +386,14 @@ const ProdutosConsolidados = () => {
                 });
 
                 const imageError = await handleCapture(st_number, st_id);
-                const emailMessage = sent_by_email === "Não"
+                const internal = request_mode === "internal";
+                const emailMessage = internal ? "Registrada no histórico, sem envio ao Protheus ou por e-mail." : sent_by_email === "Não"
                     ? "O e-mail não foi enviado."
                     : `Enviada por e-mail: ${sent_by_email}`;
-                const hasWarning = Boolean(imageError || sent_by_email === "Não");
+                const hasWarning = Boolean(imageError || (!internal && sent_by_email === "Não"));
 
                 Swal.fire({
-                    title: `Pré-ST ${st_number} aberta`,
+                    title: internal ? `Solicitação ${st_number} registrada` : `Pré-ST ${st_number} aberta`,
                     text: [emailMessage, imageError].filter(Boolean).join(" "),
                     icon: hasWarning ? "warning" : "success",
                     showCloseButton: hasWarning,
@@ -479,7 +480,7 @@ const ProdutosConsolidados = () => {
             <Box
                 sx={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(6, 200px) 100px 20px',
+                    gridTemplateColumns: 'repeat(6, 200px) minmax(100px, 170px) 20px',
                     columnGap: '20px',
                     alignItems: 'center',
                 }}
@@ -501,11 +502,12 @@ const ProdutosConsolidados = () => {
                         >
                             <LoadingButton
                                 variant="contained"
-                                color="success"
+                                color={route.internal ? "primary" : "success"}
+                                sx={{whiteSpace:"nowrap", fontSize:12}}
                                 onClick={handlerStProtheus}
                                 disabled={Boolean(stOpened || complementError || isCapturing || !requirementsReady || !selectedData?.Ap?.length || !prodcutsToProtheus?.some((prod) => normalizeText(prod.inputType) !== 'operacao'))}
                                 loading={isLoadingBtn}
-                            >Gerar St</LoadingButton>
+                            >{route.internal ? "Registrar solicitação" : "Gerar St"}</LoadingButton>
                         </Box>
                         <Fab
                             color="success"

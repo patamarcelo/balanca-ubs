@@ -12,7 +12,12 @@ test("resolves aliases and preserves leading zeroes", () => {
     expect(resolveProject(catalog, "Fazenda Bencao de Deus").id_farmbox).toBe(2);
 });
 test("rejects unavailable, unknown, unconfigured and mixed destinations", () => {
-    for (const [data, names] of [[null, ["Ouro Branco"]], [catalog, ["Santa Marta"]], [catalog, ["Novo Horizonte"]], [catalog, ["Ouro Branco", "Benção de Deus"]]]) {
+    for (const [data, names] of [[null, ["Ouro Branco"]], [catalog, ["Santa Marta"]], [catalog, ["Ouro Branco", "Benção de Deus"]]]) {
         expect(getPreStDestination(data, names).error).toBeTruthy();
     }
+});
+
+test("allows internal requests without fiscal codes and rejects mixed modes", () => {
+    expect(getPreStDestination(catalog, ["Novo Horizonte"])).toEqual({internal:true, filial:"", armazem:""});
+    expect(getPreStDestination(catalog, ["Novo Horizonte","Ouro Branco"]).error).toBeTruthy();
 });
