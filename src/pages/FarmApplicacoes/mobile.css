@@ -29,8 +29,23 @@
  .farm-bottom-nav .MuiButton-root[aria-current="page"] { color:#245783; background:#eaf2fb; font-weight:750; }
  .farm-detail-sections { gap:12px !important; }
  .farm-detail-sections > * { margin-top:0 !important; }
- .farm-detail-actions { gap:8px !important; }
- .farm-detail-actions .MuiButton-root { min-height:42px; }
+ .farm-detail-actions { gap:6px !important; }
+ .farm-detail-actions .MuiButton-root { min-height:36px; }
+ .farm-ap-overview { gap:10px; }
+ .farm-ap-overview > * { margin-top:0 !important; }
+ .farm-ap-heading-spacer { display:none !important; }
+ .farm-detail-actions > .MuiTypography-root:first-of-type { font-size:21px; }
+ .farm-detail-actions > .farm-ap-primary-actions { display:grid !important; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); width:100%; gap:5px; order:2; }
+ .farm-ap-primary-actions .MuiButton-root { min-width:0 !important; width:100%; min-height:36px; padding:5px 4px; font-size:11px; line-height:1.15; white-space:nowrap; }
+ .farm-ap-primary-actions .MuiButton-startIcon { margin-left:0; margin-right:3px; }
+ .farm-ap-primary-actions .MuiButton-startIcon > * { font-size:15px; }
+ .farm-ap-primary-actions .farm-ap-label-wide { display:none; }
+ .farm-ap-primary-actions .farm-ap-label-short { align-items:center; }
+ .farm-detail-actions > .farm-ap-delete { margin-left:auto; min-width:34px; min-height:34px; }
+ .farm-top-spacer { display:none !important; }
+ .farm-workspace .farm-mobile-top { min-height:50px; padding:4px 8px; }
+ .farm-workspace .farm-mobile-top .MuiIconButton-root { padding:7px; }
+ .farm-workspace .farm-phone-title { flex:1 1 0; }
  .farm-detail-metrics .MuiPaper-root { padding:9px !important; }
  .farm-metric-inner { gap:4px; flex-direction:column !important; align-items:flex-start !important; }
  .farm-metric-inner > * { margin:0 !important; }
@@ -89,6 +104,24 @@
  .farm-section-mobile-actions > * { flex:1 1 140px; min-width:0; max-width:100%; margin:0 !important; }
  .farm-section-mobile-actions > .MuiStack-root:empty { display:none; }
  .farm-section-mobile-actions .MuiButton-root { width:100%; min-height:42px; white-space:normal; line-height:1.3; }
+ .farm-section-mobile-header--inline { flex-direction:row; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px; }
+ .farm-section-mobile-header--inline > .MuiStack-root { flex:1 1 auto; min-width:0; }
+ .farm-section-mobile-header--inline .farm-section-mobile-actions { flex:0 0 auto; flex-wrap:nowrap; margin-left:auto; }
+ .farm-section-mobile-header--inline .farm-section-mobile-actions > * { flex:0 0 auto; }
+ .farm-section-mobile-header--inline .farm-section-mobile-actions .MuiButton-root { min-height:34px; width:auto; padding:4px 7px; font-size:12px; white-space:nowrap; }
+ .farm-record-card--compact-plots { grid-template-columns:repeat(4,minmax(0,1fr)); }
+ .farm-record-card--compact-plots .farm-record-field { padding:6px 3px; gap:2px; align-items:center; text-align:center; }
+ .farm-record-card--compact-plots .farm-record-field--title { padding:6px 9px; align-items:flex-start; text-align:left; }
+ .farm-record-card--compact-plots .farm-record-label { font-size:10px; white-space:nowrap; line-height:1.2; }
+ .farm-record-card--compact-plots .farm-record-value { align-items:center; justify-content:center; min-height:23px; font-size:12px; line-height:1.15; }
+ .farm-record-card--compact-plots .farm-record-field--title .farm-record-value { align-items:flex-start; min-height:0; font-size:13px; }
+ .farm-record-card--compact-plots .farm-record-value svg[role="img"] { width:46px !important; height:25px !important; max-width:100%; }
+ .farm-project-drawer .MuiDrawer-paper { max-height:100dvh; overflow:hidden; }
+ .farm-project-drawer .farm-sidebar { flex:1 1 auto; min-height:0; max-height:100%; overflow-y:auto; }
+ .farm-project-drawer .farm-sidebar > :not(.farm-sidebar-projects) { flex-shrink:0; }
+ .farm-project-drawer .farm-sidebar-projects { flex:1 1 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+ .farm-project-drawer .farm-sidebar-footer { flex-shrink:0; background:#142c48; }
+ .farm-sidebar-footer .MuiButton-root { min-height:40px; }
  .farm-movement-history-panel { min-width:0; width:100%; box-sizing:border-box; }
  .farm-movement-history-panel > .farm-card-table-wrap { margin-top:12px !important; }
  .farm-movement-history-panel .farm-records { padding:0; }

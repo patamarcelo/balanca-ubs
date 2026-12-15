@@ -4,7 +4,7 @@ import { Table, TableHead, TableBody, TableRow, TableCell, useMediaQuery } from 
 // Keep the original Table/children in desktop mode. Phones render semantic
 // records with the same cell content, keys and row actions, without tbody/tr/td.
 const layouts={
- "farm-plots-table":{title:0},
+ "farm-plots-table":{title:0,compact:true,labels:{1:"Solic. (ha)",2:"Aplic. (ha)",3:"Rest. (ha)",4:"Progresso"}},
  "farm-inputs-table":{title:0},
  "farm-progress-table":{title:0,wide:[4,5],actions:[5]},
  "farm-movement-table":{title:1,wide:[5,6],actions:[0,6],labels:{0:"Selecionar",6:"Ações"}},
@@ -29,7 +29,7 @@ function MobileRecord({row,labels,layout}){
  const interactive=typeof row.props.onClick==="function";
  const title=layout.title??0;
  const ordered=cells.map((cell,index)=>({cell,index})).sort((a,b)=>(a.index===title?-1:b.index===title?1:a.index-b.index));
- const classes=["farm-record-card",selected?"farm-record-card--selected":"",total?"farm-record-card--total":"",tone?"farm-record-card--"+tone:""].filter(Boolean).join(" ");
+ const classes=["farm-record-card",layout.compact?"farm-record-card--compact-plots":"",selected?"farm-record-card--selected":"",total?"farm-record-card--total":"",tone?"farm-record-card--"+tone:""].filter(Boolean).join(" ");
  return <div className={classes} role={interactive?"button":"group"} tabIndex={interactive?(row.props.tabIndex??0):undefined}
   aria-pressed={interactive?selected:undefined} onClick={row.props.onClick} onKeyDown={row.props.onKeyDown}>
   {ordered.map(({cell,index})=>{

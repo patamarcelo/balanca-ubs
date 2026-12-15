@@ -10,6 +10,8 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import InboxIcon from "@mui/icons-material/MoveToInbox";
 import MailIcon from "@mui/icons-material/Mail";
+import LogoutIcon from "@mui/icons-material/Logout";
+import { signOutUser } from "../../utils/firebase/firebase";
 import { ReactComponent as Diamond } from "../../utils/assets/img/diamond.svg";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -127,7 +129,9 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 	const list = (anchor) => (
 		<Box
 			sx={{
-				width: 250
+				width: 250,
+				height:{xs:"100%",sm:"auto"},
+				minHeight:0
 			}}
 			display="flex"
 			flexDirection="column"
@@ -139,10 +143,14 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 		>
 			<Box
 				sx={{
-					width: "100%"
+					width: "100%",
+					minHeight:0,
+					flex:{xs:1,sm:"initial"},
+					display:{xs:"flex",sm:"block"},
+					flexDirection:"column"
 				}}
 			>
-				<List>
+				<List sx={{overflowY:{xs:"auto",sm:"visible"},minHeight:0,flex:{xs:"1 1 auto",sm:"initial"}}}>
 					{filteredArr.map((data, index) => (
 						<ListItem
 							key={index}
@@ -159,6 +167,14 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 					))}
 				</List>
 				<Divider />
+				<List sx={{display:{xs:"block",sm:"none"},pb:0,flexShrink:0}}>
+					<ListItem disablePadding>
+						<ListItemButton onClick={signOutUser} sx={{minHeight:44}}>
+							<ListItemIcon><LogoutIcon /></ListItemIcon>
+							<ListItemText primary="Sair" />
+						</ListItemButton>
+					</ListItem>
+				</List>
 				{/* <List>
 					{["All mail", "Trash", "Spam"].map((text, index) => (
 						<ListItem key={text} disablePadding>
@@ -182,7 +198,8 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 				alignItems="center"
 				mt="60px"
 				sx={{
-					width: "100%"
+					width: "100%",
+					display:{xs:"none",sm:"flex"}
 				}}
 			>
 				<Box
@@ -210,6 +227,8 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 					onClose={toggleDrawer}
 					sx={{
 						".MuiPaper-root ": {
+							paddingTop:{xs:"env(safe-area-inset-top, 0px)",sm:0},
+							paddingBottom:{xs:"env(safe-area-inset-bottom, 0px)",sm:0},
 							// display: 'flex',
 							// justifyContent: 'space-between',
 							// backgroundColor: 'blue'
