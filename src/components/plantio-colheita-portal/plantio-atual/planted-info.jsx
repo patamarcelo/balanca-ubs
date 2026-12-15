@@ -5,7 +5,7 @@ import Paper from '@mui/material/Paper';
 
 import { ResponsiveBar } from '@nivo/bar';
 
-import { Gauge } from '@mui/x-charts/Gauge';
+const DEFICIT_COLOR = '#d9534f';
 
 
 
@@ -27,18 +27,31 @@ const TotalCOmp = (props) => {
     }
 
 
+    const deficit = Math.max(0, totalsSet.planejado - totalsSet.plantado);
+    const deficitLabel = ({ bars }) => (
+        <g pointerEvents="none">
+            {bars.filter(bar => bar.data.id === 'deficit' && bar.data.value > 0).map(bar => (
+                <text key={bar.key} x={bar.x + bar.width / 2} y={bar.y - 6} fill={DEFICIT_COLOR} fontWeight="bold" fontSize={13} textAnchor="middle">
+                    {formatNumber(bar.data.value)}
+                </text>
+            ))}
+        </g>
+    );
     const data = [
         {
             category: 'Projetado',
-            value: totalsSet['projetado'].toFixed(0)
+            value: totalsSet['projetado'],
+            deficit: 0
         },
         {
             category: 'Planejado',
-            value: totalsSet['planejado'].toFixed(0)
+            value: totalsSet['planejado'],
+            deficit: 0
         },
         {
             category: 'Plantado',
-            value: totalsSet['plantado'].toFixed(0)
+            value: totalsSet['plantado'],
+            deficit: deficit
         },
     ];
 
@@ -98,22 +111,34 @@ const TotalCOmp = (props) => {
                     >
                         <b>Projetado: </b>{formatNumber(totalsSet['projetado'])}
                     </Typography>
+                    {deficit > 0 && (
+                        <Typography variant="h6" sx={{ color: DEFICIT_COLOR, padding: '2px 10px', borderBottom: '1px solid ' + DEFICIT_COLOR }}>
+                            <b>Saldo frente à meta semanal: </b>{formatNumber(deficit)} ha
+                        </Typography>
+                    )}
                 </Box>
                 <Box
                     sx={{
-                        height: '200px',
+                        height: '220px',
                         width: '100%',
                     }}
                 >
                     <ResponsiveBar
                         data={data}
-                        keys={['value']}
+                        keys={['value', 'deficit']}
+                        groupMode="stacked"
+                        layers={['grid', 'axes', 'bars', deficitLabel]}
                         indexBy="category"
-                        margin={{ top: 20, right: 20, bottom: 50, left: 72 }}
+                        margin={{ top: 28, right: 38, bottom: 50, left: 72 }}
                         layout="horizontal"
                         padding={0.3}
-                        colors={({ id, data }) => (data.category === 'Planejado' ? 'rgb(233,217,164)' : data.category === 'Projetado' ? "#d0d1d5" : "#94e2cd")}
-                        label={(d) => `${formatNumber(d.value)}`}
+                        colors={({ id, data }) => (id === 'deficit' ? DEFICIT_COLOR : data.category === 'Planejado' ? 'rgb(233,217,164)' : data.category === 'Projetado' ? "#d0d1d5" : "#94e2cd")}
+                        label={(d) => d.id === 'deficit' || !d.value ? '' : formatNumber(d.value)}
+                        tooltip={({ id, value, indexValue }) => (
+                            <Box sx={{ bgcolor: '#222', color: '#fff', p: 1.5, borderRadius: '4px' }}>
+                                <strong>{id === 'deficit' ? 'Saldo frente à meta semanal' : indexValue}:</strong> {Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha
+                            </Box>
+                        )}
                         axisLeft={{
                             tickSize: 5,
                             tickPadding: 10,
@@ -162,7 +187,7 @@ const TotalCOmp = (props) => {
                                 }
                             }
                         }}
-                        maxValue={16000}  // Set the maximum value for the bars
+                        maxValue={Math.max(16000, ...data.map(d => (d.value + d.deficit) * 1.05))}
                         enableGridX={true}
                         enableGridY={false}
                         labelSkipWidth={12}

@@ -1,10 +1,11 @@
 import { Box, Button, Divider, Typography, useTheme } from "@mui/material";
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { tokens } from "../../../theme";
 import BarPlantioPlanner from "./bar-chart-plantio-comp.jsx";
 
-import { dataPlannerHandler, consolidateData, groupExecutedByWeek, dataPlannerHandlerBarChart } from './data-handler.js';
+import { dataPlannerHandler, groupExecutedByWeek, dataPlannerHandlerBarChart } from './data-handler.js';
+import { buildPlantioForecast } from './plantio-forecast.js';
 import djangoApi from "../../../utils/axios/axios.utils";
 import CircularProgress from "@mui/material/CircularProgress";
 
@@ -37,10 +38,10 @@ const PlantioAtual = ({ params }) => {
     const [onlyFarmsArr, setOnlyFarmsArr] = useState([]);
     const [executedAreaArr, setExecutedAreaArr] = useState([]);
 
-    const [dataToBarChart, setDataToBarChart] = useState([]);
+    const forecast = useMemo(() => buildPlantioForecast(dataFromApiOriginal, executedAreaArr), [dataFromApiOriginal, executedAreaArr]);
     const [sentSeedsData, setsentSeedsData] = useState([]);
 
-    const [totalsSet, setTotalsSet] = useState({ planejado: null, plantado: null });
+    const totalsSet = forecast.totals;
 
     const [togllePlantioColheitaView, setTogllePlantioColheitaView] = useState(true);
 
@@ -75,44 +76,7 @@ const PlantioAtual = ({ params }) => {
         }
     }, [togllePlantioColheitaView, dataFromApiOriginal]);
 
-    useEffect(() => {
-        if (dataFromApi.length > 0) {
-            function getTotalPlannedUntilCurrentWeek(data) {
-                // Get the current date and the start and end of the current week (Sunday to Saturday)
-                const today = new Date();
-                const endOfWeek = new Date(today.setDate(today.getDate() - today.getDay() + 6));
 
-                let totalPlannedSum = 0;
-
-                data.forEach(entry => {
-                    const [, endRange] = entry.weekRange.split(' - ').map(dateStr => {
-                        // Convert "dd/mm/yyyy" to Date objects
-                        const [day, month, year] = dateStr.split('/').map(Number);
-                        return new Date(year, month - 1, day); // month is 0-indexed in JavaScript
-                    });
-
-                    // Check if the weekRange is before or includes the current week
-                    if (endRange <= endOfWeek) {
-                        totalPlannedSum += entry.totalPlanned;
-                    }
-                });
-
-                return totalPlannedSum;
-            }
-            console.log('datafromAPI::::', dataFromApi);
-            const totalProj = dataFromApi.reduce((acc, curr) => acc += curr.totalPlanned, 0);
-
-            const totalPlanned = getTotalPlannedUntilCurrentWeek(dataToBarChartPlanned);
-            const totalPlanted = executedAreaArr.reduce((acc, curr) => acc += curr.area_plantada, 0);
-            const newTotals = {
-                planejado: totalPlanned,
-                plantado: totalPlanted,
-                projetado: totalProj
-            };
-
-            setTotalsSet(newTotals);
-        }
-    }, [executedAreaArr, dataToBarChartPlanned, dataFromApi]);
 
     useEffect(() => {
         (async () => {
@@ -171,13 +135,7 @@ const PlantioAtual = ({ params }) => {
         })();
     }, []);
 
-    useEffect(() => {
-        if (executedAreaArr.length > 0 || dataToBarChartPlanned.length > 0) {
-            const newArr = consolidateData(dataToBarChartPlanned, executedAreaArr);
-            console.log('dataTobarChart: ', newArr);
-            setDataToBarChart(newArr);
-        }
-    }, [dataToBarChartPlanned, executedAreaArr]);
+
 
     const handleRefresh = async () => {
         function getFormattedDate() {
@@ -434,7 +392,7 @@ const PlantioAtual = ({ params }) => {
                 </>
             }
             {
-                dataToBarChart && dataToBarChart.length > 0 && (
+                forecast.chart.length > 0 && (
                     <>
                         {/* SEGUNDO PRINT: Acompanhamento Plantio + gráfico + totais + data */}
                         <Box
@@ -475,7 +433,7 @@ const PlantioAtual = ({ params }) => {
                                 </Box>
                             </Paper>
                             <Paper elevation={8} sx={{ width: '100%', marginBottom: '10px' }}>
-                                <BarPlantioPlanner data={dataToBarChart} />
+                                <BarPlantioPlanner forecast={forecast} />
                             </Paper>
 
                             <TotalCOmp totalsSet={totalsSet} />
