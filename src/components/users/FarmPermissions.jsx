@@ -11,7 +11,7 @@ function errorMessage(e, fallback) {
  return fallback;
 }
 
-export default function FarmPermissions({uid, open, isAdmin}) {
+export default function FarmPermissions({uid, open, isAdmin, onFeedback}) {
  const [values,setValues]=useState(null);
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
@@ -29,8 +29,9 @@ export default function FarmPermissions({uid, open, isAdmin}) {
    if(isAdmin) payload.farmApplicacoesOnly=false;
    setValues(await farmRequest("users/"+encodeURIComponent(uid)+"/permissions/","PATCH",payload));
    setMessage("Permissões FarmApplicacoes salvas.");
+   onFeedback?.("Permissões FarmAplicações salvas com sucesso.", "success");
   }
-  catch(e){setError(true);setMessage(errorMessage(e,"Não foi possível salvar as permissões."));}
+  catch(e){const detail=errorMessage(e,"Não foi possível salvar as permissões.");setError(true);setMessage(detail);onFeedback?.(detail,"error");}
   finally{setBusy(false)}
  }
  function change(key,checked){

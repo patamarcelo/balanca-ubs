@@ -121,17 +121,17 @@ Senha: ${password}`;
 
 	const handleSubmit = async () => {
 		if (!form.displayName.trim()) {
-			window.alert("Informe o nome do usuário.");
+			onCopyFeedback?.("Informe o nome do usuário.", "warning");
 			return;
 		}
 
 		if (!form.email.trim()) {
-			window.alert("Informe o e-mail do usuário.");
+			onCopyFeedback?.("Informe o e-mail do usuário.", "warning");
 			return;
 		}
 
 		if (!form.password || form.password.length < 6) {
-			window.alert("Informe uma senha com pelo menos 6 caracteres.");
+			onCopyFeedback?.("Informe uma senha com pelo menos 6 caracteres.", "warning");
 			return;
 		}
 

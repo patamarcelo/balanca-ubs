@@ -80,6 +80,7 @@ const UserDrawer = ({
 	onRevokeSessions,
 	onDeleteUser,
 	onCopyUid,
+	onFeedback,
 }) => {
 
 
@@ -175,6 +176,7 @@ const UserDrawer = ({
 				uid: user.uid,
 				userPayload,
 				customClaims,
+				section: ["dados","acessos","projetos"][tab],
 			});
 		} catch { /* Parent displays the save error. */ } finally {
 			setIsSaving(false);
@@ -185,7 +187,7 @@ const UserDrawer = ({
 		if (!user || !form.newPassword) return;
 
 		if (form.newPassword.length < 6) {
-			window.alert("A senha precisa ter pelo menos 6 caracteres.");
+			onFeedback?.("A senha precisa ter pelo menos 6 caracteres.", "warning");
 			return;
 		}
 
@@ -265,14 +267,14 @@ const UserDrawer = ({
      {visitedTabs.includes(2)&&<ProjectMultiSelect key={user.uid+":"+open} value={selectedProjects} onChange={projects=>handleChange("projetosLiberados",projects)}/>}
     </Box>
     <Box role="tabpanel" id="user-panel-3" aria-labelledby="user-tab-3" hidden={tab!==3}>
-     {visitedTabs.includes(3)&&<FarmPermissions key={user.uid} uid={user.uid} open={open} isAdmin={user.customClaims?.admin===true||form.admin===true}/>}
+     {visitedTabs.includes(3)&&<FarmPermissions key={user.uid} uid={user.uid} open={open} isAdmin={user.customClaims?.admin===true||form.admin===true} onFeedback={onFeedback}/>}
     </Box>
     <Box role="tabpanel" id="user-panel-4" aria-labelledby="user-tab-4" hidden={tab!==4}>
      <SectionTitle title="Segurança" subtitle="Gerencie a senha, sessões e status da conta."/>
      <Typography variant="body2" fontWeight={600} sx={{mb:1}}>Alterar senha</Typography>
      <Stack direction={{xs:"column",sm:"row"}} spacing={1}>
       <TextField label="Nova senha" type="password" size="small" fullWidth value={form.newPassword} onChange={e=>handleChange("newPassword",e.target.value)} sx={inputSx}/>
-      <Button variant="outlined" startIcon={passwordLoading?<CircularProgress size={16} color="inherit"/>:<LockResetRoundedIcon/>} onClick={handlePassword} disabled={passwordLoading||isActionLoading||!form.newPassword} sx={{...buttonSx,whiteSpace:"nowrap"}}>Alterar senha</Button>
+      <Button variant="outlined" startIcon={passwordLoading?<CircularProgress size={16} color="inherit"/>:<LockResetRoundedIcon/>} onClick={handlePassword} disabled={passwordLoading||isActionLoading||!form.newPassword} sx={{...buttonSx,whiteSpace:"nowrap"}}>{passwordLoading?"Alterando…":"Alterar senha"}</Button>
      </Stack>
      <Divider sx={{my:3}}/>
      <Typography variant="body2" fontWeight={600} sx={{mb:1}}>Ações da conta</Typography>
@@ -287,7 +289,7 @@ const UserDrawer = ({
     <Typography variant="caption" color="text.secondary">{tab===3?"FarmApplicacoes possui seu próprio botão de salvar.":"Salva dados, acessos gerais e projetos."}</Typography>
     <Stack direction="row" justifyContent="flex-end" spacing={1}>
      <Button onClick={onClose} disabled={isSaving||passwordLoading} sx={{...buttonSx,color:"text.secondary"}}>Fechar</Button>
-     {tab!==3&&<Button variant="contained" startIcon={isSaving?<CircularProgress size={16} color="inherit"/>:<SaveRoundedIcon/>} onClick={handleSave} disabled={isSaving||isActionLoading} sx={primarySx}>Salvar alterações</Button>}
+     {tab!==3&&<Button variant="contained" startIcon={isSaving?<CircularProgress size={16} color="inherit"/>:<SaveRoundedIcon/>} onClick={handleSave} disabled={isSaving||isActionLoading} sx={primarySx}>{isSaving?"Salvando…":"Salvar alterações"}</Button>}
     </Stack>
    </Stack>
   </Box>

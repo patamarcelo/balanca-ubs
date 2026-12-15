@@ -4,6 +4,7 @@ import {
 	Button,
 	CircularProgress,
 	Snackbar,
+	Portal,
 	Stack,
 	Typography,
 	ThemeProvider,
@@ -147,19 +148,22 @@ const UsersPage = () => {
 
 	const [toast, setToast] = useState({
 		open: false,
+		id: 0,
 		severity: "success",
 		message: "",
 	});
 
 	const showToast = useCallback((message, severity = "success") => {
-		setToast({
+		setToast(prev => ({
 			open: true,
+			id: prev.id + 1,
 			severity,
 			message,
-		});
+		}));
 	}, []);
 
-	const closeToast = () => {
+	const closeToast = (_, reason) => {
+		if (reason === "clickaway") return;
 		setToast((prev) => ({
 			...prev,
 			open: false,
@@ -239,7 +243,7 @@ const UsersPage = () => {
 		}
 	};
 
-	const handleSaveUser = async ({ uid, userPayload, customClaims }) => {
+	const handleSaveUser = async ({ uid, userPayload, customClaims, section }) => {
 		if (!uid) return;
 
 		try {
@@ -275,7 +279,7 @@ const UsersPage = () => {
 				updateUserInState(latestUser);
 			}
 
-			showToast("Usuário atualizado com sucesso.");
+			showToast(({dados:"Dados do usuário salvos com sucesso.",acessos:"Acessos gerais salvos com sucesso.",projetos:"Projetos liberados salvos com sucesso."})[section] || "Dados, acessos e projetos salvos com sucesso.");
 		} catch (err) {
 			console.error("Erro ao salvar usuário", err);
 			showToast(err?.message || "Erro ao salvar usuário.", "error");
@@ -472,9 +476,13 @@ const UsersPage = () => {
   {isLoading&&<Stack direction="row" alignItems="center" spacing={1} sx={{mb:2}}><CircularProgress size={16}/><Typography variant="body2" color="text.secondary">{usersArr.length?"Atualizando lista…":"Carregando usuários…"}</Typography></Stack>}
   {(!isLoading||usersArr.length>0)&&<Box sx={{bgcolor:"background.paper",border:"1px solid",borderColor:"divider",borderRadius:"14px",p:{xs:1.75,sm:3},boxShadow:"0 2px 6px rgba(38,52,60,.04)"}}><UsersTable users={usersArr} actionLoadingUid={actionLoadingUid} onOpenUser={handleOpenUser} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onCopyUid={handleCopyUid}/></Box>}
   </Box>
-  <UserDrawer open={drawerOpen} user={selectedUser} actionLoadingUid={actionLoadingUid} onClose={handleCloseDrawer} onSave={handleSaveUser} onChangePassword={handleChangePassword} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onDeleteUser={handleDeleteUser} onCopyUid={handleCopyUid}/>
+  <UserDrawer open={drawerOpen} user={selectedUser} actionLoadingUid={actionLoadingUid} onClose={handleCloseDrawer} onSave={handleSaveUser} onChangePassword={handleChangePassword} onToggleStatus={handleToggleStatus} onRevokeSessions={handleRevokeSessions} onDeleteUser={handleDeleteUser} onCopyUid={handleCopyUid} onFeedback={showToast}/>
   <CreateUserDialog open={createDialogOpen} onClose={()=>setCreateDialogOpen(false)} onCreate={handleCreateUser} onCopyFeedback={showToast}/>
-  <Snackbar open={toast.open} autoHideDuration={3600} onClose={closeToast} anchorOrigin={{vertical:"bottom",horizontal:"right"}}><Alert onClose={closeToast} severity={toast.severity} variant="filled" sx={{width:"100%"}}>{toast.message}</Alert></Snackbar>
+  <Portal>
+   <Snackbar key={toast.id} open={toast.open} autoHideDuration={toast.severity==="error"?7500:4500} onClose={closeToast} anchorOrigin={{vertical:"top",horizontal:"right"}} sx={{zIndex:theme=>Math.max(theme.zIndex.modal,theme.zIndex.drawer,theme.zIndex.tooltip,theme.zIndex.snackbar)+1,top:{xs:"calc(env(safe-area-inset-top, 0px) + 12px)",sm:24},right:{xs:12,sm:24},left:{xs:12,sm:"auto"},maxWidth:{sm:420}}}>
+    <Alert onClose={closeToast} severity={toast.severity} variant="filled" sx={{width:"100%",color:"#fff",boxShadow:"0 4px 14px rgba(0,0,0,.18)","& .MuiAlert-icon, & .MuiAlert-action .MuiIconButton-root":{color:"inherit"},"& .MuiAlert-message":{overflowWrap:"anywhere"}}}>{toast.message}</Alert>
+   </Snackbar>
+  </Portal>
  </Box></ThemeProvider>;
 };
 export default UsersPage;
