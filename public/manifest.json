@@ -28,5 +28,20 @@
   "scope": "/",
   "display": "standalone",
   "theme_color": "#041724",
-  "background_color": "#041724"
+  "background_color": "#041724",
+  "shortcuts": [
+    {
+      "name": "FarmAplicações",
+      "short_name": "Aplicações",
+      "description": "Abrir gestão de aplicações agrícolas",
+      "url": "/farm-applicacoes",
+      "icons": [
+        {
+          "src": "logo192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }

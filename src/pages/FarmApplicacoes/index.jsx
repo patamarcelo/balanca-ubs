@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useCallback } from "react";
 import { ThemeProvider, createTheme, Box, Typography, TextField, Button, Alert, Paper, Stack, CssBaseline, IconButton, InputAdornment, CircularProgress } from "@mui/material";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
@@ -10,6 +10,7 @@ import background from "../../utils/assets/img/background.jpg";
 
 import Workspace from "./Workspace";
 import WorkspaceSkeleton from "./WorkspaceSkeleton";
+import "./mobile.css";
 
 const theme=createTheme({palette:{mode:"light",primary:{main:"#245783"},background:{default:"#f5f7fa",paper:"#fff"},text:{primary:"#172b42",secondary:"#64748b"}},shape:{borderRadius:4},components:{MuiPaper:{styleOverrides:{rounded:{borderRadius:6}}},MuiButton:{styleOverrides:{root:{borderRadius:4,boxShadow:"none"}}},MuiOutlinedInput:{styleOverrides:{root:{borderRadius:4}}}},typography:{fontFamily:"Inter, system-ui, sans-serif",button:{textTransform:"none",fontWeight:600}}});
 // Persist only the last authorized project, never credentials or stock data.
@@ -34,6 +35,17 @@ function saveLastProject(uid,id){
  }catch{/* Private mode or unavailable storage: retain the shared in-memory selection. */}
 }
 export default function FarmApplicacoesApp({session}){
+ // Preserve the general system and tablet viewport. Allow zoom and safe areas on phones.
+ useLayoutEffect(()=>{
+  const meta=document.querySelector('meta[name="viewport"]');
+  if(!meta)return undefined;
+  const original=meta.getAttribute("content");
+  const query=window.matchMedia("(max-width: 599.95px)");
+  const update=()=>{const next=query.matches?"width=device-width, initial-scale=1, viewport-fit=cover":original||"width=device-width, initial-scale=1";if(meta.getAttribute("content")!==next)meta.setAttribute("content",next)};
+  update();
+  if(query.addEventListener)query.addEventListener("change",update);else query.addListener(update);
+  return ()=>{if(query.removeEventListener)query.removeEventListener("change",update);else query.removeListener(update);if(original==null)meta.removeAttribute("content");else meta.setAttribute("content",original);};
+ },[]);
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const [showPassword,setShowPassword]=useState(false),[resetBusy,setResetBusy]=useState(false);
  const authPending=useRef(false);
@@ -62,7 +74,7 @@ export default function FarmApplicacoesApp({session}){
  const center=session.error||!session.user||!access;
  const brand=<Box textAlign="center"><Typography variant="h6" fontWeight={750}>FarmApplicacoes</Typography><Typography variant="caption" color="text.secondary">Gestão de operações agrícolas</Typography></Box>;
  return <ThemeProvider theme={theme}><CssBaseline/><Box sx={{minHeight:"100dvh",width:"100%",bgcolor:"background.default",color:"text.primary",overflow:"auto"}}>
- {preparing?<WorkspaceSkeleton/>:center?<Box sx={{minHeight:"100dvh",display:"grid",placeItems:"center",p:2,...(!session.user&&!session.error?{backgroundImage:`linear-gradient(rgba(12,30,45,.28),rgba(12,30,45,.38)),url(${background})`,backgroundSize:"cover",backgroundPosition:"center"}:{})}}><Paper elevation={0} sx={{p:{xs:3,sm:4},width:"100%",maxWidth:420,border:"1px solid #dce4ed",borderRadius:2,boxShadow:"0 12px 36px rgba(23,43,66,.08)",...(!session.user&&!session.error?{backgroundColor:"rgba(248,251,255,.76)",backgroundImage:"none",backdropFilter:"blur(28px) saturate(145%)",WebkitBackdropFilter:"blur(28px) saturate(145%)",border:"1px solid rgba(255,255,255,.64)",borderRadius:3,boxShadow:"0 18px 48px rgba(10,28,44,.22)"}:{})}}><Stack spacing={2.5}>{brand}
+ {preparing?<WorkspaceSkeleton/>:center?<Box className="farm-login-screen" sx={{minHeight:"100dvh",display:"grid",placeItems:"center",p:2,...(!session.user&&!session.error?{backgroundImage:`linear-gradient(rgba(12,30,45,.28),rgba(12,30,45,.38)),url(${background})`,backgroundSize:"cover",backgroundPosition:"center"}:{})}}><Paper elevation={0} sx={{p:{xs:3,sm:4},width:"100%",maxWidth:420,border:"1px solid #dce4ed",borderRadius:2,boxShadow:"0 12px 36px rgba(23,43,66,.08)",...(!session.user&&!session.error?{backgroundColor:"rgba(248,251,255,.76)",backgroundImage:"none",backdropFilter:"blur(28px) saturate(145%)",WebkitBackdropFilter:"blur(28px) saturate(145%)",border:"1px solid rgba(255,255,255,.64)",borderRadius:3,boxShadow:"0 18px 48px rgba(10,28,44,.22)"}:{})}}><Stack spacing={2.5}>{brand}
  {session.error?<><Alert severity="error">Não foi possível validar a sessão.</Alert><Button onClick={signOutUser}>Sair</Button></>:!session.user?<Box component="form" onSubmit={login} aria-busy={busy||resetBusy}><Stack spacing={2}>
  <Box><Typography variant="h5" fontWeight={750}>Acesse sua conta</Typography><Typography variant="body2" color="text.secondary" sx={{mt:.5}}>Informe suas credenciais para continuar.</Typography></Box>
  {error&&<Alert severity="error" role="alert">{error}</Alert>}{message&&<Alert severity="info">{message}</Alert>}

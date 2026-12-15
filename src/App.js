@@ -14,7 +14,7 @@ import LoggedApp from "./routes/logged-app";
 import "./index.css";
 
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import FarmApplicacoesApp from "./pages/FarmApplicacoes";
 import { signOutUser } from "./utils/firebase/firebase";
 import { useDispatch } from "react-redux";
@@ -105,6 +105,9 @@ function App() {
 	if (/^\/farm-applicacoes(?:\/|$)/.test(location.pathname)) {
 		return <FarmApplicacoesApp session={session} />;
 	}
+	// Installed phone PWA: exclusive users open their authorized workspace directly.
+	const installedPhone = window.matchMedia("(max-width: 599.95px)").matches && (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true);
+	if (installedPhone && location.pathname === "/" && session.ready && session.user && !session.error && session.only) return <Navigate to="/farm-applicacoes" replace />;
 	if (session.ready && (session.error || session.only)) return <main style={{padding:32,background:"#fff",color:"#172b42",minHeight:"100vh"}}><h2>{session.error ? "Não foi possível validar a sessão" : "Acesso exclusivo ao FarmApplicacoes"}</h2><a href="/farm-applicacoes">Acessar FarmApplicacoes</a><p><button onClick={signOutUser}>Sair</button></p></main>;
 	return (
 		<ColorModeContext.Provider value={colorMode}>
