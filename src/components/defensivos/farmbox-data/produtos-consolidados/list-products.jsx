@@ -31,6 +31,9 @@ const ListProducts = (props) => {
         });
     };
 
+    // Remove prefixos somente na apresentação; os filtros usam os códigos originais.
+    const formatLocationLabel = (name) => name.replace(/^\s*(?:Projeto|Fazenda)\s+/i, '');
+
     const formatApName = (ap) => {
         return ap.split(' | ')[0];
     };
@@ -150,7 +153,7 @@ const ListProducts = (props) => {
                 {Projeto &&
                     Projeto.length > 0 &&
                     Projeto.map((projetos, index) => {
-                        return <Box key={index}>{projetos.replace('Fazenda ', '')}</Box>;
+                        return <Box key={index}>{formatLocationLabel(projetos)}</Box>;
                     })}
             </Box>
 
@@ -188,7 +191,7 @@ const ListProducts = (props) => {
                                     flexDirection: 'row',
                                 }}
                             >
-                                <span>{formatApName(aps)}</span>
+                                <span>{formatLocationLabel(formatApName(aps))}</span>
                                 <span>{getAreaAp(aps)}</span>
                             </Box>
                         );
