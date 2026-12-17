@@ -3,6 +3,7 @@ import {Alert,Box,Button as MuiButton,Checkbox,Chip,CircularProgress,FormControl
 import DoneAllIcon from "@mui/icons-material/DoneAll";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
+import ReceiptIcon from "@mui/icons-material/LocalShippingOutlined";
 import {farmRequest} from "../../services/farmApplicacoesApi";
 import {staleWarehouseStock} from "../../store/farmApplicacoes/cache";
 // Compact buttons scoped to the fiscal receiving screen, including dialogs.
@@ -53,10 +54,11 @@ function Item({item,receipt,index,total,products,catalogStatus,onRetry,canConfir
  </>}
  </Stack></Box>
 }
-export default function ReceiptsPanel({project,admin,onChanged}){
+export default function ReceiptsPanel({project,admin,onChanged,receiptSummary}){
  const [mode,setMode]=useState(project?"project":"admin"),[rows,setRows]=useState([]),[products,setProducts]=useState([]),[warehouses,setWarehouses]=useState([]),[events,setEvents]=useState([]),[doc,setDoc]=useState(""),[search,setSearch]=useState(""),[history,setHistory]=useState(false),[canConfirm,setCanConfirm]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[success,setSuccess]=useState(""),[selected,setSelected]=useState(null),[target,setTarget]=useState(""),[reason,setReason]=useState("");
  const [permanent,setPermanent]=useState(false),[reverseTarget,setReverseTarget]=useState(null),[reverseReason,setReverseReason]=useState("");
  const [catalogStatus,setCatalogStatus]=useState("idle"),[catalogRetry,setCatalogRetry]=useState(0);
+ const [warehouseFilter,setWarehouseFilter]=useState("all"),[projectWarehouses,setProjectWarehouses]=useState([]);
  const generation=useRef(0);
  const load=useCallback(async(document="")=>{
   const g=++generation.current;setLoading(true);setError("");setRows([]);setEvents([]);setProducts([]);setCatalogStatus("idle");setSelected(null);
@@ -65,11 +67,17 @@ export default function ReceiptsPanel({project,admin,onChanged}){
     const d=await farmRequest("receipts/admin/?document="+encodeURIComponent(document));
     if(g!==generation.current)return;setRows(d.receipts||[]);setWarehouses(d.warehouses||[]);setEvents(d.events||[]);
    }else if(project){
-    const d=await farmRequest("projects/"+project+"/receipts/");
-    if(g!==generation.current)return;setRows(d.receipts||[]);setCanConfirm(d.can_confirm===true);
+    const params=new URLSearchParams({view:history?"history":"pending"});
+    if(warehouseFilter!=="all")params.set("warehouse_id",warehouseFilter);
+    const d=await farmRequest("projects/"+project+"/receipts/?"+params.toString());
+    if(g!==generation.current)return;
+    const receipts=d.receipts||[];
+    setRows(receipts);setCanConfirm(d.can_confirm===true);
+    setProjectWarehouses(Array.isArray(d.warehouses)?d.warehouses:[...new Map(receipts.filter(r=>r.warehouse_id).map(r=>[String(r.warehouse_id),{id:r.warehouse_id,name:r.warehouse||"Almoxarifado"}])).values()]);
+
    }
   }catch(e){if(g===generation.current)setError(msg(e))}finally{if(g===generation.current)setLoading(false)}
- },[mode,project,admin]);
+ },[mode,project,admin,history,warehouseFilter]);
  useEffect(()=>{load();return()=>{generation.current++}},[load]);
  const receipt=rows.find(r=>r.id===selected);
  useEffect(()=>{
@@ -85,14 +93,25 @@ export default function ReceiptsPanel({project,admin,onChanged}){
   try{const result=await farmRequest(path,"POST",data);if(warehouse)staleWarehouseStock(warehouse);setSuccess("Operação registrada.");setReverseTarget(null);onChanged?.();if(mode==="project"&&result?.id){setRows(old=>old.map(r=>r.id===result.id?result:r));if(result.status==="received"||result.status==="review")setHistory(true)}else await load(mode==="admin"?doc:"")}
   catch(e){setError(msg(e))}finally{setBusy(false)}
  }
- const shown=rows.filter(r=>(mode==="admin"||history===(r.status==="received"||r.status==="review"))&&(!search||[r.document,r.warehouse,...r.items.map(i=>i.description)].join(" ").toLowerCase().includes(search.toLowerCase())));
+ const pendingByWarehouse=receiptSummary?.by_warehouse;
+ const pendingByProject=receiptSummary?.by_project;
+ const countForWarehouse=id=>pendingByWarehouse?pendingByWarehouse[String(id)]??0:null;
+ const pendingCount=warehouseFilter==="all"?(pendingByProject?pendingByProject[String(project)]??0:null):countForWarehouse(warehouseFilter);
+ const activeWarehouseFilter=projectWarehouses.some(w=>String(w.id)===warehouseFilter)?warehouseFilter:"all";
+ useEffect(()=>{if(!loading&&mode==="project"&&warehouseFilter!=="all"&&activeWarehouseFilter==="all")setWarehouseFilter("all")},[loading,mode,warehouseFilter,activeWarehouseFilter]);
+ const shown=rows.filter(r=>(mode==="admin"||(history===(r.status==="received"||r.status==="review")&&(warehouseFilter==="all"||String(r.warehouse_id)===warehouseFilter)))&&(!search||[r.document,r.warehouse,...r.items.map(i=>i.description)].join(" ").toLowerCase().includes(search.toLowerCase())));
  return <Stack className="farm-receipts" spacing={2} sx={{p:{xs:1.5,md:2.5},maxWidth:1200,mx:"auto","&& .MuiButton-root:not(.farm-receipt-confirm)":{minHeight:{xs:34,sm:26}}}}>
- <Stack direction="row" alignItems="center" justifyContent="space-between"><Box><Typography fontSize={{xs:19,sm:23}} fontWeight={750}>Recebimentos</Typography><Typography variant="body2" color="text.secondary">Conferência de notas fiscais e entrada física</Typography></Box><Button variant="outlined" color="success" disabled={busy||loading} onClick={()=>load(mode==="admin"?doc:"")}>Atualizar</Button></Stack>
+ <Stack direction="row" alignItems="center" justifyContent="space-between"><Box><Typography fontSize={{xs:19,sm:23}} fontWeight={750}>Recebimentos</Typography><Typography variant="body2" color="text.secondary">Conferência de notas fiscais e entrada física</Typography></Box><Button variant="outlined" color="success" disabled={busy||loading} onClick={()=>{onChanged?.();load(mode==="admin"?doc:"")}}>Atualizar</Button></Stack>
  {admin&&<Stack direction="row" spacing={1}><Button disabled={busy||!project} variant={mode==="project"?"contained":"outlined"} onClick={()=>{setMode("project");setSuccess("")}}>Meu projeto</Button><Button disabled={busy} variant={mode==="admin"?"contained":"outlined"} onClick={()=>{setMode("admin");setSuccess("")}}>Administração fiscal</Button></Stack>}
  {mode==="admin"&&admin&&<Paper sx={{p:2,border:"1px solid #dce4ed"}}><Stack spacing={1.5}><Typography fontWeight={700}>Importar evento fiscal manualmente</Typography><Stack direction={{xs:"column",sm:"row"}} spacing={1}><TextField size="small" label="Número da NF" value={doc} onChange={e=>setDoc(e.target.value)} disabled={busy}/><Button variant="outlined" disabled={!doc.trim()||busy||loading} onClick={()=>load(doc)}>Buscar evento</Button></Stack>{events.map(e=><Stack key={e.id} direction="row" alignItems="center" justifyContent="space-between"><Typography variant="body2">NF {e.document} · Origem {e.origin} · Evento #{e.id}</Typography><Button disabled={busy} onClick={()=>mutate("receipts/admin/",{event_id:e.id})}>Importar pendência</Button></Stack>)}</Stack></Paper>}
  {error&&<Alert severity="error">{error}</Alert>}{success&&<Alert severity="success">{success}</Alert>}
- {mode==="project"&&<Stack direction="row" spacing={1}><Button variant={!history?"contained":"outlined"} onClick={()=>{setHistory(false);setSelected(null)}}>Pendentes</Button><Button variant={history?"contained":"outlined"} onClick={()=>{setHistory(true);setSelected(null)}}>Histórico</Button></Stack>}
- <TextField size="small" label="Buscar NF, produto ou almoxarifado" value={search} onChange={e=>setSearch(e.target.value)}/>
+ {mode==="project"&&<Stack direction="row" spacing={1} alignItems="center"><Button disabled={busy} variant={!history?"contained":"outlined"} onClick={()=>{setHistory(false);setSelected(null)}}>Pendentes{pendingCount!==null?" ("+pendingCount+")":""}</Button><Button disabled={busy} variant={history?"contained":"outlined"} onClick={()=>{setHistory(true);setSelected(null)}}>Histórico</Button></Stack>}
+ <Stack direction={{xs:"column",sm:"row"}} spacing={1} alignItems={{sm:"center"}}>
+ {mode==="project"&&projectWarehouses.length>1&&<TextField select size="small" label="Almoxarifado" value={activeWarehouseFilter} disabled={busy||loading} onChange={e=>{setWarehouseFilter(e.target.value);setSelected(null)}} sx={{minWidth:0,width:{xs:"100%",sm:300},"& .MuiSelect-select":{display:"flex",alignItems:"center",gap:.75}}}>
+ <MenuItem value="all">Todos os almoxarifados</MenuItem>{projectWarehouses.map(w=>{const count=countForWarehouse(w.id);return <MenuItem key={w.id} value={String(w.id)} sx={{display:"flex",alignItems:"center",gap:.75,whiteSpace:"normal"}}><Box component="span" sx={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>{w.name}</Box>{count>0&&<Box component="span" title={count+" recebimentos pendentes"} sx={{display:"inline-flex",alignItems:"center",gap:.35,color:"#a8640b",fontWeight:750,flexShrink:0,fontSize:12}}><ReceiptIcon sx={{fontSize:16}}/>{count}</Box>}</MenuItem>})}
+ </TextField>}
+ <TextField size="small" label="Buscar NF, produto ou almoxarifado" value={search} onChange={e=>setSearch(e.target.value)} sx={{flex:1,minWidth:0,width:{xs:"100%",sm:"auto"}}}/>
+ </Stack>
  {loading?<Box sx={{p:4,textAlign:"center"}}><CircularProgress size={28}/></Box>:!shown.length?<Alert severity="info">Nenhum recebimento encontrado.</Alert>:shown.map(r=><Paper key={r.id} sx={{p:{xs:1.25,sm:2},minWidth:0,border:"1px solid #dce4ed",boxShadow:"0 2px 5px rgba(24,44,66,0.08)"}}><Stack spacing={{xs:1,sm:1.5}}>
  <Stack direction="row" alignItems="center" spacing={1} useFlexGap sx={{flexWrap:{xs:"wrap",sm:"nowrap"}}}><Box flex={1} sx={{minWidth:0,flexBasis:{xs:"100%",sm:"auto"}}}><Typography fontWeight={750} sx={{fontSize:{xs:14,sm:16}}}>NF {r.document} · Série {r.series}</Typography><Typography variant="body2" color="text.secondary" sx={{fontSize:{xs:12,sm:14},overflowWrap:"anywhere"}}>{r.warehouse||"Destino não identificado"} · Fiscal {r.destination} · Evento de {fiscalDate(r.date)} · {r.items.length} item(ns)</Typography><Typography variant="caption" color="text.secondary">{r.items.filter(i=>i.confirmed).length} de {r.items.length} conferidos</Typography></Box><Chip size="small" sx={{fontSize:11,height:22}} color={r.status==="received"?"success":["pending","partial","review","unassigned"].includes(r.status)?"warning":"default"} label={labels[r.status]||r.status}/><Button variant="outlined" color={selected===r.id?"error":"success"} disabled={busy} onClick={()=>{setSelected(selected===r.id?null:r.id);setTarget(r.warehouse_id||"");setReason("");setPermanent(false)}}>{selected===r.id?"Fechar":"Detalhes"}</Button></Stack>
  {selected===r.id&&<><Divider/>{mode==="admin"?<><Stack spacing={.5}>{r.items.map(i=><Typography key={i.id} variant="body2">{i.description} · {fmt(i.expected_quantity??i.fiscal_quantity)} {unit(i.unit)} · {i.confirmed?"Conferido: "+fmt(i.received_quantity)+" "+unit(i.unit):"Pendente"}</Typography>)}</Stack>
