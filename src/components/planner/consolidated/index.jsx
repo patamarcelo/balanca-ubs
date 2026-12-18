@@ -174,11 +174,11 @@ export default function ConsolidatedWorkspace({active,initial,onIndividual,onEdi
               </AccordionSummary>
               <AccordionDetails sx={{p:.75,pt:0}}>
                 {data?.error?<Alert severity="error">{data.error}</Alert>:!data?.base?(ready?<CircularProgress size={20}/>:<Typography variant="caption">Selecione safra e ciclo.</Typography>):!visible.length?<Typography variant="caption" color="text.secondary">Nenhum talhão neste filtro.</Typography>:visible.map(row=><Stack key={row.key} direction="row" alignItems="center" spacing={.5} sx={{borderTop:"1px solid",borderColor:"divider",py:.15}}>
-                  <Checkbox size="small" checked={!excluded.has(row.key)} disabled={exporting} onChange={()=>toggle(row.key)} inputProps={{"aria-label":"Selecionar "+row.label}} sx={{p:.5}}/>
+                  <Checkbox size="small" checked={!excluded.has(row.key)} disabled={exporting} onChange={()=>toggle(row.key)} inputProps={{"aria-label":"Selecionar "+row.name+" — "+row.projectName}} sx={{p:.5}}/>
                   <Box sx={{width:10,height:10,bgcolor:row.color,border:"1px solid #8a9299",flexShrink:0}}/>
                   <Box flex={1} minWidth={0}><Typography variant="body2" fontWeight={600}>{row.name}{!validPolygon(row)?" *":""}</Typography>{row.kind==="plantio"&&<Typography variant="caption" color="text.secondary" noWrap display="block">{row.culture||"Sem cultura"} · {row.status}</Typography>}</Box>
                   <Typography variant="caption" sx={{whiteSpace:"nowrap"}}>{formatArea(row.planned)}</Typography>
-                  {allowedEdit(row)&&<Tooltip title="Editar no Planner individual"><IconButton size="small" disabled={!complete||exporting} onClick={()=>editRow(row)} aria-label={"Editar "+row.label}><EditOutlinedIcon fontSize="small"/></IconButton></Tooltip>}
+                  {allowedEdit(row)&&<Tooltip title="Editar no Planner individual"><IconButton size="small" disabled={!complete||exporting} onClick={()=>editRow(row)} aria-label={"Editar "+row.name+" — "+row.projectName}><EditOutlinedIcon fontSize="small"/></IconButton></Tooltip>}
                 </Stack>)}
               </AccordionDetails>
             </Accordion>;

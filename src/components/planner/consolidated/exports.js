@@ -8,10 +8,12 @@ const kmlColor = (color,alpha)=>{const h=hex(color);return alpha+h.slice(4,6)+h.
 const rgb = color=>hex(color).match(/../g).map(v=>parseInt(v,16));
 const num = n=>Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const groupRows = rows=>Array.from(rows.reduce((m,row)=>{
-  if(!m.has(row.projectId))m.set(row.projectId,{id:row.projectId,name:row.projectName,code:row.code,rows:[]});
+  if(!m.has(row.projectId))m.set(row.projectId,{id:row.projectId,name:row.projectName,rows:[]});
   m.get(row.projectId).rows.push(row);return m;
 },new Map()).values());
 const pretty = row=>row.name+(validPolygon(row)?"":" *");
+// Stable XML IDs distinguish identically named parcels without exposing project codes in labels.
+const featureId = (row,kind)=>kind+"-"+Array.from(row.key,c=>c.codePointAt(0).toString(16)).join("-");
 function center(row){
   const lat=Number(row.center?.lat??row.center?.latitude),lng=Number(row.center?.lng??row.center?.longitude);
   if(row.center&&Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=Math.min(...row.path.map(p=>p.lat))&&lat<=Math.max(...row.path.map(p=>p.lat))&&lng>=Math.min(...row.path.map(p=>p.lng))&&lng<=Math.max(...row.path.map(p=>p.lng)))return {lat,lng};
@@ -25,9 +27,9 @@ export function buildConsolidatedKml(rows,meta){
       if(first.lat!==last.lat||first.lng!==last.lng)ring.push(first);
       const fill=meta.colorMode==="blank"?0:1;
       const desc=[row.projectName,"Talhão "+row.name,row.culture,row.variety,row.status,formatArea(row.planned)].filter(Boolean).join(" | ");
-      return '<Placemark><name>'+xml(row.label)+'</name><description>'+xml(desc)+'</description><ExtendedData><Data name="projeto_id"><value>'+xml(row.projectId)+'</value></Data><Data name="registro_id"><value>'+xml(row.id)+'</value></Data><Data name="tipo"><value>'+xml(row.kind)+'</value></Data></ExtendedData><Style><LineStyle><color>ff202020</color><width>2</width></LineStyle><PolyStyle><color>'+kmlColor(row.color,"99")+'</color><fill>'+fill+'</fill><outline>1</outline></PolyStyle></Style><Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>'+ring.map(p=>p.lng+","+p.lat+",0").join(" ")+'</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>';
+      return '<Placemark id="'+featureId(row,"polygon")+'"><name>'+xml(row.name)+'</name><description>'+xml(desc)+'</description><ExtendedData><Data name="projeto_id"><value>'+xml(row.projectId)+'</value></Data><Data name="registro_id"><value>'+xml(row.id)+'</value></Data><Data name="tipo"><value>'+xml(row.kind)+'</value></Data></ExtendedData><Style><LineStyle><color>ff202020</color><width>2</width></LineStyle><PolyStyle><color>'+kmlColor(row.color,"99")+'</color><fill>'+fill+'</fill><outline>1</outline></PolyStyle></Style><Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>'+ring.map(p=>p.lng+","+p.lat+",0").join(" ")+'</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>';
     }).join("");
-    const labels=polygons.map(row=>{const p=center(row);return '<Placemark><name>'+xml(row.label)+'</name><styleUrl>#label</styleUrl><Point><coordinates>'+p.lng+','+p.lat+',0</coordinates></Point></Placemark>';}).join("");
+    const labels=polygons.map(row=>{const p=center(row);return '<Placemark id="'+featureId(row,"label")+'"><name>'+xml(row.name)+'</name><styleUrl>#label</styleUrl><Point><coordinates>'+p.lng+','+p.lat+',0</coordinates></Point></Placemark>';}).join("");
     return '<Folder><name>'+xml(group.name)+'</name><description>'+xml(formatArea(totals(group.rows).planned)+" | Sem contorno: "+totals(group.rows).missing)+'</description><Folder><name>Contornos</name>'+placemarks+'</Folder><Folder><name>Identificação</name>'+labels+'</Folder></Folder>';
   }).join("");
   if(!rows.some(validPolygon))throw new Error("Nenhum contorno disponível para exportação.");
@@ -56,7 +58,7 @@ function drawMap(pdf,rows,box){
   pdf.setFont("helvetica","bold");pdf.setFontSize(box.w<100?7:8);
   const occupied=[];
   let omitted=0;
-  // Display only the parcel name. Composite identifiers remain for selection and KML.
+  // Display only the parcel name. Composite identifiers remain internal for selection and feature identity.
   polygons.forEach(row=>{
     const [x,y]=project(center(row)),label=String(row.name);
     const width=pdf.getTextWidth(label),left=x-width/2,right=x+width/2,top=y-2.8,bottom=y+1;
@@ -80,7 +82,7 @@ function heading(pdf,title,subtitle,summary){
   line(pdf,subtitle,10,20,w-20,10);
   line(pdf,summary,10,26,w-20,9);
 }
-const projectSummary = (group,meta)=>{const t=totals(group.rows);return group.code+" | "+t.count+" talhões | "+formatArea(t.planned)+(meta.mode!=="base"?" plan.":"")+(t.missing?" | "+t.missing+" sem contorno":"");};
+const projectSummary = (group,meta)=>{const t=totals(group.rows);return t.count+" talhões | "+formatArea(t.planned)+(meta.mode!=="base"?" plan.":"")+(t.missing?" | "+t.missing+" sem contorno":"");};
 const summary = (rows,meta)=>{
   const t=totals(rows);
   return groupRows(rows).length+" projetos | "+t.count+" talhões | "+(meta.mode==="base"?"Área: ":"Planejado: ")+formatArea(t.planned)+(meta.mode!=="base"?" | Executado: "+formatArea(t.executed)+" | Falta: "+formatArea(t.remaining):"")+(t.missing?" | "+t.missing+" sem contorno":"");
@@ -143,7 +145,7 @@ function overviewColumn(pdf,groups,box,start,render=false){
   }
   while(groupIndex<groups.length){
     const group=groups[groupIndex];
-    const groupLines=measure(group.code+" – "+group.name+(rowIndex?" (cont.)":""),box.w-areaW-2*pad,true);
+    const groupLines=measure(group.name+(rowIndex?" (cont.)":""),box.w-areaW-2*pad,true);
     const groupHeight=height(groupLines)+.7;
     const firstLines=measure(pretty(group.rows[rowIndex]),box.w-areaW-2*pad,false);
     if(y+groupHeight+height(firstLines)>end)break;
@@ -237,9 +239,9 @@ export function buildConsolidatedPdf(rows,meta,format){
     const title=meta.title+" – Resumo por projeto";
     const reportHead=()=>heading(pdf,title,meta.subtitle,summary(rows,meta));
     reportHead();
-    table(pdf,groups.map(g=>{const t=totals(g.rows);return [g.code,g.name,t.count,num(t.planned),...(base?[]:[num(t.executed),num(t.remaining)]),t.missing];}),
+    table(pdf,groups.map(g=>{const t=totals(g.rows);return [g.name,t.count,num(t.planned),...(base?[]:[num(t.executed),num(t.remaining)]),t.missing];}),
       base?["Código","Projeto","Talhões","Área (ha)","Sem contorno"]:["Código","Projeto","Talhões","Plan. (ha)","Exec. (ha)","Falta (ha)","Sem contorno"],
-      base?[.13,.43,.13,.19,.12]:[.10,.32,.10,.13,.13,.13,.09],33,reportHead);
+      base?[.56,.13,.19,.12]:[.42,.10,.13,.13,.13,.09],33,reportHead);
     groups.forEach(group=>{
       pdf.addPage();
       const subtitle=meta.subtitle+" | "+projectSummary(group,meta);
