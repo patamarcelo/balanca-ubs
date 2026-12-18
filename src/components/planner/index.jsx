@@ -25,6 +25,7 @@ import { cultureOptions, varietyOptions, filterPlantios } from "./filters";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlane, faFilePdf } from "@fortawesome/free-solid-svg-icons";
 import { Tooltip } from "@mui/material";
+import ConsolidatedWorkspace from "./consolidated";
 
 const empty = { projetos: [], safras: [], ciclos: [], culturas: [], variedades: [], permissions: {} };
 const initialFilters = { projeto_id: "", safra_id: "", ciclo_id: "" };
@@ -144,10 +145,30 @@ function MultiChoice({label,value,onChange,items,disabled}) {
 export default function Planner() {
   const parentTheme = useTheme();
   const plannerTheme = useMemo(() => createPlannerTheme(parentTheme), [parentTheme]);
-  return <ThemeProvider theme={plannerTheme}><PlannerWorkspace /></ThemeProvider>;
+  return <ThemeProvider theme={plannerTheme}><PlannerModes /></ThemeProvider>;
 }
 
-function PlannerWorkspace() {
+// Keep the individual workspace intact. The consolidated workspace stays
+// mounted while a user edits a specific project, preserving its selection.
+function PlannerModes() {
+  const [view,setView]=useState("individual");
+  const [initial,setInitial]=useState(null);
+  const [editTarget,setEditTarget]=useState(null);
+  const [refreshRequest,setRefreshRequest]=useState(null);
+  const showConsolidated=filters=>{
+    if(!initial)setInitial(filters);
+    if(initial)setRefreshRequest({projectId:editTarget&&String(filters.projeto_id)===String(editTarget.projeto_id)?editTarget.projeto_id:null});
+    setEditTarget(null);setView("consolidated");
+  };
+  return <>
+    {view==="individual"&&<PlannerWorkspace key={editTarget?JSON.stringify(editTarget):"individual"} initialTarget={editTarget} onConsolidated={showConsolidated}/>}
+    {initial&&<ConsolidatedWorkspace active={view==="consolidated"} initial={initial} refreshRequest={refreshRequest}
+      onIndividual={()=>{setEditTarget(null);setView("individual");}}
+      onEdit={target=>{setEditTarget(target);setView("individual");}}/>}
+  </>;
+}
+
+function PlannerWorkspace({initialTarget,onConsolidated}) {
   const [catalog, setCatalog] = useState(empty);
   const [filters, setFilters] = useState(initialFilters);
   const mainSafraCiclo = useSelector(selectSafraCiclo);
@@ -160,7 +181,8 @@ function PlannerWorkspace() {
   const [varietyFilter, setVarietyFilter] = useState([]);
   const [selected, setSelected] = useState([]);
   const [selectedPlantioIds, setSelectedPlantioIds] = useState([]);
-  const [mode, setMode] = useState("planejamento");
+  const [mode, setMode] = useState(initialTarget?.mode || "planejamento");
+  const pendingTarget=useRef(initialTarget);
   const [controlsExpanded, setControlsExpanded] = useState(true);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [loadingBase, setLoadingBase] = useState(false);
@@ -236,7 +258,7 @@ function PlannerWorkspace() {
       if (alive) {
         setCatalog(data);
         const firstLoad = !filtersInitialized.current;
-        const saved = firstLoad ? readPlannerFilters() : null;
+        const saved = firstLoad ? (initialTarget || readPlannerFilters()) : null;
         const defaults = defaultsRef.current;
         setFilters(current => resolvePlannerFilters(data, firstLoad ? saved : current, defaults));
         filtersInitialized.current = true;
@@ -245,10 +267,10 @@ function PlannerWorkspace() {
       if (alive) { setCatalogFailed(true); setError(errorMessage(e)); }
     }).finally(() => { if (alive) setLoadingCatalog(false); });
     return () => { alive = false; };
-  }, [catalogRevision]);
+  }, [catalogRevision, initialTarget]);
   useEffect(() => {
-    if (!loadingCatalog && !catalogFailed && filtersInitialized.current) persistPlannerFilters(filters);
-  }, [filters, loadingCatalog, catalogFailed]);
+    if (!initialTarget && !loadingCatalog && !catalogFailed && filtersInitialized.current) persistPlannerFilters(filters);
+  }, [filters, loadingCatalog, catalogFailed, initialTarget]);
   useEffect(() => {
     const seq = ++baseGeneration.current;
     diagnosticSeq.current++; setDiagnostic(null); setFocusConflict(null); setDiagnosing(false);
@@ -276,6 +298,7 @@ function PlannerWorkspace() {
 
   const chooseFilter = (key, value) => {
     if (filters[key] === value) return;
+    pendingTarget.current=null;
     setError(""); setNotice("");
     setCultureFilter([]); setVarietyFilter([]);
     const next = { ...filters, [key]: value };
@@ -330,16 +353,17 @@ function PlannerWorkspace() {
   const applyVariety = () => setEntries(old => old.map(e => ({ ...e, cultura_id: culture, variedade_id: variety })));
   const create = () => run(() => plannerApi.create({ ...filters, plantios: entries.map(({ talhao_id, variedade_id, area_planejamento_plantio }) => ({ talhao_id, variedade_id: variedade_id || null, area_planejamento_plantio })) }), "Plantios cadastrados com sucesso.", () => { setDialog(false); setMode("planejamento"); });
 
-  const beginEdit = () => {
-    if (!active || isWorking || !catalog.permissions.edit || active.finalizado_colheita || loadingPlantios || plantiosFailed) return;
-    const path = toPath(active.map_geo_points);
+  const beginPlantioEdit = row => {
+    if (!row || isWorking || !catalog.permissions.edit || row.finalizado_colheita || loadingPlantios || plantiosFailed) return;
+    const path = toPath(row.map_geo_points);
     if (path.length < 3) { setError("Plantio sem contorno válido."); return; }
     setError(""); setBasePreview(null);
-    const mode = active.inicializado_plantio ? "planted" : "planned";
+    const mode = row.inicializado_plantio ? "planted" : "planned";
     setAreaMode(mode);
-    setEditArea(String(mode === "planted" ? active.area_colheita ?? "" : active.area_planejamento_plantio ?? ""));
-    setEditPath(path); setEdit({ id: active.id, row: active, path, key: Date.now() });
+    setEditArea(String(mode === "planted" ? row.area_colheita ?? "" : row.area_planejamento_plantio ?? ""));
+    setEditPath(path); setEdit({ id: row.id, row, path, key: Date.now() });
   };
+  const beginEdit = () => beginPlantioEdit(active);
   const beginBaseEdit = row => {
     if (!row || isWorking || !catalog.permissions.edit_base) return;
     const path = toPath(row.map_geo_points);
@@ -348,6 +372,25 @@ function PlannerWorkspace() {
     setEditArea(String(row.area_total ?? ""));
     setEditPath(path); setEdit({ id: row.id, kind: "base", row, path, key: Date.now() });
   };
+  // Open the existing editor only once the exact requested record has
+  // loaded in the correct project; no mutation is performed automatically.
+  useEffect(()=>{
+    const target=pendingTarget.current;
+    if(!target||loadingCatalog||catalogFailed||String(projeto_id)!==String(target.projeto_id)||loadingBase||baseFailed||isWorking)return;
+    if(target.kind==="base"){
+      const row=base.find(t=>String(t.id)===String(target.id));
+      if(!row)return;
+      pendingTarget.current=null;
+      beginBaseEdit(row);
+    }else{
+      if(!ready||loadingPlantios||plantiosFailed)return;
+      const row=plantios.find(p=>String(p.id)===String(target.id));
+      if(!row)return;
+      pendingTarget.current=null;
+      setSelectedPlantioIds([row.id]);
+      beginPlantioEdit(row);
+    }
+  });
   const diagnoseBase = async () => {
     const seq = ++diagnosticSeq.current;
     setDiagnosing(true); setError(""); setFocusConflict(null); setDiagnostic(null);
@@ -507,8 +550,11 @@ function PlannerWorkspace() {
   return <Box sx={{ p: { xs: 1, md: 1 }, minWidth: 0, bgcolor: theme=>theme.palette.mode==="dark"?"#102536":theme.palette.background.default, color: "text.primary", border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
     <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} gap={1}>
       <Typography variant="h4" fontWeight="bold">Planejamento de Safra</Typography>
-      <Button size="small" variant="outlined" disabled={isWorking || loadingCatalog || loadingBase || loadingPlantios || (!projeto_id && !catalogFailed)}
-        onClick={catalogFailed ? () => setCatalogRevision(v => v+1) : refresh}>{catalogFailed ? "Tentar novamente" : "Atualizar"}</Button>
+      <Stack direction="row" spacing={.75} flexWrap="wrap">
+        <Button size="small" variant="outlined" disabled={isWorking || loadingCatalog} onClick={()=>onConsolidated(filters)}>{initialTarget?"Voltar ao consolidado":"Múltiplos projetos"}</Button>
+        <Button size="small" variant="outlined" disabled={isWorking || loadingCatalog || loadingBase || loadingPlantios || (!projeto_id && !catalogFailed)}
+          onClick={catalogFailed ? () => setCatalogRevision(v => v+1) : refresh}>{catalogFailed ? "Tentar novamente" : "Atualizar"}</Button>
+      </Stack>
     </Stack>
     <WorkspaceLayout>
       <Paper variant="outlined" sx={{gridArea:"controls",minWidth:0,minHeight:0,overflow:"hidden",display:"flex",flexDirection:"column",
@@ -539,7 +585,7 @@ function PlannerWorkspace() {
       </>}
     </Box>}
         {!loadingCatalog && !catalogFailed && projeto_id && !baseFailed && <>
-          <ToggleButtonGroup exclusive fullWidth size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {setMode(v); if(v==="base"||mode==="base"){setSelected([]);setSelectedPlantioIds([]);}if(v==="base"){setCultureFilter([]);setVarietyFilter([]);}}}}>
+          <ToggleButtonGroup exclusive fullWidth size="small" value={mode} disabled={isWorking} onChange={(_,v) => {if(v) {pendingTarget.current=null;setMode(v); if(v==="base"||mode==="base"){setSelected([]);setSelectedPlantioIds([]);}if(v==="base"){setCultureFilter([]);setVarietyFilter([]);}}}}>
             <ToggleButton value="base">Mapa base</ToggleButton><ToggleButton value="planejamento">Planejamento</ToggleButton><ToggleButton value="executado">Executado</ToggleButton>
           </ToggleButtonGroup>
           <Box sx={{display:"grid",gridTemplateColumns:"1fr 1fr 1.4fr",gap:.75}}>
