@@ -41,8 +41,20 @@ test("overview keeps a compact list beside the map and all project sections on c
   const full=buildConsolidatedPdf(rows,meta,"overview");
   const output=full.output();
   projects.forEach(p=>expect(output).toMatch(new RegExp("\\("+p.id_d+" .{1,3} "+p.id+"\\)")));
-  expect(output.match(/\(01\)/g)).toHaveLength(45);
+  expect(output.match(/\(01\)/g).length).toBeGreaterThanOrEqual(45);
   expect(output.match(/\(02 \*\)/g)).toHaveLength(45);
   expect(output.match(/\(30,00\)/g)).toHaveLength(45);
   expect(output.match(/\(40,00\)/g)).toHaveLength(45);
+  expect(output.match(/\(70,00\)/g).length).toBeGreaterThanOrEqual(45);
+});
+
+test("overview labels parcels only by name and displays project subtotal in the area column",()=>{
+  const project={id:104,nome:"Projeto Bernardo",id_d:"104"};
+  const selected=consolidateRows(project,{base:[{...base[0],id_talhao:"F03",area_total:186.11}],plantios:[]},"base","104");
+  expect(selected[0].label).toBe("104-F03");
+  const output=buildConsolidatedPdf(selected,meta,"overview").output();
+  expect(output.match(/\(F03\)/g)).toHaveLength(2);
+  expect(output.includes("(104-F03)")).toBe(false);
+  expect(output.match(/\(186,11\)/g)).toHaveLength(2);
+  expect(buildConsolidatedKml(selected,meta)).toContain("<name>104-F03</name>");
 });

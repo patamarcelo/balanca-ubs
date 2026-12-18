@@ -38,7 +38,7 @@ export function downloadConsolidatedKml(rows,meta){
   const a=document.createElement("a");a.href=url;a.download=meta.filename+".kml";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-function drawMap(pdf,rows,box,{prefix=false,labels=true,projectLabels=false}={}){
+function drawMap(pdf,rows,box){
   const polygons=rows.filter(validPolygon);
   pdf.setFillColor(255);pdf.setDrawColor(175);pdf.setLineWidth(.18);pdf.rect(box.x,box.y,box.w,box.h,"FD");
   if(!polygons.length){pdf.setFontSize(9);pdf.setTextColor(90);pdf.text("Sem contornos disponíveis",box.x+box.w/2,box.y+box.h/2,{align:"center"});return 0;}
@@ -53,16 +53,12 @@ function drawMap(pdf,rows,box,{prefix=false,labels=true,projectLabels=false}={})
     pdf.setFillColor(...rgb(row.color));pdf.setDrawColor(30);pdf.setLineWidth(.23);
     pdf.lines(pts.slice(1).map((pt,i)=>[pt[0]-pts[i][0],pt[1]-pts[i][1]]),first[0],first[1],[1,1],"FD",true);
   });
-  if(!labels)return 0;
   pdf.setFont("helvetica","bold");pdf.setFontSize(box.w<100?7:8);
   const occupied=[];
   let omitted=0;
-  const candidates=projectLabels?groupRows(polygons).map(group=>{
-    const points=group.rows.map(center),position=points.reduce((a,p)=>({lat:a.lat+p.lat/points.length,lng:a.lng+p.lng/points.length}),{lat:0,lng:0});
-    return {color:"#ffffff",position,label:group.code};
-  }):polygons.map(row=>({color:row.color,position:center(row),label:prefix?row.label:row.name}));
-  candidates.forEach(row=>{
-    const [x,rawY]=project(row.position),y=projectLabels?rawY-2:rawY,label=String(row.label);
+  // Display only the parcel name. Composite identifiers remain for selection and KML.
+  polygons.forEach(row=>{
+    const [x,y]=project(center(row)),label=String(row.name);
     const width=pdf.getTextWidth(label),left=x-width/2,right=x+width/2,top=y-2.8,bottom=y+1;
     if(left<box.x+1||right>box.x+box.w-1||top<box.y||bottom>box.y+box.h||occupied.some(b=>left<b.right+1&&right>b.left-1&&top<b.bottom+.5&&bottom>b.top-.5)){omitted++;return;}
     const [r,g,b]=rgb(row.color);pdf.setTextColor(.299*r+.587*g+.114*b<125?255:25);
@@ -147,13 +143,14 @@ function overviewColumn(pdf,groups,box,start,render=false){
   }
   while(groupIndex<groups.length){
     const group=groups[groupIndex];
-    const groupLines=measure(group.code+" – "+group.name+(rowIndex?" (cont.)":""),box.w-2*pad,true);
+    const groupLines=measure(group.code+" – "+group.name+(rowIndex?" (cont.)":""),box.w-areaW-2*pad,true);
     const groupHeight=height(groupLines)+.7;
     const firstLines=measure(pretty(group.rows[rowIndex]),box.w-areaW-2*pad,false);
     if(y+groupHeight+height(firstLines)>end)break;
     if(render){
       pdf.setFillColor(226,232,236);pdf.rect(box.x,y,box.w,groupHeight,"F");
       drawText(groupLines,box.x+pad,y+3,true);
+      drawText(num(totals(group.rows).planned),box.x+box.w-pad,y+3,true,"right");
     }
     y+=groupHeight;
     while(rowIndex<group.rows.length){
@@ -186,8 +183,7 @@ function overviewList(pdf,groups,meta,rows,w,h){
   const doubleEnd=overviewColumn(pdf,groups,{x:14+colWidth,y:firstY,w:colWidth,h:height},doubleFirst);
   const useTwo=single.groupIndex<groups.length&&doubleEnd.groupIndex===groups.length;
   const sidebarW=useTwo?twoWide:oneWide;
-  const projectLabels=groups.length>6;
-  const omitted=drawMap(pdf,groups.flatMap(g=>g.rows),{x:14+sidebarW,y:31,w:w-24-sidebarW,h:h-49},{prefix:true,projectLabels});
+  const omitted=drawMap(pdf,groups.flatMap(g=>g.rows),{x:14+sidebarW,y:31,w:w-24-sidebarW,h:h-49});
   line(pdf,"Relação de talhões",10,35,sidebarW,9,true);
   let cursor=start;
   for(let i=0;i<(useTwo?2:1);i++){
@@ -195,7 +191,7 @@ function overviewList(pdf,groups,meta,rows,w,h){
     cursor=overviewColumn(pdf,groups,{x:10+i*(width+gap),y:firstY,w:width,h:height},cursor,true);
   }
   if(cursor.groupIndex<groups.length)line(pdf,"Relação continua nas próximas páginas.",10,h-16,sidebarW,8);
-  const note=[projectLabels?"Identificação por projeto nesta escala.":"",omitted?omitted+" rótulos omitidos no mapa.":"",meta.mode!=="base"?"Áreas planejadas.":"",totals(rows).missing?"* sem contorno válido.":""].filter(Boolean).join(" ");
+  const note=[omitted?omitted+" rótulos omitidos no mapa.":"",meta.mode!=="base"?"Áreas planejadas.":"",totals(rows).missing?"* sem contorno válido.":""].filter(Boolean).join(" ");
   if(note)line(pdf,note,14+sidebarW,h-13,w-24-sidebarW,8);
   // No parcel is truncated or lost because of the available map space.
   // Continuation pages use full-width columns with repeated project headings.

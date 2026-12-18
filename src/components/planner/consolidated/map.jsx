@@ -29,7 +29,7 @@ export default function ConsolidatedMap({rows,excluded,focus,onToggle}){
   return <Box sx={{height:"100%",position:"relative"}}>
     <GoogleMap mapContainerStyle={style} center={center} zoom={5} options={options} onLoad={setMap} onUnmount={()=>setMap(null)} onZoomChanged={()=>map&&setZoom(map.getZoom()||5)}>
       {polygons.map(row=><PolygonF key={row.key} path={row.path} options={{fillColor:row.color,fillOpacity:excluded.has(row.key)?.06:.48,strokeColor:excluded.has(row.key)?"#9ca3af":"#ffffff",strokeOpacity:excluded.has(row.key)?.45:1,strokeWeight:1.6}} onClick={()=>onToggle(row.key)}/>)}
-      {zoom>=12&&polygons.filter(row=>!excluded.has(row.key)).map(row=><MarkerF key={row.key} position={labelCenter(row)} label={{text:row.label,color:"#fff",fontSize:"11px",fontWeight:"bold"}} icon={{path:window.google.maps.SymbolPath.CIRCLE,scale:0}} onClick={()=>onToggle(row.key)}/>)}
+      {zoom>=12&&polygons.filter(row=>!excluded.has(row.key)).map(row=><MarkerF key={row.key} position={labelCenter(row)} label={{text:String(row.name),color:"#fff",fontSize:"11px",fontWeight:"bold"}} icon={{path:window.google.maps.SymbolPath.CIRCLE,scale:0}} onClick={()=>onToggle(row.key)}/>)}
     </GoogleMap>
   </Box>;
 }
