@@ -30,7 +30,19 @@ test("KML keeps project folders, unique parcel labels and transparent blank fill
   expect(buildConsolidatedKml(planted,{...meta,colorMode:"color"})).toContain("99337722");
 });
 test("PDF formats handle 45 projects with 6 projects per sheet and paginated detail",()=>{
-  expect(buildConsolidatedPdf(rows,meta,"overview").getNumberOfPages()).toBe(1);
+  expect(buildConsolidatedPdf(rows,meta,"overview").getNumberOfPages()).toBeGreaterThan(1);
   expect(buildConsolidatedPdf(rows,meta,"sheet").getNumberOfPages()).toBe(8);
   expect(buildConsolidatedPdf(rows,meta,"report").getNumberOfPages()).toBeGreaterThanOrEqual(46);
+});
+
+test("overview keeps a compact list beside the map and all project sections on continuation pages",()=>{
+  const small=buildConsolidatedPdf(rows.slice(0,6),meta,"overview");
+  expect(small.getNumberOfPages()).toBe(1);
+  const full=buildConsolidatedPdf(rows,meta,"overview");
+  const output=full.output();
+  projects.forEach(p=>expect(output).toMatch(new RegExp("\\("+p.id_d+" .{1,3} "+p.id+"\\)")));
+  expect(output.match(/\(01\)/g)).toHaveLength(45);
+  expect(output.match(/\(02 \*\)/g)).toHaveLength(45);
+  expect(output.match(/\(30,00\)/g)).toHaveLength(45);
+  expect(output.match(/\(40,00\)/g)).toHaveLength(45);
 });

@@ -124,6 +124,95 @@ function table(pdf,rows,headers,widths,startY,onPage,box){
     draw(cells,false,i%2?[244,246,247]:[255,255,255]);
   });
 }
+// Compact two-column list, with a repeated project heading when a group
+// continues in the next column/page. Measure and render the same layout.
+function overviewColumn(pdf,groups,box,start,render=false){
+  const font=8,pad=1.5,leading=3.25,areaW=24;
+  let y=box.y+5,{groupIndex,rowIndex}=start;
+  const end=box.y+box.h;
+  const measure=(text,width,bold)=>{
+    pdf.setFont("helvetica",bold?"bold":"normal");pdf.setFontSize(font);
+    return pdf.splitTextToSize(String(text),width);
+  };
+  const height=lines=>Math.max(3.8,1+lines.length*leading);
+  const drawText=(lines,x,baseline,bold,align="left")=>{
+    pdf.setFont("helvetica",bold?"bold":"normal");pdf.setFontSize(font);
+    pdf.setTextColor(30);pdf.text(lines,x,baseline,{align,lineHeightFactor:1.15});
+  };
+  if(render){
+    pdf.setFillColor(44,60,70);pdf.rect(box.x,box.y,box.w,5,"F");
+    pdf.setFont("helvetica","bold");pdf.setFontSize(font);pdf.setTextColor(255);
+    pdf.text("Talhão",box.x+pad,box.y+3.5);
+    pdf.text("Área (ha)",box.x+box.w-pad,box.y+3.5,{align:"right"});
+  }
+  while(groupIndex<groups.length){
+    const group=groups[groupIndex];
+    const groupLines=measure(group.code+" – "+group.name+(rowIndex?" (cont.)":""),box.w-2*pad,true);
+    const groupHeight=height(groupLines)+.7;
+    const firstLines=measure(pretty(group.rows[rowIndex]),box.w-areaW-2*pad,false);
+    if(y+groupHeight+height(firstLines)>end)break;
+    if(render){
+      pdf.setFillColor(226,232,236);pdf.rect(box.x,y,box.w,groupHeight,"F");
+      drawText(groupLines,box.x+pad,y+3,true);
+    }
+    y+=groupHeight;
+    while(rowIndex<group.rows.length){
+      const row=group.rows[rowIndex];
+      const lines=measure(pretty(row),box.w-areaW-2*pad,false);
+      const rowHeight=height(lines);
+      if(y+rowHeight>end)return {groupIndex,rowIndex};
+      if(render){
+        if(rowIndex%2){pdf.setFillColor(246,247,248);pdf.rect(box.x,y,box.w,rowHeight,"F");}
+        drawText(lines,box.x+pad,y+3,false);
+        drawText(num(row.planned),box.x+box.w-pad,y+3,false,"right");
+      }
+      y+=rowHeight;rowIndex++;
+    }
+    groupIndex++;rowIndex=0;
+  }
+  return {groupIndex,rowIndex};
+}
+function overviewList(pdf,groups,meta,rows,w,h){
+  const gap=4,firstY=38,bottom=h-19;
+  const height=bottom-firstY;
+  const start={groupIndex:0,rowIndex:0};
+  const oneWide=Math.min(82,(w-20)*.29);
+  const twoWide=Math.min(126,(w-20)*.45);
+  const colWidth=(twoWide-gap)/2;
+  // Use a second column beside the map only if that accommodates the
+  // complete list. Otherwise maximize map space and continue on extra sheets.
+  const single=overviewColumn(pdf,groups,{x:10,y:firstY,w:oneWide,h:height},start);
+  const doubleFirst=overviewColumn(pdf,groups,{x:10,y:firstY,w:colWidth,h:height},start);
+  const doubleEnd=overviewColumn(pdf,groups,{x:14+colWidth,y:firstY,w:colWidth,h:height},doubleFirst);
+  const useTwo=single.groupIndex<groups.length&&doubleEnd.groupIndex===groups.length;
+  const sidebarW=useTwo?twoWide:oneWide;
+  const projectLabels=groups.length>6;
+  const omitted=drawMap(pdf,groups.flatMap(g=>g.rows),{x:14+sidebarW,y:31,w:w-24-sidebarW,h:h-49},{prefix:true,projectLabels});
+  line(pdf,"Relação de talhões",10,35,sidebarW,9,true);
+  let cursor=start;
+  for(let i=0;i<(useTwo?2:1);i++){
+    const width=useTwo?colWidth:oneWide;
+    cursor=overviewColumn(pdf,groups,{x:10+i*(width+gap),y:firstY,w:width,h:height},cursor,true);
+  }
+  if(cursor.groupIndex<groups.length)line(pdf,"Relação continua nas próximas páginas.",10,h-16,sidebarW,8);
+  const note=[projectLabels?"Identificação por projeto nesta escala.":"",omitted?omitted+" rótulos omitidos no mapa.":"",meta.mode!=="base"?"Áreas planejadas.":"",totals(rows).missing?"* sem contorno válido.":""].filter(Boolean).join(" ");
+  if(note)line(pdf,note,14+sidebarW,h-13,w-24-sidebarW,8);
+  // No parcel is truncated or lost because of the available map space.
+  // Continuation pages use full-width columns with repeated project headings.
+  const cols=Math.max(1,Math.floor((w-20+gap)/65));
+  const width=(w-20-gap*(cols-1))/cols;
+  while(cursor.groupIndex<groups.length){
+    pdf.addPage();
+    heading(pdf,meta.title+" – Relação de talhões",meta.subtitle,summary(rows,meta));
+    const before=cursor;
+    for(let i=0;i<cols&&cursor.groupIndex<groups.length;i++){
+      cursor=overviewColumn(pdf,groups,{x:10+i*(width+gap),y:31,w:width,h:h-49},cursor,true);
+    }
+    if(before.groupIndex===cursor.groupIndex&&before.rowIndex===cursor.rowIndex)
+      throw new Error("Não foi possível ajustar a relação de talhões ao tamanho de papel selecionado.");
+    if(totals(rows).missing||meta.mode!=="base")line(pdf,[meta.mode!=="base"?"Áreas planejadas.":"",totals(rows).missing?"* sem contorno válido.":""].filter(Boolean).join(" "),10,h-13,w-20,8);
+  }
+}
 export function buildConsolidatedPdf(rows,meta,format){
   if(!rows.length)throw new Error("Selecione pelo menos um talhão.");
   const groups=groupRows(coloredRows(rows,meta.colorMode));
@@ -131,16 +220,7 @@ export function buildConsolidatedPdf(rows,meta,format){
   const w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight();
   if(format==="overview"){
     heading(pdf,meta.title,meta.subtitle,summary(rows,meta));
-    // Keep the global geography intact, with a compact code-to-project key.
-    const legendW=Math.min(88,(w-20)*.30);
-    const projectLabels=groups.length>6;
-    const omitted=drawMap(pdf,groups.flatMap(g=>g.rows),{x:14+legendW,y:31,w:w-24-legendW,h:h-49},{prefix:true,projectLabels});
-    line(pdf,"Projetos",10,35,legendW,9,true);
-    const step=Math.max(2.7,Math.min(5,(h-57)/groups.length));
-    const capacity=Math.floor((h-57)/step);
-    groups.slice(0,capacity).forEach((group,i)=>line(pdf,group.code+" – "+group.name,10,40+i*step,legendW,step<3.5?7:8));
-    if(groups.length>capacity)line(pdf,"+"+(groups.length-capacity)+" projetos na legenda do relatório",10,h-17,legendW,7);
-    if(projectLabels||omitted)line(pdf,(projectLabels?"Identificação por projeto nesta escala. ":"")+(omitted?omitted+" rótulos omitidos. ":"")+"Consulte a prancha ou relatório para os talhões.",10,h-13,w-20,8);
+    overviewList(pdf,groups,meta,rows,w,h);
   }else if(format==="sheet"){
     const gap=4;
     for(let offset=0;offset<groups.length;offset+=6){
