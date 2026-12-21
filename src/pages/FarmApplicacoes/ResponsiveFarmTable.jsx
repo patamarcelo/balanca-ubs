@@ -13,7 +13,7 @@ const layouts={
  "farm-maintenance-plots":{title:0,wide:[4],actions:[4]},
  "farm-maintenance-inputs":{title:0,wide:[2,3,5],actions:[5],labels:{5:"Ação"}},
  "farm-stock-balances":{title:0},
- "farm-stock-history":{title:1,wide:[6,7],actions:[7]}
+ "farm-stock-history":{title:1,wide:[7,8],actions:[8]}
 };
 const elements=children=>Children.toArray(children).filter(isValidElement);
 const labelOf=cell=>{
