@@ -79,7 +79,8 @@ const ProjectMultiSelect = ({
  const visibleGroups=groups.map(group=>({
   ...group, visible:sortProjects(group.projetos).filter(project=>
    (!onlySelected||selectedSet.has(project)) && (!term||normalize(group.fazenda).includes(term)||normalize(project).includes(term)))
- })).filter(group=>group.visible.length);
+ })).filter(group=>group.visible.length)
+  .sort((a,b)=>a.fazenda.localeCompare(b.fazenda,"pt-BR"));
  const total=groups.reduce((n,group)=>n+group.projetos.length,0);
  const checkboxSx={p:.65,color:"text.secondary","&.Mui-checked, &.MuiCheckbox-indeterminate":{color:"primary.main"}};
  return <Box>
@@ -118,7 +119,7 @@ const ProjectMultiSelect = ({
        <Typography variant="caption" color="text.secondary" sx={{whiteSpace:"nowrap"}}>{count}/{all.length}</Typography>
        <IconButton size="small" aria-label={(isOpen?"Recolher ":"Expandir ")+group.fazenda} aria-expanded={isOpen} onClick={()=>setExpanded(v=>({...v,[group.fazenda]:!isOpen}))}>{isOpen?<ExpandMoreRoundedIcon fontSize="small"/>:<ChevronRightRoundedIcon fontSize="small"/>}</IconButton>
       </Stack>
-      {isOpen&&<Box sx={{px:1.25,py:.75}}>{group.visible.map(project=>
+      {isOpen&&<Box sx={{px:1.25,py:.75,display:"flex",flexDirection:"column",gap:1}}>{group.visible.map(project=>
        <FormControlLabel key={project} sx={{m:0,pl:2,pr:1,display:"flex",minHeight:36,borderRadius:"6px",bgcolor:selectedSet.has(project)?"#edf5f0":"transparent","&:hover":{bgcolor:selectedSet.has(project)?"#dcece2":"#edf2f5"}}}
         control={<Checkbox size="small" checked={selectedSet.has(project)} onChange={()=>toggleProject(project)} sx={checkboxSx}/>}
         label={<Typography variant="body2">{project}</Typography>}/>
