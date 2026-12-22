@@ -16,7 +16,7 @@ import { Alert, Box, Button, ButtonBase, Collapse, CircularProgress, Divider, Fo
 import { plannerApi, errorMessage } from "./api";
 import PlannerMap from "./map-page";
 import { CatalogSkeleton, MapLoading, WorkspaceLayout } from "./loading";
-import { formatArea, toPath, toPoints } from "./geometry";
+import { formatArea, toPath, toPoints, selectableBaseIds } from "./geometry";
 import { summarize } from "./progress";
 import { BasePlotCard, PlantioCard, PlotGrid } from "./plot-cards";
 import { downloadKml, downloadPdf } from "./exports";
@@ -235,7 +235,7 @@ function PlannerWorkspace({initialTarget,onConsolidated}) {
   const active = selectedPlantios.length===1 ? selectedPlantios[0] : null;
   const selectedProgress = useMemo(()=>summarize(selectedPlantios),[selectedPlantios]);
   const occupied = useMemo(() => new Set(plantios.flatMap(p => [p.talhao_id, p.talhao_origem_id].filter(Boolean))), [plantios]);
-  const selectableIds = useMemo(() => base.filter(t => !occupied.has(t.id) && toPath(t.map_geo_points).length >= 3).map(t => t.id), [base, occupied]);
+  const selectableIds = useMemo(() => selectableBaseIds(base, occupied), [base, occupied]);
   const selectableSet = useMemo(() => new Set(selectableIds), [selectableIds]);
   const selectedRows = base.filter(t => selected.includes(t.id) && selectableSet.has(t.id));
   const allSelected = selectableIds.length > 0 && selectedRows.length === selectableIds.length;
@@ -458,7 +458,7 @@ function PlannerWorkspace({initialTarget,onConsolidated}) {
   const startCut = (source = null) => {
     const row=source || selectedRows[0];
     if(!row || isWorking || !ready || plantiosFailed || loadingPlantios ||
-      (source ? !canSplitPlantio : selectedRows.length!==1 || !catalog.permissions.split)) return;
+      (source ? !canSplitPlantio : selectedRows.length!==1 || !catalog.permissions.split || toPath(row.map_geo_points).length<3)) return;
     setCut({...emptyCut,talhao_id:source?source.talhao_id:row.id,plantio_id:source?source.id:null,
       modificado:row.modificado,originName:row.id_talhao});
     setSplitReason(source?.inicializado_plantio||source?.finalizado_plantio?"Replantio":"Revisão do planejamento");
@@ -540,7 +540,8 @@ function PlannerWorkspace({initialTarget,onConsolidated}) {
       if(missing) setNotice(`Exportado. ${missing} talhão(ões) sem geometria não aparecem no mapa.`);
     }catch(e){setError(errorMessage(e));}finally{setExporting("");}
   };
-  const validSelected = !hasFilters && selectedRows.length && selectedRows.every(t => toPath(t.map_geo_points).length >= 3);
+  const validSelected = !hasFilters && selectedRows.length > 0;
+  const canSplitBase = validSelected && selectedRows.length===1 && toPath(selectedRows[0].map_geo_points).length>=3;
 
   const variants = id => catalog.variedades.filter(v => v.cultura_id === id);
   const varietyFields = (row, patch, optional = false) => <Stack direction="row" spacing={1}>
@@ -755,20 +756,20 @@ function PlannerWorkspace({initialTarget,onConsolidated}) {
               </Stack>}
               <Typography color="text.secondary" sx={{fontWeight:600}}>{selectedRows.length} selecionados · {formatArea(selectedArea)}</Typography>
               <Button variant="outlined" fullWidth onClick={toggleAll}
-                disabled={plantiosFailed || isWorking || !selectableIds.length}
+                disabled={plantiosFailed || loadingPlantios || !ready || isWorking || !selectableIds.length}
                 startIcon={allSelected ? <CheckBoxOutlinedIcon /> : selectedRows.length ? <IndeterminateCheckBoxOutlinedIcon /> : <CheckBoxOutlineBlankIcon />}>
                 {allSelected ? "Desmarcar todos" : `Selecionar todos (${selectableIds.length})`}
               </Button>
               <Box sx={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:1}}>
-              <Button variant="contained" onClick={startCreate} disabled={plantiosFailed || !ready || !validSelected || !catalog.permissions.create || mode==="executado"}>Novo plantio</Button>
-              <Button variant="outlined" onClick={()=>startCut()} disabled={plantiosFailed || !ready || selectedRows.length!==1 || !validSelected || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
+              <Button variant="contained" onClick={startCreate} disabled={plantiosFailed || loadingPlantios || !ready || !validSelected || !catalog.permissions.create || mode==="executado"}>Novo plantio</Button>
+              <Button variant="outlined" onClick={()=>startCut()} disabled={plantiosFailed || loadingPlantios || !ready || !canSplitBase || !catalog.permissions.split || mode==="executado"}>Dividir talhão</Button>
               </Box>
-              {selectableIds.length < base.length && <Typography variant="caption" color="text.secondary">{selectableIds.length} disponíveis para seleção. Talhões ocupados ou sem polígono ficam de fora.</Typography>}
+              {base.length>0 && <Typography variant="caption" color="text.secondary">{selectableIds.length} disponíveis para seleção. Talhões sem polígono podem ser planejados, mas não divididos. Talhões ocupados ficam de fora.</Typography>}
               <Divider />
               {!base.length && <Typography variant="caption" color="text.secondary">Nenhum talhão base cadastrado neste projeto.</Typography>}
               <PlotGrid minCardWidth={148}>
               {base.map(t => <BasePlotCard key={t.id} row={t} selected={selected.includes(t.id)} occupied={occupied.has(t.id)}
-                disabled={isWorking || plantiosFailed || occupied.has(t.id) || mode==="executado" || toPath(t.map_geo_points).length<3}
+                disabled={isWorking || loadingPlantios || plantiosFailed || !ready || !selectableSet.has(t.id) || mode==="executado"}
                 onChange={()=>select(t.id)} onEdit={catalog.permissions.edit_base&&!isWorking&&toPath(t.map_geo_points).length>=3?()=>beginBaseEdit(t):null} />)}
               </PlotGrid>
               </>}

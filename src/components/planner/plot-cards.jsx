@@ -54,7 +54,7 @@ function MetricCells({items}) {
 
 export const BasePlotCard = memo(function BasePlotCard({row,selected,occupied,disabled,onChange,onEdit}) {
   const hasPolygon=toPath(row.map_geo_points).length>=3;
-  const status=!hasPolygon?"Sem polígono":occupied?"Planejado":"Disponível";
+  const status=occupied?(hasPolygon?"Planejado":"Planejado · sem polígono"):hasPolygon?"Disponível":disabled?"Sem polígono":"Disponível · sem polígono";
   return <Box component="label" sx={{...cardSx(selected),cursor:disabled?"default":"pointer",
     "&:hover":{borderColor:disabled?(selected?"primary.main":"divider"):"primary.main"}}}>
     <Stack spacing={.5}>
@@ -67,7 +67,7 @@ export const BasePlotCard = memo(function BasePlotCard({row,selected,occupied,di
         </Stack>
       </Stack>
       <MetricCells items={[{label:"Área oficial",short:"Área base (ha)",value:row.area_total}]}/>
-      <Typography component="div" sx={{fontSize:10,lineHeight:1.35,fontWeight:500,color:hasPolygon&&!occupied?"success.main":"text.secondary"}}>{status}</Typography>
+      <Typography component="div" sx={{fontSize:10,lineHeight:1.35,fontWeight:500,color:!occupied&&!disabled?(hasPolygon?"success.main":"warning.main"):"text.secondary"}}>{status}</Typography>
     </Stack>
   </Box>;
 });

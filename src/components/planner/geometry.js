@@ -16,3 +16,14 @@ export function suggestName(base, index) {
   }
   return base + suffix;
 }
+
+
+// An unmapped base plot can be planned by its official area; a malformed
+// nonempty contour remains excluded until corrected.
+export function selectableBaseIds(base, occupied) {
+  return base.filter(t => !occupied.has(t.id) && !t.talhao_origem_id &&
+    Number.isFinite(Number(t.area_total)) && Number(t.area_total)>0 &&
+    (t.map_geo_points == null || (Array.isArray(t.map_geo_points) &&
+      (t.map_geo_points.length===0 || toPath(t.map_geo_points).length>=3))))
+    .map(t => t.id);
+}
