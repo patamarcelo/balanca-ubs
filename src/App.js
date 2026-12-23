@@ -16,6 +16,7 @@ import "./index.css";
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import FarmApplicacoesApp from "./pages/FarmApplicacoes";
+import FarmErrorBoundary, { FarmDocumentLanguage } from "./pages/FarmApplicacoes/FarmErrorBoundary";
 import { signOutUser } from "./utils/firebase/firebase";
 import { useDispatch } from "react-redux";
 import { setUser } from "./store/user/user.action";
@@ -103,7 +104,7 @@ function App() {
 	}, [dispatch]);
 
 	if (/^\/farm-applicacoes(?:\/|$)/.test(location.pathname)) {
-		return <FarmApplicacoesApp session={session} />;
+		return <FarmDocumentLanguage><FarmErrorBoundary key={session.user?.uid || "guest"}><FarmApplicacoesApp session={session} /></FarmErrorBoundary></FarmDocumentLanguage>;
 	}
 	// Installed phone PWA: exclusive users open their authorized workspace directly.
 	const installedPhone = window.matchMedia("(max-width: 599.95px)").matches && (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true);
