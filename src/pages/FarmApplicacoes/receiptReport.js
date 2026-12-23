@@ -13,7 +13,7 @@ export function buildReceiptReportRows(items){
    number(fiscal)+" "+fiscalUnit, Number(reference)!==Number(fiscal)?number(reference)+" "+unit(item.unit):"—",
    confirmed?number(item.received_quantity)+" "+stockUnit:"_______________",
    confirmed?(delta>0?"+":"")+number(delta):"_______________",
-   confirmed?(delta===0?"Conferido":"Divergência"):"Pendente",confirmed?(item.note||""):""];
+   confirmed?(Number(item.received_quantity)===0&&Number(fiscal)>0?"Não recebido":delta===0?"Conferido":"Divergência"):"Pendente",confirmed?(item.note||""):""];
  });
 }
 export async function downloadReceiptReport(receipt){
