@@ -350,6 +350,8 @@ export default function ConsolidatedStockPanel() {
                     <Stack direction="row" spacing={1}>
                         <Button
                             size="small"
+                            variant="outlined"
+                            color="success"
                             onClick={() => {
                                 setFarmIds(null);
                                 setWarehouseIds(null);
@@ -360,6 +362,8 @@ export default function ConsolidatedStockPanel() {
                         </Button>
                         <Button
                             size="small"
+                            variant="outlined"
+                            color="warning"
                             onClick={() => {
                                 setFarmIds([]);
                                 setWarehouseIds(null);
