@@ -34,3 +34,36 @@ export async function downloadReceiptReport(receipt){
  for(let page=1;page<=doc.getNumberOfPages();page++){doc.setPage(page);doc.setFontSize(8);doc.text("FarmApplicacoes | Gerado em "+stamp,12,202);doc.text(page+" / "+doc.getNumberOfPages(),285,202,{align:"right"});}
  doc.save((manual?"Conferencia_REQ_":"Conferencia_NF_")+String(receipt.document).replace(/[^a-zA-Z0-9_-]/g,"_")+(manual?"":"_serie_"+String(receipt.series||"").replace(/[^a-zA-Z0-9_-]/g,"_"))+".pdf");
 }
+
+export function buildPendingReportRows(receipts) {
+ return receipts.flatMap(receipt=>{
+  const manual=receipt.source_type==="requisition";
+  const document=manual?receipt.document:"NF "+receipt.document+" · Série "+(receipt.series||"—");
+  return (receipt.items||[]).filter(item=>!item.confirmed).map(item=>[
+   document,receipt.warehouse||"—",
+   [item.description,item.code?"Cód. "+item.code:""].filter(Boolean).join("\n"),
+   number(item.expected_quantity??item.requested_quantity??item.fiscal_quantity)+" "+unit(item.unit||item.fiscal_unit),
+   "____________", "________________________________"
+  ]);
+ });
+}
+
+export async function downloadPendingReceiptsReport(scope, receipts) {
+ const [{jsPDF},{autoTable}]=await Promise.all([import("jspdf"),import("jspdf-autotable")]);
+ const rows=buildPendingReportRows(receipts);
+ if(!rows.length)throw new Error("Nenhum produto pendente de conferência.");
+ const doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+ doc.setFontSize(17);doc.setTextColor(20,44,72);doc.text("Relatório de recebimentos pendentes",12,15);
+ doc.setFontSize(11);doc.setTextColor(55);doc.text(doc.splitTextToSize(scope||"Almoxarifados do projeto",270),12,23);
+ doc.setFontSize(10);doc.text(receipts.length+" recebimento(s) · "+rows.length+" produto(s) pendente(s) · Somente itens ainda não conferidos",12,33);
+ autoTable(doc,{startY:39,margin:{left:12,right:12,top:14,bottom:19},
+  head:[["Documento","Almoxarifado","Produto","Quantidade esperada","Recebido","Observação / divergência"]],
+  body:rows,theme:"grid",styles:{fontSize:9,cellPadding:2.8,overflow:"linebreak",minCellHeight:13},
+  headStyles:{fillColor:[20,44,72]},columnStyles:{0:{cellWidth:43},1:{cellWidth:47},2:{cellWidth:65},3:{cellWidth:32},4:{cellWidth:32}},
+  showHead:"everyPage"});
+ let y=doc.lastAutoTable.finalY+10;if(y>178){doc.addPage();y=20;}
+ doc.setFontSize(10);doc.setTextColor(55);doc.text("Responsável pela conferência: ____________________________________    Data: ____/____/________",12,y);
+ const stamp=new Date().toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
+ for(let page=1;page<=doc.getNumberOfPages();page++){doc.setPage(page);doc.setFontSize(8);doc.text("FarmApplicacoes | Gerado em "+stamp,12,202);doc.text(page+" / "+doc.getNumberOfPages(),285,202,{align:"right"});}
+ doc.save("Recebimentos_pendentes_"+String(scope||"projeto").replace(/[^a-zA-Z0-9_-]/g,"_")+".pdf");
+}
