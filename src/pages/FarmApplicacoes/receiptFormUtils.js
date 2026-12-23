@@ -6,10 +6,11 @@ export function receiptItemStatus(item){
  if(n===0&&expected>0)return "Não recebido";
  return n===expected?"Conferido":"Divergência";
 }
-export function receiptQuantityNote(previous,value){
+export function receiptQuantityNote(previous,value,manual=false){
+ const defaultNote=manual?"Produto consta na requisição, mas não foi entregue.":NON_RECEIPT_NOTE;
  const zero=String(value).trim()!==""&&Number(value)===0;
- if(zero&&!previous.trim())return NON_RECEIPT_NOTE;
- if(!zero&&previous===NON_RECEIPT_NOTE)return "";
+ if(zero&&!previous.trim())return defaultNote;
+ if(!zero&&previous===defaultNote)return "";
  return previous;
 }
 export function missingReceiptProduct(confirmed,canConfirm,catalogReady,chosen){

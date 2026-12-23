@@ -1,3 +1,5 @@
+import TransferDialog from "./TransferDialog";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import ResponsiveFarmTable from "./ResponsiveFarmTable";
 import StockMovementFilter from "./StockMovementFilter";
 import {
@@ -110,6 +112,8 @@ const operationStyles = {
 };
 const historyTypes = {
     ...types,
+    transfer_in: "Entrada · transferência",
+    transfer_out: "Saída · transferência",
     ap_exit: "Retirada AP",
     ap_return: "Devolução AP",
     ap_reverse_in: "Estorno retirada AP",
@@ -201,6 +205,7 @@ export default function StockPanel({ project, viewState, onViewState }) {
         [error, setError] = useState(""),
         [modalError, setModalError] = useState(""),
         [refresh, setRefresh] = useState(0);
+    const [transferProduct,setTransferProduct]=useState(null);
     const [direction, setDirection] = useState("all"),
         [start, setStart] = useState(""),
         [end, setEnd] = useState("");
@@ -873,11 +878,12 @@ export default function StockPanel({ project, viewState, onViewState }) {
                                     <TableCell>Produto</TableCell>
                                     <TableCell>Categoria</TableCell>
                                     <TableCell align="right">Saldo físico</TableCell>
+                                    <TableCell align="center" sx={{width:90}}>Transferir</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody aria-busy={loading}>
                                 {loading
-                                    ? stockSkeletonRows(3)
+                                    ? stockSkeletonRows(4)
                                     : balances.map((b) => (
                                         <TableRow key={b.product_id}>
                                             <TableCell>{b.product}</TableCell>
@@ -895,6 +901,11 @@ export default function StockPanel({ project, viewState, onViewState }) {
                                                 >
                                                     {fmt(b.quantity)} {formatUnit(b.unit)}
                                                 </Typography>
+                                            </TableCell>
+                                            <TableCell align="center">
+                                                <Tooltip title={Number(b.quantity)>0?"Transferir para outro almoxarifado":"Sem saldo disponível"}>
+                                                    <span><IconButton size="small" color="primary" aria-label={"Transferir "+b.product} disabled={Number(b.quantity)<=0||!!data?.pending||!data?.warehouse?.active||busy} onClick={()=>setTransferProduct(b)}><SwapHorizIcon fontSize="small"/></IconButton></span>
+                                                </Tooltip>
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -1034,7 +1045,7 @@ export default function StockPanel({ project, viewState, onViewState }) {
                                                             "adjustment_out",
                                                             "ap_exit",
                                                             "ap_reverse_out",
-                                                            "manual_reverse_out"
+                                                            "manual_reverse_out", "transfer_out"
                                                         ].includes(m.kind)
                                                             ? "error"
                                                             : m.kind === "opening"
@@ -1602,6 +1613,7 @@ export default function StockPanel({ project, viewState, onViewState }) {
                     </Button>
                 </DialogActions>
             </Dialog>
+            {transferProduct&&<TransferDialog product={transferProduct} source={data?.warehouse} base={base} onClose={()=>setTransferProduct(null)} onSaved={result=>{staleWarehouseStock(result.source_id);staleWarehouseStock(result.destination_id);setTransferProduct(null);setRefresh(n=>n+1)}}/>}
         </Stack>
     );
 }

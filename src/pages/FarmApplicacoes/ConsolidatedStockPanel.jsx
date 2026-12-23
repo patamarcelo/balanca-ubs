@@ -49,6 +49,8 @@ const labels = {
     exit: "Saída",
     adjustment_in: "Ajuste positivo",
     adjustment_out: "Ajuste negativo",
+    transfer_in: "Entrada · transferência",
+    transfer_out: "Saída · transferência",
     ap_exit: "Retirada AP",
     ap_return: "Devolução AP",
     ap_reverse_in: "Estorno retirada AP",
@@ -666,7 +668,7 @@ export default function ConsolidatedStockPanel() {
                                                         "adjustment_out",
                                                         "ap_exit",
                                                         "ap_reverse_out",
-                                                        "manual_reverse_out"
+                                                        "manual_reverse_out", "transfer_out"
                                                     ].includes(m.kind)
                                                         ? "error"
                                                         : "success"

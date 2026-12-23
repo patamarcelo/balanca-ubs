@@ -1,6 +1,6 @@
 // Classify by the movement's physical direction, not the display label or status.
-const incoming=new Set(["opening","entry","adjustment_in","ap_return","ap_reverse_in","manual_reverse_in"]);
-const outgoing=new Set(["exit","adjustment_out","ap_exit","ap_reverse_out","manual_reverse_out"]);
+const incoming=new Set(["opening","entry","adjustment_in","ap_return","ap_reverse_in","manual_reverse_in","transfer_in"]);
+const outgoing=new Set(["exit","adjustment_out","ap_exit","ap_reverse_out","manual_reverse_out","transfer_out"]);
 export function movementDirection(kind){
  return incoming.has(kind)?"in":outgoing.has(kind)?"out":null;
 }
