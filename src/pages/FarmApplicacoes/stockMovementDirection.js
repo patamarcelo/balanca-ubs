@@ -21,3 +21,12 @@ export async function loadStockMovementPages(first,readPage,isCurrent=()=>true){
  }
  return isCurrent()?uniqueStockMovements(rows.filter(m=>!m.restricted_project)):[];
 }
+
+export function filterStockPeriod(rows,start,end,dayOf){
+ if(!start&&!end)return rows;
+ if(start&&end&&start>end)return [];
+ return rows.filter(row=>{
+  const day=dayOf(row);
+  return !!day&&(!start||day>=start)&&(!end||day<=end);
+ });
+}

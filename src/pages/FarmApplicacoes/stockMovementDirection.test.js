@@ -1,4 +1,4 @@
-import {movementDirection,filterStockMovements,uniqueStockMovements,loadStockMovementPages} from "./stockMovementDirection";
+import {movementDirection,filterStockMovements,uniqueStockMovements,loadStockMovementPages,filterStockPeriod} from "./stockMovementDirection";
 test("classifies all physical stock movement kinds including reversals",()=>{
  const inbound=["opening","entry","adjustment_in","ap_return","ap_reverse_in","manual_reverse_in"];
  const outbound=["exit","adjustment_out","ap_exit","ap_reverse_out","manual_reverse_out"];
@@ -23,4 +23,20 @@ test("consolidated direction includes later pages and discards restricted rows",
  expect(requested).toEqual([2]);
  expect(filterStockMovements(rows,"out").map(r=>r.id)).toEqual([3]);
  expect(await loadStockMovementPages({movement_count:2,page_size:1,movements:[{id:1}]},async()=>{throw Error("cancelled")},()=>false)).toEqual([]);
+});
+
+test("period filters effective date, including both endpoints, without mutating movement rows",()=>{
+ const rows=[
+  {id:1,movement_date:"2026-12-01",created_at:"2026-12-21",kind:"entry"},
+  {id:2,movement_date:"2026-12-10",created_at:"2026-12-21",kind:"exit"},
+  {id:3,movement_date:null,created_at:"2026-12-15",kind:"entry"},
+  {id:4,movement_date:"2026-12-23",created_at:"2026-12-23",kind:"entry"}
+ ];
+ const effective=m=>m.movement_date||m.created_at;
+ expect(filterStockPeriod(rows,"","",effective)).toBe(rows);
+ expect(filterStockPeriod(rows,"2026-12-10","2026-12-15",effective).map(m=>m.id)).toEqual([2,3]);
+ expect(filterStockPeriod(rows,"","2026-12-10",effective).map(m=>m.id)).toEqual([1,2]);
+ expect(filterStockPeriod(rows,"2026-12-15","",effective).map(m=>m.id)).toEqual([3,4]);
+ expect(filterStockPeriod(rows,"2026-12-15","2026-12-10",effective)).toEqual([]);
+ expect(filterStockPeriod(filterStockMovements(rows,"in"),"2026-12-10","2026-12-15",effective).map(m=>m.id)).toEqual([3]);
 });
