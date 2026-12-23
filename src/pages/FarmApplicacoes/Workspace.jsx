@@ -26,6 +26,8 @@ import {
   Skeleton,
   useMediaQuery
 } from "@mui/material";
+import { useOpenApplicationCounts } from "./useOpenApplicationCounts";
+import { isOpenApplication, applicationCountLabel } from "./applicationCountUtils";
 import WarehouseIcon from "@mui/icons-material/WarehouseOutlined";
 import Fade from "@mui/material/Fade";
 import StockPanel from "./StockPanel";
@@ -577,6 +579,7 @@ export default function Workspace({
   onRefresh,
   onApplicationUpdated,
   onApplicationDeleted,
+  applicationCountVersion,
   session
 }) {
   // Require both the session and the current server-side permissions to allow general navigation.
@@ -622,6 +625,7 @@ export default function Workspace({
         .sort((a, b) => a - b)
         .join(",")
     : null;
+  const openApplicationCounts = useOpenApplicationCounts(receiptKey, applicationCountVersion, project, page);
   const receiptSummary = receiptKey ? receiptCounts[receiptKey] : undefined;
   const receiptCount = receiptSummary?.count ?? 0;
   // Deduplicate physical warehouses shared by multiple authorized projects.
@@ -750,7 +754,7 @@ export default function Workspace({
     (s, a) => {
       const v = totals(a);
       return {
-        open: s.open + (!finished(a) ? 1 : 0),
+        open: s.open + (isOpenApplication(a) ? 1 : 0),
         total: s.total + v.total,
         done: s.done + v.done,
         remaining: s.remaining + v.remaining
@@ -765,7 +769,7 @@ export default function Workspace({
   const visible = apps.filter(
     (a) =>
       (filter === "all" ||
-        (filter === "open" && !finished(a)) ||
+        (filter === "open" && isOpenApplication(a)) ||
         (filter === "closed" && ["closed", "finalized"].includes(a.status))) &&
       (selectedHarvest === "all" ||
         a.plantations?.[0]?.plantation?.harvest_name === selectedHarvest) &&
@@ -1065,7 +1069,7 @@ export default function Workspace({
                     key={p.id}
                     fullWidth
                     onClick={() => choose(p)}
-                    aria-label={p.name}
+                    aria-label={p.name + (openApplicationCounts[p.id] > 0 ? ", " + applicationCountLabel(openApplicationCounts[p.id]) : "")}
                     sx={{
                       justifyContent: "flex-start",
                       textAlign: "left",
@@ -1084,6 +1088,20 @@ export default function Workspace({
                     >
                       {p.name}
                     </Box>
+                    {openApplicationCounts[p.id] > 0 && (
+                      <Box
+                        component="span"
+                        title={applicationCountLabel(openApplicationCounts[p.id])}
+                        sx={{
+                          ml: 1, flexShrink: 0, minWidth: 22, px: 0.8, py: 0.15,
+                          borderRadius: "999px", bgcolor: "#245e49", color: "#b5f3ce",
+                          textAlign: "center", fontSize: 11, fontWeight: 750,
+                          fontVariantNumeric: "tabular-nums", lineHeight: 1.5
+                        }}
+                      >
+                        {openApplicationCounts[p.id]}
+                      </Box>
+                    )}
                   </Button>
                 ))}
             </Box>
