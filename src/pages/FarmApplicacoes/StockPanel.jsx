@@ -36,7 +36,7 @@ const outgoing=k=>["exit","adjustment_out"].includes(k);
 const localDay=value=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));
 const today=()=>dayjs(localDay(new Date()));
 const movementDay=m=>m.movement_date||localDay(m.created_at);
-const movementDateLabel=m=>m.movement_date?dayjs(m.movement_date).format("DD/MM/YYYY"):new Date(m.created_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
+const movementDateLabel=m=>dayjs(movementDay(m)).format("DD/MM/YYYY");
 const compareHistory=(a,b)=>movementDay(b).localeCompare(movementDay(a))||new Date(b.created_at)-new Date(a.created_at);
 const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:6});
 const searchKey=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").replace(/\s+/g," ").trim();

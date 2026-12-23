@@ -11,7 +11,7 @@ export function buildReceiptReportRows(items){
   const delta=confirmed?Math.round((Number(item.received_quantity)-Number(fiscal))*1e6)/1e6:null;
   return [item.item_index??index+1, [item.description,item.code?"Cód. "+item.code:"",confirmed&&item.product?"Estoque: "+item.product:""].filter(Boolean).join("\n"),
    number(fiscal)+" "+fiscalUnit, Number(reference)!==Number(fiscal)?number(reference)+" "+unit(item.unit):"—",
-   confirmed?number(item.received_quantity)+" "+stockUnit:"_______________",
+   confirmed?number(item.received_quantity)+" "+stockUnit+(item.movement_date?"\n"+item.movement_date.split("-").reverse().join("/"):""):"_______________",
    confirmed?(delta>0?"+":"")+number(delta):"_______________",
    confirmed?(Number(item.received_quantity)===0&&Number(fiscal)>0?"Não recebido":delta===0?"Conferido":"Divergência"):"Pendente",confirmed?(item.note||""):""];
  });
@@ -26,7 +26,7 @@ export async function downloadReceiptReport(receipt){
  doc.setFontSize(11);doc.text("NF "+receipt.document+" · Série "+(receipt.series||"—")+" · "+(labels[receipt.status]||receipt.status||""),12,23);
  doc.setFontSize(10);doc.setTextColor(50);doc.text(doc.splitTextToSize((receipt.warehouse||"Destino não identificado")+" | Fiscal: "+(receipt.destination||"—")+" | Evento: "+date,270),12,30);
  doc.text(done+" de "+items.length+" itens conferidos · Regra numérica 1:1; diferença = recebido menos quantidade fiscal.",12,42);
- autoTable(doc,{startY:47,margin:{left:12,right:12,top:15,bottom:19},head:[["Item","Produto fiscal","Quantidade NF","Ref. revisada","Recebido","Diferença","Situação","Observação"]],body:buildReceiptReportRows(items),theme:"grid",styles:{fontSize:9,cellPadding:2.8,overflow:"linebreak",minCellHeight:13},headStyles:{fillColor:[20,44,72]},columnStyles:{0:{cellWidth:12},1:{cellWidth:64},2:{cellWidth:28},3:{cellWidth:27},4:{cellWidth:29},5:{cellWidth:27},6:{cellWidth:26}},didParseCell:({cell,row,column,section})=>{if(section==="body"&&column.index===6){cell.styles.textColor=row.raw[6]==="Conferido"?[38,115,67]:row.raw[6]==="Pendente"?[133,83,8]:[166,35,35];cell.styles.fontStyle="bold";}}});
+ autoTable(doc,{startY:47,margin:{left:12,right:12,top:15,bottom:19},head:[["Item","Produto fiscal","Quantidade NF","Ref. revisada","Recebido / data","Diferença","Situação","Observação"]],body:buildReceiptReportRows(items),theme:"grid",styles:{fontSize:9,cellPadding:2.8,overflow:"linebreak",minCellHeight:13},headStyles:{fillColor:[20,44,72]},columnStyles:{0:{cellWidth:12},1:{cellWidth:64},2:{cellWidth:28},3:{cellWidth:27},4:{cellWidth:29},5:{cellWidth:27},6:{cellWidth:26}},didParseCell:({cell,row,column,section})=>{if(section==="body"&&column.index===6){cell.styles.textColor=row.raw[6]==="Conferido"?[38,115,67]:row.raw[6]==="Pendente"?[133,83,8]:[166,35,35];cell.styles.fontStyle="bold";}}});
  let y=doc.lastAutoTable.finalY+10;if(y>178){doc.addPage();y=20;}
  doc.setFontSize(10);doc.setTextColor(50);doc.text("Responsável pela conferência: ____________________________________    Data: ____/____/________",12,y);
  const stamp=new Date().toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});

@@ -1,4 +1,4 @@
-import {receiptItemStatus,receiptQuantityNote,missingReceiptProduct,NON_RECEIPT_NOTE} from "./receiptFormUtils";
+import {receiptItemStatus,receiptQuantityNote,missingReceiptProduct,NON_RECEIPT_NOTE,receiptToday,validReceiptDate,displayReceiptDate} from "./receiptFormUtils";
 import {buildReceiptReportRows} from "./receiptReport";
 
 test("zero confirmed is not pending and is shown in report",()=>{
@@ -22,4 +22,20 @@ test("product is highlighted only when a check can be made and no product is sel
  expect(missingReceiptProduct(false,true,false,null)).toBe(false);
  expect(missingReceiptProduct(true,true,true,null)).toBe(false);
  expect(missingReceiptProduct(false,false,true,null)).toBe(false);
+});
+
+test("effective receipt day defaults to Brazil local date and validates retroactive days",()=>{
+ expect(receiptToday(new Date("2026-12-24T01:00:00Z"))).toBe("2026-12-23");
+ expect(validReceiptDate("2026-12-10","2026-12-23")).toBe(true);
+ expect(validReceiptDate("2026-12-23","2026-12-23")).toBe(true);
+ expect(validReceiptDate("2026-12-24","2026-12-23")).toBe(false);
+ expect(validReceiptDate("2026-02-30","2026-12-23")).toBe(false);
+ expect(validReceiptDate("","2026-12-23")).toBe(false);
+ expect(validReceiptDate("23/12/2026","2026-12-23")).toBe(false);
+ expect(displayReceiptDate("2026-12-10")).toBe("10/12/2026");
+});
+test("report displays effective date for positive or zero receipt",()=>{
+ const item={id:1,description:"Produto",confirmed:true,fiscal_quantity:100,received_quantity:0,unit:"l",movement_date:"2026-12-10"};
+ expect(buildReceiptReportRows([item])[0][4]).toBe("0 L\n10/12/2026");
+ expect(buildReceiptReportRows([{...item,received_quantity:100}])[0][4]).toBe("100 L\n10/12/2026");
 });

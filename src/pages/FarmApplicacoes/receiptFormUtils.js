@@ -15,3 +15,15 @@ export function receiptQuantityNote(previous,value){
 export function missingReceiptProduct(confirmed,canConfirm,catalogReady,chosen){
  return !confirmed&&canConfirm&&catalogReady&&!chosen;
 }
+
+export function receiptToday(now=new Date()){
+ return new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+}
+export function validReceiptDate(value,today=receiptToday()){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value>today)return false;
+ const parsed=new Date(value+"T00:00:00Z");
+ return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value&&value.slice(0,4)!=="0000";
+}
+export function displayReceiptDate(value){
+ return value?value.split("-").reverse().join("/"):"—";
+}
