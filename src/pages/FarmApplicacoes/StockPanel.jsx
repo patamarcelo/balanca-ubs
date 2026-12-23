@@ -22,6 +22,7 @@ import WarehouseIcon from "@mui/icons-material/WarehouseOutlined";
 import {farmRequest} from "../../services/farmApplicacoesApi";
 import {cachedFarmRequest,peekFarm,writeFarm,staleWarehouseStock,PRODUCT_CATALOG_PATH,stockProducts} from "../../store/farmApplicacoes/cache";
 import InputCategory from "./InputCategory";
+import { tableSx, panelSx, tablePanelSx, stockTableScrollSx, compactButtonSx, compactInputSx, sectionHeadingSx, sectionTitleSx, filterSx } from "./stockTableStyles";
 const types={opening:"Saldo inicial",entry:"Entrada",exit:"Saída",adjustment_in:"Ajuste positivo",adjustment_out:"Ajuste negativo"};
 const operationStyles={
  opening:{icon:InventoryIcon,color:"#245783",tint:"#eaf2fb",description:"Inventário inicial"},
@@ -41,24 +42,6 @@ const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:6});
 const searchKey=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").replace(/\s+/g," ").trim();
 const searchFields=values=>values.map(searchKey).filter(Boolean).join(" ");
 const errorText=e=>{const d=e.response?.data;return Array.isArray(d)?d.join(" "):d?.detail||e.message||"Não foi possível concluir a operação."};
-const tableSx={
- borderCollapse:"separate !important",borderSpacing:"0 !important",width:"100%",
- "&& .MuiTableCell-root":{padding:"8px 12px !important",border:"0 !important",borderBottom:"1px solid #e7edf4 !important",color:"#24384d !important",fontSize:13,lineHeight:1.4,fontVariantNumeric:"tabular-nums",verticalAlign:"middle",backgroundImage:"none !important"},
- "&& .MuiTableCell-head":{height:"38px !important",boxSizing:"border-box",padding:"9px 12px !important",backgroundColor:"#e4eee7 !important",color:"#36594a !important",fontWeight:"750 !important",fontSize:"12px !important",lineHeight:"18px !important",textTransform:"none",whiteSpace:"nowrap",borderBottom:"1px solid #d2e2d7 !important"},
- "&& .MuiTableBody-root .MuiTableRow-root:nth-of-type(odd) .MuiTableCell-root":{backgroundColor:"#fff !important"},
- "&& .MuiTableBody-root .MuiTableRow-root:nth-of-type(even) .MuiTableCell-root":{backgroundColor:"#f7f9fc !important"},
- "&& .MuiTableBody-root .MuiTableRow-root:hover .MuiTableCell-root":{backgroundColor:"#edf4fc !important"},
- "&& .MuiTableCell-alignRight":{textAlign:"right",whiteSpace:"nowrap"}
-};
-const panelSx={border:"1px solid #dce4ed",borderRadius:"6px",boxShadow:"none",overflow:"hidden",minWidth:0};
-const tablePanelSx={...panelSx,boxShadow:"0 2px 5px rgba(24,44,66,0.08), 0 6px 16px rgba(24,44,66,0.10)"};
-const stockTableScrollSx={maxHeight:"min(420px, 55vh)",overflow:"auto",scrollbarWidth:"thin",scrollbarColor:"#a7b7c9 transparent"};
-const compactButtonSx={fontSize:12,minHeight:30,px:1.25,py:.35,lineHeight:1.5,whiteSpace:"nowrap","& .MuiButton-startIcon":{mr:.65,ml:0},"& .MuiButton-startIcon > *:nth-of-type(1)":{fontSize:16}};
-const compactInputSx={"& .MuiOutlinedInput-root":{fontSize:12,minHeight:32},"& .MuiOutlinedInput-input":{py:.75},"& .MuiInputLabel-root":{fontSize:12},"& .MuiInputLabel-root:not(.MuiInputLabel-shrink)":{transform:"translate(14px, 8px) scale(1)"},"& .MuiSelect-select":{minHeight:"18px !important"}};
-const sectionHeadingSx={px:.25,pt:.75,pb:1.25,minWidth:0};
-const sectionTitleSx={fontSize:20,fontWeight:750,lineHeight:1.35,color:"#182c42"};
-const filterSx={...compactInputSx,bgcolor:"#fff",minWidth:200,"& .MuiInputBase-input":{color:"#24384d"},"& .MuiOutlinedInput-notchedOutline":{borderColor:"#c5d2e0"},"&:hover .MuiOutlinedInput-notchedOutline":{borderColor:"#245783"}};
-
 function stockSkeletonRows(columns){return Array.from({length:4},(_,i)=><TableRow key={"skeleton-"+i}>{Array.from({length:columns},(_,j)=><TableCell key={j}><Skeleton animation="wave" variant="rounded" height={18} width={j===0?"85%":j===columns-1?"65%":"75%"} sx={{bgcolor:"#e5ecf4",ml:j===columns-1?"auto":0}}/></TableCell>)}</TableRow>)}
 
 const warehousePath=project=>"projects/"+project+"/warehouses/";
