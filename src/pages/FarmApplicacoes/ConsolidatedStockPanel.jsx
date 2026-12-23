@@ -302,7 +302,7 @@ export default function ConsolidatedStockPanel() {
         <Stack
             className="farm-stock-panel"
             spacing={2}
-            sx={{ p: { xs: 1.5, md: 2.5 }, minWidth: 0 }}
+            sx={{ p: { xs: 0, md: 0 }, minWidth: 0 }}
         >
             <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Box>

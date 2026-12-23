@@ -142,16 +142,19 @@ export default function StockMovementFilter({
           inputProps={{ "aria-label": "Data final" }}
           error={invalid}
         />
-        <Button
-          size="small"
-          color="warning"
-          variant="outlined"
-          sx={compactButtonSx}
-          onClick={onClear}
-          disabled={!start && !end}
-        >
-          Limpar período
-        </Button>
+        {
+          (start || end) &&
+          <Button
+            size="small"
+            color="warning"
+            variant="outlined"
+            sx={compactButtonSx}
+            onClick={onClear}
+            disabled={!start && !end}
+          >
+            Limpar período
+          </Button>
+        }
       </Box>
     </Box>
   );
