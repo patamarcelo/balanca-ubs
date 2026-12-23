@@ -117,7 +117,7 @@ export default function StockPanel({project,viewState,onViewState}){
  const change=fn=>v=>{op.current=crypto.randomUUID();fn(v)};
  const searchIndex=useMemo(()=>{
   const warehouseName=data?.warehouse?.name;
-  const balanceRows=(data?.balances||[]).map(b=>({row:b,key:searchFields([
+  const balanceRows=(data?.balances||[]).filter(b=>Number(b.quantity)!==0).map(b=>({row:b,key:searchFields([
    b.product,b.product_id,b.category,b.unit,formatUnit(b.unit),b.quantity,fmt(b.quantity),
    fmt(b.quantity)+" "+formatUnit(b.unit),warehouseName,Number(b.quantity)<0?"Saldo negativo":Number(b.quantity)===0?"Saldo zerado":"Saldo positivo"
   ])}));
