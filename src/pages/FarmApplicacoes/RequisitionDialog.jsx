@@ -8,15 +8,9 @@ import {farmRequest} from "../../services/farmApplicacoesApi";
 import InputCategory from "./InputCategory";
 import {formatUnit} from "./units";
 import {validPositiveQuantity} from "./physicalOperationUtils";
+import {sectionSx,fieldSx,outlinedSx} from "./physicalOperationStyles";
 
 const empty=()=>({id:crypto.randomUUID(),product:null,quantity:"",productTouched:false,quantityTouched:false});
-const sectionSx={p:{xs:1.5,sm:2},borderColor:"#dce4ed",borderRadius:"6px"};
-const fieldSx={
- "& .MuiOutlinedInput-root":{bgcolor:"#fff",minHeight:42,borderRadius:"5px","& fieldset":{borderColor:"#c4d0de"},"&:hover fieldset":{borderColor:"#7f9ab5"},"&.Mui-focused fieldset":{borderColor:"#245783"},"&.Mui-error fieldset, &.Mui-error:hover fieldset, &.Mui-error.Mui-focused fieldset":{borderColor:"#d32f2f"}},
- "& .MuiInputBase-input":{fontSize:14},
- "& .MuiFormHelperText-root":{mx:0,fontSize:11}
-};
-const outlinedSx={fontWeight:650,borderRadius:"4px",color:"#245783",borderColor:"#91abc4",whiteSpace:"nowrap",minHeight:32,px:1.25};
 export default function RequisitionDialog({onClose,onCreated}){
  const [catalog,setCatalog]=useState(null),[warehouse,setWarehouse]=useState(""),[warehouseTouched,setWarehouseTouched]=useState(false),[rows,setRows]=useState(()=>[empty()]),[note,setNote]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[uncertain,setUncertain]=useState(false);
@@ -69,3 +63,4 @@ export default function RequisitionDialog({onClose,onCreated}){
   <DialogActions sx={{px:2.5,py:1.5,gap:1}}><Button variant="outlined" sx={outlinedSx} onClick={close} disabled={busy}>Cancelar</Button><Button variant="contained" disabled={busy||!valid} onClick={save} startIcon={busy?<CircularProgress size={15} color="inherit"/>:undefined} sx={{minHeight:32,fontWeight:650}}>{busy?"Gerando…":uncertain?"Verificar / tentar novamente":"Gerar requisição"}</Button></DialogActions>
  </Dialog>
 }
+

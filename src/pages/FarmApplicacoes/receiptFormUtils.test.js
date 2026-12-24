@@ -4,7 +4,7 @@ import {buildReceiptReportRows} from "./receiptReport";
 test("zero confirmed is not pending and is shown in report",()=>{
  const item={id:1,description:"Produto",confirmed:true,fiscal_quantity:100,expected_quantity:100,received_quantity:0,unit:"l"};
  expect(receiptItemStatus(item)).toBe("Não recebido");
- expect(buildReceiptReportRows([item])[0][6]).toBe("Não recebido");
+ expect(buildReceiptReportRows([item])[0][5]).toBe("Não recebido");
  expect(receiptItemStatus({...item,confirmed:false})).toBe("Pendente");
  expect(receiptItemStatus({...item,received_quantity:25})).toBe("Divergência");
  expect(receiptItemStatus({...item,received_quantity:100})).toBe("Conferido");
@@ -36,6 +36,7 @@ test("effective receipt day defaults to Brazil local date and validates retroact
 });
 test("report displays effective date for positive or zero receipt",()=>{
  const item={id:1,description:"Produto",confirmed:true,fiscal_quantity:100,received_quantity:0,unit:"l",movement_date:"2026-12-10"};
- expect(buildReceiptReportRows([item])[0][4]).toBe("0 L\n10/12/2026");
- expect(buildReceiptReportRows([{...item,received_quantity:100}])[0][4]).toBe("100 L\n10/12/2026");
+ expect(buildReceiptReportRows([item])[0][3]).toBe("0 L\n10/12/2026");
+ expect(buildReceiptReportRows([{...item,received_quantity:100}])[0][3]).toBe("100 L\n10/12/2026");
 });
+

@@ -9,10 +9,10 @@ export function buildReceiptReportRows(items){
   const fiscalUnit=unit(item.fiscal_unit||item.unit), stockUnit=unit(item.received_unit||item.unit);
   const confirmed=!!item.confirmed&&item.received_quantity!=null;
   const delta=confirmed?Math.round((Number(item.received_quantity)-Number(fiscal))*1e6)/1e6:null;
-  return [item.item_index??index+1, [item.description,item.code?"Cód. "+item.code:"",confirmed&&item.product?"Estoque: "+item.product:""].filter(Boolean).join("\n"),
-   number(fiscal)+" "+fiscalUnit, Number(reference)!==Number(fiscal)?number(reference)+" "+unit(item.unit):"—",
-   confirmed?number(item.received_quantity)+" "+stockUnit+(item.movement_date?"\n"+item.movement_date.split("-").reverse().join("/"):""):"_______________",
-   confirmed?(delta>0?"+":"")+number(delta):"_______________",
+  return [index+1, [item.description,item.item_index!=null&&Number(item.item_index)!==index+1?"Item original: "+item.item_index:"",item.code?"Cód. "+item.code:"",confirmed&&item.product?"Estoque: "+item.product:""].filter(Boolean).join("\n"),
+   number(fiscal)+" "+fiscalUnit+(Number(reference)!==Number(fiscal)?"\nRef. física: "+number(reference)+" "+unit(item.unit):""),
+   confirmed?number(item.received_quantity)+" "+stockUnit+(item.movement_date?"\n"+item.movement_date.split("-").reverse().join("/"):""):"________",
+   confirmed?(delta>0?"+":"")+number(delta):"________",
    confirmed?(Number(item.received_quantity)===0&&Number(fiscal)>0?"Não recebido":delta===0?"Conferido":"Divergência"):"Pendente",confirmed?(item.note||""):""];
  });
 }
@@ -27,7 +27,7 @@ export async function downloadReceiptReport(receipt){
  doc.setFontSize(11);doc.text((manual?receipt.document:"NF "+receipt.document+" · Série "+(receipt.series||"—"))+" · "+(labels[receipt.status]||receipt.status||""),12,23);
  doc.setFontSize(10);doc.setTextColor(50);doc.text(doc.splitTextToSize((receipt.warehouse||"Destino não identificado")+(manual?" | Requisição: ":" | Fiscal: "+(receipt.destination||"—")+" | Evento: ")+date,270),12,30);
  doc.text(done+" de "+items.length+" itens conferidos · "+(manual?"Diferença = recebido menos quantidade requisitada.":"Regra numérica 1:1; diferença = recebido menos quantidade fiscal."),12,42);
- autoTable(doc,{startY:47,margin:{left:12,right:12,top:15,bottom:19},head:[["Item",manual?"Produto":"Produto fiscal",manual?"Quantidade requisitada":"Quantidade NF","Ref. revisada","Recebido / data","Diferença","Situação","Observação"]],body:buildReceiptReportRows(items),theme:"grid",styles:{fontSize:9,cellPadding:2.8,overflow:"linebreak",minCellHeight:13},headStyles:{fillColor:[20,44,72]},columnStyles:{0:{cellWidth:12},1:{cellWidth:64},2:{cellWidth:28},3:{cellWidth:27},4:{cellWidth:29},5:{cellWidth:27},6:{cellWidth:26}},didParseCell:({cell,row,column,section})=>{if(section==="body"&&column.index===6){cell.styles.textColor=row.raw[6]==="Conferido"?[38,115,67]:row.raw[6]==="Pendente"?[133,83,8]:[166,35,35];cell.styles.fontStyle="bold";}}});
+ autoTable(doc,{startY:47,margin:{left:12,right:12,top:15,bottom:19},head:[["Nº",manual?"Produto":"Produto fiscal",manual?"Quantidade requisitada":"Quantidade NF","Recebido / data","Diferença","Situação","Observação"]],body:buildReceiptReportRows(items),theme:"grid",styles:{fontSize:9,cellPadding:2.8,overflow:"linebreak",minCellHeight:13},headStyles:{fillColor:[20,44,72]},columnStyles:{0:{cellWidth:10,halign:"center",cellPadding:1.5},1:{cellWidth:76},2:{cellWidth:39},3:{cellWidth:35},4:{cellWidth:25},5:{cellWidth:28},6:{cellWidth:60}},didParseCell:({cell,row,column,section})=>{if(section==="body"&&column.index===5){cell.styles.textColor=row.raw[5]==="Conferido"?[38,115,67]:row.raw[5]==="Pendente"?[133,83,8]:[166,35,35];cell.styles.fontStyle="bold";}}});
  let y=doc.lastAutoTable.finalY+10;if(y>178){doc.addPage();y=20;}
  doc.setFontSize(10);doc.setTextColor(50);doc.text("Responsável pela conferência: ____________________________________    Data: ____/____/________",12,y);
  const stamp=new Date().toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
@@ -44,7 +44,7 @@ export function buildPendingReportRows(receipts) {
   return buildReceiptReportRows(receipt.items||[]).map(row=>[
    document,receipt.warehouse||"—",...row.slice(1)
   ]);
- });
+ }).map((row,index)=>[index+1,...row]);
 }
 
 export async function downloadCombinedReceiptsReport(scope, receipts, history=false) {
@@ -52,6 +52,7 @@ export async function downloadCombinedReceiptsReport(scope, receipts, history=fa
  const rows=buildPendingReportRows(receipts);
  if(!rows.length)throw new Error("Nenhum produto para impressão.");
  const doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+ const requisitionDocuments=new Set(receipts.filter(r=>r.source_type==="requisition").map(r=>r.document));
  const pending=rows.filter(row=>row[7]==="Pendente").length;
  const title=history?"Relatório de conferência de recebimentos":"Relatório de recebimentos pendentes";
  doc.setFontSize(17);doc.setTextColor(20,44,72);doc.text(title,12,15);
@@ -62,11 +63,12 @@ export async function downloadCombinedReceiptsReport(scope, receipts, history=fa
  doc.setFontSize(10);doc.text(receipts.length+" recebimento(s) · "+rows.length+" produto(s) · "+(rows.length-pending)+" conferido(s) · "+pending+" pendente(s)",12,summaryY);
  doc.setFontSize(9);doc.text("Diferença = quantidade recebida menos quantidade original da NF ou requisição.",12,summaryY+5);
  autoTable(doc,{startY:summaryY+9,margin:{left:12,right:12,top:14,bottom:19},
-  head:[["Documento","Almoxarifado","Produto","Quantidade NF / REQ","Ref. revisada","Recebido / data","Diferença","Situação","Observação"]],
+  head:[["Nº","Documento","Almoxarifado","Produto","Quantidade NF / REQ","Recebido / data","Diferença","Situação","Observação"]],
   body:rows,theme:"grid",styles:{fontSize:8.5,cellPadding:2.2,overflow:"linebreak",minCellHeight:12},
-  headStyles:{fillColor:[20,44,72]},columnStyles:{0:{cellWidth:33},1:{cellWidth:34},2:{cellWidth:46},3:{cellWidth:29},4:{cellWidth:22},5:{cellWidth:30},6:{cellWidth:20},7:{cellWidth:25},8:{cellWidth:34}},
+  headStyles:{fillColor:[20,44,72]},columnStyles:{0:{cellWidth:10,halign:"center",cellPadding:1.2},1:{cellWidth:42,cellPadding:1.7},2:{cellWidth:33},3:{cellWidth:45},4:{cellWidth:34},5:{cellWidth:30},6:{cellWidth:20},7:{cellWidth:24},8:{cellWidth:35}},
   showHead:"everyPage",
   didParseCell:({cell,row,column,section})=>{
+   if(section==="body"&&column.index===1&&requisitionDocuments.has(row.raw[1]))cell.styles.fontSize=7;
    if(section==="body"&&column.index===7){
     const status=row.raw[7];
     cell.styles.textColor=status==="Conferido"?[38,115,67]:status==="Pendente"?[133,83,8]:[166,35,35];
@@ -97,3 +99,4 @@ export function selectedHistoryReceipts(rows,selection,key,warehouseFilter="all"
  if(selection.key!==key)return [];
  return rows.filter(r=>isPrintableHistoryReceipt(r,warehouseFilter)&&selection.ids.includes(r.id));
 }
+
