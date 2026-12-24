@@ -6,6 +6,7 @@ import {AdapterDayjs} from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
 import "dayjs/locale/pt-br";
 import RequisitionDialog from "./RequisitionDialog";
+import {createReceiptReadGate,shouldRefreshReceiptList,retainReceiptSelection} from "./receiptSyncUtils";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DoneAllIcon from "@mui/icons-material/DoneAll";
@@ -88,33 +89,43 @@ function Item({item,receipt,index,total,products,catalogStatus,onRetry,canConfir
  </>}
  </Stack></Box>
 }
-export default function ReceiptsPanel({project,admin,onChanged,receiptSummary}){
+export default function ReceiptsPanel({project,admin,onChanged,receiptSummary,receiptSyncVersion}){
  const [mode,setMode]=useState(project?"project":"admin"),[rows,setRows]=useState([]),[products,setProducts]=useState([]),[warehouses,setWarehouses]=useState([]),[events,setEvents]=useState([]),[doc,setDoc]=useState(""),[search,setSearch]=useState(""),[history,setHistory]=useState(false),[canConfirm,setCanConfirm]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[success,setSuccess]=useState(""),[selected,setSelected]=useState(null),[target,setTarget]=useState(""),[reason,setReason]=useState("");
  const [permanent,setPermanent]=useState(false),[reverseTarget,setReverseTarget]=useState(null),[reverseReason,setReverseReason]=useState(""),[reverseItem,setReverseItem]=useState(null);
  const [catalogStatus,setCatalogStatus]=useState("idle"),[catalogRetry,setCatalogRetry]=useState(0);
  const [warehouseFilter,setWarehouseFilter]=useState("all"),[projectWarehouses,setProjectWarehouses]=useState([]);
  const [printing,setPrinting]=useState(null),[newReq,setNewReq]=useState(false),[removeTarget,setRemoveTarget]=useState(null),[removeReason,setRemoveReason]=useState("");
  const [historySelection,setHistorySelection]=useState({key:null,ids:[]});
- const generation=useRef(0),mutationLock=useRef(false);
- const load=useCallback(async(document="")=>{
-  const g=++generation.current;setLoading(true);setError("");setRows([]);setEvents([]);setProducts([]);setCatalogStatus("idle");setSelected(null);
+ const readGate=useRef(null),mutationLock=useRef(false),lastSync=useRef(receiptSyncVersion);
+ if(!readGate.current)readGate.current=createReceiptReadGate();
+ const load=useCallback(async(document="",silent=false)=>{
+  if(silent&&mutationLock.current)return;
+  const gate=readGate.current,g=gate.start(silent);
+  if(g===null)return;
+  if(!silent){setLoading(true);setError("");setRows([]);setEvents([]);setProducts([]);setCatalogStatus("idle");setSelected(null);}
   try{
    if(mode==="admin"&&admin){
     const d=await farmRequest("receipts/admin/?document="+encodeURIComponent(document));
-    if(g!==generation.current)return;setRows(d.receipts||[]);setWarehouses(d.warehouses||[]);setEvents(d.events||[]);
+    if(!gate.isCurrent(g))return;setRows(d.receipts||[]);setWarehouses(d.warehouses||[]);setEvents(d.events||[]);
    }else if(project){
     const params=new URLSearchParams({view:history?"history":"pending"});
     if(warehouseFilter!=="all")params.set("warehouse_id",warehouseFilter);
     const d=await farmRequest("projects/"+project+"/receipts/?"+params.toString());
-    if(g!==generation.current)return;
+    if(!gate.isCurrent(g))return;
     const receipts=d.receipts||[];
     setRows(receipts);setCanConfirm(d.can_confirm===true);
+    if(silent)setSelected(previous=>retainReceiptSelection(previous,receipts));
     setProjectWarehouses(Array.isArray(d.warehouses)?d.warehouses:[...new Map(receipts.filter(r=>r.warehouse_id).map(r=>[String(r.warehouse_id),{id:r.warehouse_id,name:r.warehouse||"Almoxarifado"}])).values()]);
 
    }
-  }catch(e){if(g===generation.current)setError(msg(e))}finally{if(g===generation.current)setLoading(false)}
+  }catch(e){if(gate.isCurrent(g)&&!silent)setError(msg(e))}finally{if(gate.finish(g)&&!silent)setLoading(false)}
  },[mode,project,admin,history,warehouseFilter]);
- useEffect(()=>{load();return()=>{generation.current++}},[load]);
+ useEffect(()=>{load();return()=>{readGate.current.invalidate()}},[load]);
+ useEffect(()=>{
+  if(!shouldRefreshReceiptList({mode,project,busy,loading,version:receiptSyncVersion,lastVersion:lastSync.current}))return;
+  lastSync.current=receiptSyncVersion;
+  load("",true);
+ },[mode,project,busy,loading,receiptSyncVersion,load]);
  const receipt=rows.find(r=>r.id===selected);
  useEffect(()=>{
   let live=true;setProducts([]);
@@ -125,7 +136,7 @@ export default function ReceiptsPanel({project,admin,onChanged,receiptSummary}){
   return()=>{live=false};
  },[mode,project,receipt?.warehouse_id,canConfirm,catalogRetry]);
  async function mutate(path,data,warehouse){
-  if(mutationLock.current)return false;mutationLock.current=true;setBusy(true);setError("");setSuccess("");
+  if(mutationLock.current)return false;mutationLock.current=true;readGate.current.invalidate();setBusy(true);setError("");setSuccess("");
   try{const result=await farmRequest(path,"POST",data);if(warehouse)staleWarehouseStock(warehouse);setSuccess("Operação registrada.");setReverseTarget(null);onChanged?.();if(mode==="project"&&result?.id){setRows(old=>old.map(r=>r.id===result.id?result:r));}else await load(mode==="admin"?doc:"");return true}
   catch(e){setError(msg(e));return false}finally{mutationLock.current=false;setBusy(false)}
  }

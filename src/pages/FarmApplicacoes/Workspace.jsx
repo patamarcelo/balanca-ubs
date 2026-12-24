@@ -33,6 +33,7 @@ import Fade from "@mui/material/Fade";
 import StockPanel from "./StockPanel";
 import ConsolidatedStockPanel from "./ConsolidatedStockPanel";
 import ReceiptsPanel from "./ReceiptsPanel";
+import {RECEIPT_SYNC_INTERVAL_MS} from "./receiptSyncUtils";
 import ReceiptIcon from "@mui/icons-material/LocalShippingOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import AgricultureIcon from "@mui/icons-material/Agriculture";
@@ -615,7 +616,8 @@ export default function Workspace({
   const receiptView = page === "receipts";
   // Receipt summary scoped by the server to all authorized projects.
   const [receiptCounts, setReceiptCounts] = useState({}),
-    [receiptVersion, setReceiptVersion] = useState(0);
+    [receiptVersion, setReceiptVersion] = useState(0),
+    [receiptSyncVersion, setReceiptSyncVersion] = useState(0);
   const receiptOwner = session.user?.uid;
   const receiptKey = receiptOwner
     ? receiptOwner +
@@ -680,7 +682,7 @@ export default function Workspace({
             current === generation &&
             Number.isSafeInteger(d?.count) &&
             d.count >= 0
-          )
+          ) {
             setReceiptCounts((previous) => {
               const next = {
                 count: d.count,
@@ -693,6 +695,8 @@ export default function Workspace({
                 ? previous
                 : { ...previous, [receiptKey]: next };
             });
+            setReceiptSyncVersion((v) => v + 1);
+          }
         })
         .catch(() => {
           /* Preserve last successful count on transient errors. */
@@ -704,12 +708,14 @@ export default function Workspace({
     refreshCount();
     window.addEventListener("focus", refreshCount);
     document.addEventListener("visibilitychange", onVisible);
+    const interval = receiptView ? window.setInterval(onVisible, RECEIPT_SYNC_INTERVAL_MS) : null;
     return () => {
       live = false;
+      if (interval !== null) window.clearInterval(interval);
       window.removeEventListener("focus", refreshCount);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [receiptKey, receiptVersion, page, project]);
+  }, [receiptKey, receiptVersion, page, project, receiptView]);
   const applicationView = !stockView && !receiptView;
   const navigate = (next) => {
     setPage(next);
@@ -1436,6 +1442,7 @@ export default function Workspace({
                 project={project}
                 admin={access.permissions?.canAdminFiscalReceipts === true}
                 receiptSummary={receiptSummary}
+                receiptSyncVersion={receiptSyncVersion}
                 onChanged={() => setReceiptVersion((v) => v + 1)}
               />
             </Box>
