@@ -22,7 +22,11 @@ export const farmSetupTheme = createTheme({
     MuiChip:{defaultProps:{size:"small",variant:"outlined"},styleOverrides:{root:{borderRadius:4,fontWeight:600}}},
     MuiDialogTitle:{styleOverrides:{root:{backgroundColor:"#f4f7fa",borderBottom:"1px solid #dce4ed",color:"#182c42",fontSize:19,fontWeight:750}}},
     MuiDialogContent:{styleOverrides:{root:{backgroundColor:"#f5f7fa"}}},
-    MuiDialogActions:{styleOverrides:{root:{backgroundColor:"#fff",padding:"12px 16px",borderTop:"1px solid #dce4ed"}}},
+    MuiDialogActions:{styleOverrides:{root:{backgroundColor:"#fff",padding:"12px 16px",borderTop:"1px solid #dce4ed",
+      "&& .MuiButton-outlinedError:not(.Mui-disabled)":{color:"#a34238",borderColor:"#cc8981",backgroundColor:"#fff7f6","&:hover":{borderColor:"#a34238",backgroundColor:"#fbe9e7"}},
+      "&& .MuiButton-outlinedWarning:not(.Mui-disabled)":{color:"#936000",borderColor:"#d6a744",backgroundColor:"#fff9eb","&:hover":{borderColor:"#936000",backgroundColor:"#fff1cc"}},
+      "&& .MuiButton-outlinedSuccess:not(.Mui-disabled)":{color:"#278449",borderColor:"#81b68e",backgroundColor:"#f2f9f3","&:hover":{borderColor:"#278449",backgroundColor:"#e3f2e6"}},
+    }}},
     // Legacy pages ship global th/td rules (including !important). Keep the
     // fix limited to the FarmSetup theme, without altering those pages.
     MuiTable:{styleOverrides:{root:{

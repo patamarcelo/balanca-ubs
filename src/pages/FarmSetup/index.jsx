@@ -50,7 +50,7 @@ function ConfigDialog({kind,item,managers,onClose,onSaved}){
     {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}
     <Alert severity="info" sx={{mb:2}}>Nome e código interno são protegidos. Corrigir a área oficial de um talhão aqui não altera áreas de plantio existentes.</Alert>
     <Stack spacing={2}>{configFields[kind].filter(([key])=>!(item.derived&&key==="area_total")).map(([key,label,type])=>type==="bool"?<FormControlLabel key={key} control={<Switch checked={values[key]===true} onChange={e=>setValues(old=>({...old,[key]:e.target.checked}))}/>} label={label}/>:type==="manager"?<TextField key={key} select label={label} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))}><MenuItem value="">Não atribuído</MenuItem>{values[key]!==""&&!managers.some(m=>m.id===Number(values[key]))&&<MenuItem value={values[key]}>Responsável atual (inativo)</MenuItem>}{managers.map(m=><MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>)}</TextField>:<TextField key={key} label={label} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))} multiline={key==="observacao"} minRows={key==="observacao"?2:undefined} fullWidth/>)}</Stack>
-    </DialogContent><DialogActions><Button onClick={onClose} disabled={busy}>Cancelar</Button><Button variant="outlined" onClick={save} disabled={busy}>{busy?"Salvando...":"Salvar"}</Button></DialogActions></Dialog>;
+    </DialogContent><DialogActions><Button variant="outlined" color="error" onClick={onClose} disabled={busy}>Cancelar</Button><Button variant="outlined" color="success" onClick={save} disabled={busy}>{busy?"Salvando...":"Salvar"}</Button></DialogActions></Dialog>;
 }
 
 function ProjectItem({farm,project,onNew,onEdit,revision}){

@@ -19,6 +19,8 @@ import { farmErrorMessage } from "../../services/farmRequestPolicy";
 import { formatArea } from "../../components/planner/geometry";
 import PreviewMap from "./PreviewMap";
 import ReviewTables from "./ReviewTables";
+import RowKmlPicker from "./RowKmlPicker";
+import { rowKmlCandidates, applyRowKml } from "./rowKml";
 import { groupReview, assignReviewRows, reviewKey, renameReviewRows } from "./reviewGroups";
 import { projectDestinations, destinationFor, validateStructure, applyStructureCodes, setupPayload } from "./structure";
 
@@ -39,13 +41,14 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
   const theme=useTheme(), mobile=useMediaQuery(theme.breakpoints.down("md"));
   const [step,setStep]=useState(0), [farm,setFarm]=useState({farm:initial?.farm||"",farm_code:initial?.farm_code||""});
   const [projects,setProjects]=useState([{key:1,name:initial?.project||"",code:initial?.project_code||""}]);
-  const projectCounter=useRef(2), batchCounter=useRef(1), lastReviewInputs=useRef(null), rowCounter=useRef(1);
+  const projectCounter=useRef(2), batchCounter=useRef(1), lastReviewInputs=useRef(null), rowCounter=useRef(1), rowUploadLock=useRef(false);
   const [excelTarget,setExcelTarget]=useState(null), [kmlTarget,setKmlTarget]=useState(null);
   const destinations=useMemo(()=>projectDestinations(farm,projects),[farm,projects]);
   const excelDestination=destinationFor(farm,destinations,excelTarget);
   const [book,setBook]=useState(null), [filename,setFilename]=useState(""), [sheet,setSheet]=useState(""), [matrix,setMatrix]=useState([]), [mapping,setMapping]=useState({});
   const [polygons,setPolygons]=useState([]), [fileErrors,setFileErrors]=useState([]), [ackFiles,setAckFiles]=useState(false);
   const [rows,setRows]=useState([]), [selected,setSelected]=useState(null);
+  const [uploadingRow,setUploadingRow]=useState(null), [rowKmlErrors,setRowKmlErrors]=useState({}), [rowPicker,setRowPicker]=useState(null);
   const [preview,setPreview]=useState(null), [submitted,setSubmitted]=useState(null), [confirmed,setConfirmed]=useState(false);
   const [busy,setBusy]=useState(false), [error,setError]=useState("");
   const f=farms.find(x=>matchName(x.name)===matchName(farm.farm));
@@ -130,8 +133,33 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
       const excel=book?excelRows(matrix,mapping,excelDestination):[];
       const tagged=polygons.map(p=>({...p,destination:destinationFor(farm,destinations,p.targetKey)}));
       const combined=combineRows(excel,tagged,destinationFor(farm,destinations,""),{fallbackManual:false});
-      lastReviewInputs.current=inputs;rowCounter.current=Math.max(0,...combined.map(r=>r.key))+1;setRows(applyStructureCodes(combined,farm,destinations));setSelected(null);setStep(2);setError("");
+      lastReviewInputs.current=inputs;rowCounter.current=Math.max(0,...combined.map(r=>r.key))+1;setRowKmlErrors({});setRows(applyStructureCodes(combined,farm,destinations));setSelected(null);setStep(2);setError("");
     }catch(e){setError(e.message);}
+  }
+  function applyImportedPolygon(key,polygon){
+    setRows(old=>applyRowKml(old,key,polygon));
+    setSelected(key);
+  }
+  async function importRowKml(key,file){
+    if(!file||busy||rowPicker||rowUploadLock.current||!rows.some(r=>r.key===key&&!r.points?.length))return;
+    setRowKmlErrors(old=>({...old,[key]:""}));
+    if(!/\.kml$/i.test(file.name)||file.size>10*1024*1024){
+      setRowKmlErrors(old=>({...old,[key]:"Selecione um arquivo KML de até 10 MB."}));return;
+    }
+    rowUploadLock.current=true;setUploadingRow(key);setBusy(true);setError("");
+    try{
+      const {valid,warnings}=rowKmlCandidates(await farmSetupApi.kml([file]),file.name);
+      if(!valid.length){
+        const details=warnings.slice(0,3).join(" • ");
+        throw new Error(details||"O arquivo não contém um polígono válido.");
+      }
+      if(valid.length===1&&!warnings.length)applyImportedPolygon(key,valid[0]);
+      else setRowPicker({key,filename:file.name,valid,warnings});
+    }catch(e){
+      setRowKmlErrors(old=>({...old,[key]:farmErrorMessage(e,e.message||"Não foi possível importar o KML.")}));
+    }finally{
+      rowUploadLock.current=false;setUploadingRow(null);setBusy(false);
+    }
   }
   function changeRow(key,field,value){
     setRows(old=>old.map(row=>row.key===key?{...row,[field]:value,...(field==="area"?{areaSuggested:false}:{})}:row));
@@ -158,7 +186,7 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
     setRows(old=>old.filter(r=>r.key!==from).map(r=>r.key===target.key?{...r,points:origin.points,geometricArea:origin.geometricArea,geometricCenter:origin.geometricCenter,source:r.source+" + "+origin.source,area:r.area||String(origin.geometricArea),areaSuggested:!r.area,matchWarning:""}:r));
     setSelected(target.key);
   }
-  function removeRow(key){setRows(old=>old.filter(r=>r.key!==key));if(selected===key)setSelected(null);}
+  function removeRow(key){setRows(old=>old.filter(r=>r.key!==key));setRowKmlErrors(old=>{const next={...old};delete next[key];return next;});if(selected===key)setSelected(null);}
   function focus(key){setSelected(key);}
   async function validate(){
     setBusy(true);setError("");setConfirmed(false);
@@ -178,7 +206,7 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
   }
   const next=step===0?continueStructure:step===1?buildReview:step===2?validate:save;
   const nextLabel=["Continuar","Revisar dados","Validar cadastro","Confirmar cadastro"][step];
-  return <Dialog open fullWidth maxWidth="xl" fullScreen={mobile} PaperProps={{sx:{borderRadius:{xs:0,md:"8px"}}}} onClose={busy?undefined:onClose}>
+  return <Dialog open fullWidth maxWidth="xl" fullScreen={mobile} PaperProps={{sx:{borderRadius:{xs:0,md:"8px"}}}} onClose={busy||rowPicker?undefined:onClose}>
     <DialogTitle sx={{fontWeight:700}}>Assistente de cadastro<Typography component="span" display="block" variant="body2" color="text.secondary">Fazendas, projetos e talhões</Typography></DialogTitle>
     <DialogContent dividers>
       <Stepper activeStep={step} alternativeLabel={mobile} sx={{mt:1,mb:3}}>{steps.map(x=><Step key={x}><StepLabel>{x}</StepLabel></Step>)}</Stepper>
@@ -256,7 +284,9 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
         <ReviewTables groups={review.groups} pending={review.pending} rows={rows} selected={selected} catalog={farms}
           onSelect={focus} onChange={changeRow} onAdd={addRow} onRemove={removeRow}
           onAssign={(keys,destination)=>setRows(old=>assignReviewRows(old,keys,destination))}
-          onCreate={addReviewProject} onCodeChange={updateCode} onAttach={attachPolygon} onRename={changes=>setRows(old=>renameReviewRows(old,changes))}/>
+          onCreate={addReviewProject} onCodeChange={updateCode} onAttach={attachPolygon} onRename={changes=>setRows(old=>renameReviewRows(old,changes))}
+          busy={busy} uploadingRow={uploadingRow} rowKmlErrors={rowKmlErrors} onImportKml={importRowKml}/>
+        {rowPicker&&<RowKmlPicker data={rowPicker} row={rows.find(r=>r.key===rowPicker.key)} onClose={()=>setRowPicker(null)} onApply={polygon=>{applyImportedPolygon(rowPicker.key,polygon);setRowPicker(null);}}/>}
       </Stack>}
       {step===3&&preview&&<Stack spacing={2}>
         <Alert severity="success">Prévia validada. Nenhum registro foi gravado até agora.</Alert>
@@ -271,9 +301,9 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
         <Divider/><FormControlLabel control={<Checkbox checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>} label="Revisei os nomes, códigos, áreas oficiais e avisos. Confirmo a gravação deste lote."/>
       </Stack>}
     </DialogContent>
-    <DialogActions sx={{px:3,py:2,gap:1}}>
-      <Button color="secondary" startIcon={<CloseOutlined/>} onClick={onClose} disabled={busy}>Cancelar</Button><Box flex={1}/>{step>0&&<Button startIcon={<ArrowBackOutlined/>} onClick={()=>{setStep(step-1);setError("");setConfirmed(false);}} disabled={busy}>Voltar</Button>}
-      <Button variant="outlined" onClick={next} disabled={busy||(step===2&&!rows.length&&!farm.farm.trim())||(step===3&&!confirmed)} startIcon={busy?<CircularProgress size={16} color="inherit"/>:step===3?<CheckCircleOutline/>:undefined} endIcon={!busy&&step<3?<ArrowForwardOutlined/>:undefined}>{nextLabel}</Button>
+    <DialogActions sx={{px:{xs:1.25,sm:3},py:1.5,gap:1,flexWrap:"wrap","& .MuiButton-root":{marginLeft:0,minHeight:36}}}>
+      <Button variant="outlined" color="error" startIcon={<CloseOutlined/>} onClick={onClose} disabled={busy||!!rowPicker}>Cancelar</Button><Box flex={1}/>{step>0&&<Button variant="outlined" color="warning" startIcon={<ArrowBackOutlined/>} onClick={()=>{setStep(step-1);setError("");setConfirmed(false);}} disabled={busy||!!rowPicker}>Voltar</Button>}
+      <Button variant="outlined" color="success" onClick={next} disabled={busy||!!rowPicker||(step===2&&!rows.length&&!farm.farm.trim())||(step===3&&!confirmed)} startIcon={busy&&uploadingRow===null?<CircularProgress size={16} color="inherit"/>:step===3?<CheckCircleOutline/>:undefined} endIcon={!busy&&step<3?<ArrowForwardOutlined/>:undefined}>{nextLabel}</Button>
     </DialogActions>
   </Dialog>;
 }
