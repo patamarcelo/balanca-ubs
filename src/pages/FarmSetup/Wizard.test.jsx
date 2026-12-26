@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import Wizard from "./Wizard";
 import { farmSetupApi } from "./api";
 
@@ -12,7 +12,10 @@ test("manual setup requires preview and explicit confirmation before save",async
   farmSetupApi.confirm.mockResolvedValue({stats:data.stats});
   const onSaved=jest.fn();
   render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto Teste"}} onClose={jest.fn()} onSaved={onSaved}/>);
+  expect(screen.getByRole("button",{name:"Cancelar"})).toHaveClass("MuiButton-outlinedError");
+  expect(screen.getByRole("button",{name:"Continuar"})).toHaveClass("MuiButton-outlinedSuccess");
   fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  expect(screen.getByRole("button",{name:"Voltar"})).toHaveClass("MuiButton-outlinedWarning");
   fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
   fireEvent.click(screen.getByRole("button",{name:"Adicionar talhão"}));
   fireEvent.change(screen.getByLabelText("Talhão"),{target:{value:"F01"}});
@@ -38,9 +41,7 @@ test("one farm can register two projects while only one receives plots", async()
   fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
   fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
   expect(screen.getAllByText("Sem talhões neste lote")).toHaveLength(2);
-  fireEvent.mouseDown(screen.getByLabelText("Destino dos talhões"));
-  fireEvent.click(screen.getByRole("option",{name:"Projeto A"}));
-  fireEvent.click(screen.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.click(within(screen.getByRole("region",{name:"Projeto A"})).getByRole("button",{name:"Adicionar talhão"}));
   fireEvent.change(screen.getByLabelText("Talhão"),{target:{value:"F01"}});
   fireEvent.change(screen.getByLabelText("Área oficial"),{target:{value:"12.00"}});
   expect(screen.getAllByText("Sem talhões neste lote")).toHaveLength(1);
@@ -86,21 +87,183 @@ test("separate KML uploads can use the same plot name in different projects",asy
   expect(rows.filter(r=>r.plot).map(r=>[r.project,r.plot,r.points.length])).toEqual([["Projeto A","F01",3],["Projeto B","F01",3]]);
 });
 
-test("bulk attribution preserves individual row identities",()=>{
+test("project sections add and move plots without changing names or areas",()=>{
   render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
   fireEvent.click(screen.getByRole("button",{name:"Adicionar projeto"}));
   fireEvent.change(screen.getAllByLabelText("Nome do projeto")[1],{target:{value:"Projeto B"}});
   fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
   fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
-  fireEvent.click(screen.getByRole("button",{name:"Adicionar talhão"}));
-  fireEvent.click(screen.getByRole("button",{name:"Adicionar talhão"}));
-  fireEvent.change(screen.getAllByLabelText("Talhão")[0],{target:{value:"F01"}});
-  fireEvent.change(screen.getAllByLabelText("Talhão")[1],{target:{value:"F02"}});
-  fireEvent.mouseDown(screen.getByLabelText("Destino dos talhões"));
-  fireEvent.click(screen.getByRole("option",{name:"Projeto B"}));
-  fireEvent.click(screen.getByRole("checkbox",{name:"Selecionar linhas da página"}));
-  fireEvent.click(screen.getByRole("button",{name:"Atribuir 2 selecionados"}));
-  expect(screen.getAllByLabelText("Projeto").map(el=>el.value)).toEqual(["Projeto B","Projeto B"]);
-  fireEvent.change(screen.getAllByLabelText("Talhão")[0],{target:{value:"F03"}});
-  expect(screen.getAllByLabelText("Talhão").map(el=>el.value)).toEqual(["F03","F02"]);
+  const a=within(screen.getByRole("region",{name:"Projeto A"}));
+  const b=within(screen.getByRole("region",{name:"Projeto B"}));
+  fireEvent.click(a.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.click(a.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.change(a.getAllByLabelText("Talhão")[0],{target:{value:"F01"}});
+  fireEvent.change(a.getAllByLabelText("Talhão")[1],{target:{value:"F02"}});
+  fireEvent.change(a.getAllByLabelText("Área oficial")[0],{target:{value:"23,45"}});
+  fireEvent.click(b.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.change(b.getByLabelText("Talhão"),{target:{value:"B01"}});
+  expect(a.getByRole("table")).toBeInTheDocument();
+  expect(b.getByRole("table")).toBeInTheDocument();
+  expect(screen.queryByRole("columnheader",{name:"Fazenda"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("columnheader",{name:"Projeto"})).not.toBeInTheDocument();
+  fireEvent.click(a.getByRole("checkbox",{name:"Selecionar linhas da página"}));
+  fireEvent.click(a.getByRole("button",{name:"Mover 2 selecionados"}));
+  fireEvent.change(screen.getByLabelText("Projeto de destino"),{target:{value:"Projeto B"}});
+  fireEvent.click(screen.getByRole("button",{name:"Mover talhões"}));
+  expect(a.getByText("Sem talhões neste lote")).toBeInTheDocument();
+  expect(b.getAllByLabelText("Talhão").map(el=>el.value)).toEqual(["F01","F02","B01"]);
+  expect(b.getAllByLabelText("Área oficial")[0]).toHaveValue("23,45");
+  fireEvent.change(b.getAllByLabelText("Talhão")[0],{target:{value:"F03"}});
+  expect(b.getAllByLabelText("Talhão").map(el=>el.value)).toEqual(["F03","F02","B01"]);
+});
+
+test("unassigned polygons remain visible and can be attributed in bulk",async()=>{
+  const p={name:"T01",area:7.5,points:[{lat:0,lng:0},{lat:1,lng:1},{lat:0,lng:1}],source:"mapa.kml",index:1};
+  farmSetupApi.kml.mockResolvedValueOnce({polygons:[p],errors:[]});
+  farmSetupApi.preview.mockResolvedValue({farms:{},projects:{},stats:{},rows:[],warnings:[],token:"signed"});
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Adicionar projeto"}));
+  fireEvent.change(screen.getAllByLabelText("Nome do projeto")[1],{target:{value:"Projeto B"}});
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.change(screen.getByLabelText("Selecionar arquivos KML"),{target:{files:[new File(["kml"],"mapa.kml")]}});
+  await screen.findByText("mapa.kml");
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const pending=within(screen.getByRole("region",{name:"Talhões sem destino"}));
+  expect(pending.getByLabelText("Talhão")).toHaveValue("T01");
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  expect(await screen.findByText("Atribua as linhas sem destino a uma fazenda e um projeto antes de validar.")).toBeInTheDocument();
+  expect(farmSetupApi.preview).not.toHaveBeenCalled();
+  fireEvent.click(pending.getByRole("button",{name:"Atribuir todos"}));
+  fireEvent.change(screen.getByLabelText("Projeto de destino"),{target:{value:"Projeto B"}});
+  fireEvent.click(screen.getByRole("button",{name:"Mover talhões"}));
+  expect(screen.queryByRole("region",{name:"Talhões sem destino"})).not.toBeInTheDocument();
+  expect(within(screen.getByRole("region",{name:"Projeto B"})).getByLabelText("Talhão")).toHaveValue("T01");
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText("Prévia validada. Nenhum registro foi gravado até agora.");
+  expect(farmSetupApi.preview.mock.calls[0][0].rows[0]).toMatchObject({farm:"Fazenda Teste",project:"Projeto B",plot:"T01",area:"7.5",points:p.points});
+});
+
+test("creates another project in review even without plots",async()=>{
+  farmSetupApi.preview.mockResolvedValue({farms:{},projects:{},stats:{},rows:[],warnings:[],token:"signed"});
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  fireEvent.click(within(screen.getByRole("region",{name:"Fazenda Teste"})).getByRole("button",{name:"Adicionar projeto"}));
+  fireEvent.change(screen.getByLabelText("Projeto de destino"),{target:{value:"Projeto C"}});
+  fireEvent.click(within(screen.getByRole("dialog",{name:"Adicionar projeto à revisão"})).getByRole("button",{name:"Adicionar projeto"}));
+  expect(within(screen.getByRole("region",{name:"Projeto C"})).getByText("Sem talhões neste lote")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText("Prévia validada. Nenhum registro foi gravado até agora.");
+  expect(farmSetupApi.preview.mock.calls[0][0].rows.map(({project,plot})=>[project,plot])).toEqual([["Projeto C",""],["Projeto A",""]]);
+});
+
+test("batch sequencing is inline, previews in table order, protects collisions and preserves the other project",()=>{
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Adicionar projeto"}));
+  fireEvent.change(screen.getAllByLabelText("Nome do projeto")[1],{target:{value:"Projeto B"}});
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const a=within(screen.getByRole("region",{name:"Projeto A"}));
+  const b=within(screen.getByRole("region",{name:"Projeto B"}));
+  for(let i=0;i<3;i++)fireEvent.click(a.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.click(b.getByRole("button",{name:"Adicionar talhão"}));
+  ["Área 1","Área 2","TL01"].forEach((value,index)=>fireEvent.change(a.getAllByLabelText("Talhão")[index],{target:{value}}));
+  fireEvent.change(b.getByLabelText("Talhão"),{target:{value:"TL05"}});
+  fireEvent.change(a.getAllByLabelText("Área oficial")[0],{target:{value:"32,10"}});
+  // Reverse checking order: numbering follows table order, not clicking order.
+  fireEvent.click(a.getAllByRole("checkbox",{name:"Selecionar linha",exact:true})[1]);
+  fireEvent.click(a.getAllByRole("checkbox",{name:"Selecionar linha",exact:true})[0]);
+  fireEvent.change(a.getByLabelText("Prefixo"),{target:{value:"tl"}});
+  expect(a.getByRole("button",{name:"Aplicar sequência"})).toBeDisabled();
+  expect(a.getByText(/TL01 já está em outro talhão/)).toBeInTheDocument();
+  fireEvent.change(a.getByLabelText("Número inicial"),{target:{value:"5"}});
+  expect(a.getByText("TL05 – TL06")).toBeInTheDocument();
+  expect(a.getByText("Novo: TL05")).toBeInTheDocument();
+  fireEvent.click(a.getByRole("button",{name:"Aplicar sequência"}));
+  expect(a.getAllByLabelText("Talhão").map(el=>el.value)).toEqual(["TL05","TL06","TL01"]);
+  expect(a.getAllByLabelText("Área oficial")[0]).toHaveValue("32,10");
+  expect(b.getByLabelText("Talhão")).toHaveValue("TL05");
+  expect(a.queryByText("Padronizar nomes em lote")).not.toBeInTheDocument();
+});
+
+test("row KML import preserves an existing name and official area and attaches only to the chosen row", async()=>{
+  const polygon={name:"Área original",area:14.50,points:[{lat:0,lng:0},{lat:1,lng:1},{lat:0,lng:1}],source:"talhao.kml",index:1};
+  let uploadResolve;
+  farmSetupApi.kml.mockImplementationOnce(()=>new Promise(resolve=>{uploadResolve=resolve;}));
+  farmSetupApi.preview.mockResolvedValue({farms:{},projects:{},stats:{},rows:[],warnings:[],token:"signed"});
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const project=within(screen.getByRole("region",{name:"Projeto A"}));
+  fireEvent.click(project.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.click(project.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.change(project.getAllByLabelText("Talhão")[0],{target:{value:"TL01"}});
+  fireEvent.change(project.getAllByLabelText("Talhão")[1],{target:{value:"TL02"}});
+  fireEvent.change(project.getAllByLabelText("Área oficial")[0],{target:{value:"23,40"}});
+  fireEvent.change(project.getAllByLabelText("Área oficial")[1],{target:{value:"12"}});
+  const file=new File(["kml"],"talhao.kml");
+  fireEvent.change(project.getAllByLabelText("Importar KML do talhão")[0],{target:{files:[file]}});
+  expect(farmSetupApi.kml).toHaveBeenCalledWith([file]);
+  expect(screen.getByRole("button",{name:"Validar cadastro"})).toBeDisabled();
+  uploadResolve({polygons:[polygon],errors:[]});
+  await project.findByText("Manual + talhao.kml • 1");
+  expect(project.getAllByLabelText("Talhão").map(el=>el.value)).toEqual(["TL01","TL02"]);
+  expect(project.getAllByLabelText("Área oficial")[0]).toHaveValue("23,40");
+  expect(project.getAllByLabelText("Importar KML do talhão")).toHaveLength(1);
+  expect(project.queryByLabelText("Associar geometria")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText("Prévia validada. Nenhum registro foi gravado até agora.");
+  expect(farmSetupApi.preview.mock.calls[0][0].rows.filter(r=>r.plot)).toEqual([
+    {farm:"Fazenda Teste",farm_code:"",project:"Projeto A",project_code:"",plot:"TL01",area:"23,40",points:polygon.points},
+    {farm:"Fazenda Teste",farm_code:"",project:"Projeto A",project_code:"",plot:"TL02",area:"12"},
+  ]);
+});
+
+test("row KML with multiple polygons requires an explicit choice and suggests missing name and area",async()=>{
+  const points=[{lat:0,lng:0},{lat:1,lng:1},{lat:0,lng:1}];
+  const other=[{lat:2,lng:0},{lat:3,lng:1},{lat:2,lng:1}];
+  const polygons=[{name:"A01",area:10,points,source:"consolidado.kml",index:1},{name:"A02",area:18.75,points:other,source:"consolidado.kml",index:2}];
+  farmSetupApi.kml.mockResolvedValueOnce({polygons,errors:[]});
+  farmSetupApi.preview.mockResolvedValue({farms:{},projects:{},stats:{},rows:[],warnings:[],token:"signed"});
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const project=within(screen.getByRole("region",{name:"Projeto A"}));
+  fireEvent.click(project.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.change(project.getByLabelText("Importar KML do talhão"),{target:{files:[new File(["kml"],"consolidado.kml")]}});
+  const dialog=within(await screen.findByRole("dialog",{name:"Selecionar polígono do KML"}));
+  expect(dialog.getByRole("button",{name:"Usar polígono"})).toBeDisabled();
+  fireEvent.click(dialog.getByRole("radio",{name:/A02/}));
+  fireEvent.click(dialog.getByRole("button",{name:"Usar polígono"}));
+  await project.findByText("Manual + consolidado.kml • 2");
+  expect(project.getByLabelText("Talhão")).toHaveValue("A02");
+  expect(project.getByLabelText("Área oficial")).toHaveValue("18.75");
+  expect(project.getByText("Área sugerida pelo KML")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText("Prévia validada. Nenhum registro foi gravado até agora.");
+  expect(farmSetupApi.preview.mock.calls[0][0].rows.filter(r=>r.plot)).toEqual([
+    {farm:"Fazenda Teste",farm_code:"",project:"Projeto A",project_code:"",plot:"A02",area:"18.75",points:other},
+  ]);
+});
+
+test("invalid row KML shows the error next to the input and can be retried without changing draft", async()=>{
+  const polygon={name:"KML",area:11,points:[{lat:0,lng:0},{lat:1,lng:1},{lat:0,lng:1}],source:"mapa.kml",index:1};
+  farmSetupApi.kml.mockResolvedValueOnce({polygons:[],errors:["mapa.kml: arquivo inválido."]}).mockResolvedValueOnce({polygons:[polygon],errors:[]});
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const project=within(screen.getByRole("region",{name:"Projeto A"}));
+  fireEvent.click(project.getByRole("button",{name:"Adicionar talhão"}));
+  fireEvent.change(project.getByLabelText("Talhão"),{target:{value:"TL01"}});
+  const input=project.getByLabelText("Importar KML do talhão");
+  fireEvent.change(input,{target:{files:[new File(["bad"],"mapa.kml")]}});
+  expect(await project.findByText("mapa.kml: arquivo inválido.")).toBeInTheDocument();
+  expect(project.getByLabelText("Talhão")).toHaveValue("TL01");
+  expect(project.getByLabelText("Área oficial")).toHaveValue("");
+  expect(input).toBeEnabled();
+  fireEvent.change(input,{target:{files:[new File(["good"],"mapa.kml")]}});
+  await project.findByText("Manual + mapa.kml • 1");
+  expect(project.queryByText("mapa.kml: arquivo inválido.")).not.toBeInTheDocument();
+  expect(project.getByLabelText("Talhão")).toHaveValue("TL01");
+  expect(project.getByLabelText("Área oficial")).toHaveValue("11");
 });
