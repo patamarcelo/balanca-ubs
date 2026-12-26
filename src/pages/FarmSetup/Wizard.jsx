@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, MenuItem, Paper, Stack, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, Typography, useMediaQuery, useTheme, IconButton } from "@mui/material";
+import { Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, MenuItem, Paper, Stack, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography, useMediaQuery, useTheme, IconButton } from "@mui/material";
 import AddRounded from "@mui/icons-material/AddRounded";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
@@ -18,12 +18,12 @@ import { fields, excelRows, guessColumns, combineRows, matchName } from "./impor
 import { farmErrorMessage } from "../../services/farmRequestPolicy";
 import { formatArea } from "../../components/planner/geometry";
 import PreviewMap from "./PreviewMap";
-import { projectDestinations, destinationFor, validateStructure, applyStructureCodes, structureSummary, setupPayload } from "./structure";
+import ReviewTables from "./ReviewTables";
+import { groupReview, assignReviewRows, reviewKey, renameReviewRows } from "./reviewGroups";
+import { projectDestinations, destinationFor, validateStructure, applyStructureCodes, setupPayload } from "./structure";
 
 const steps = ["Estrutura", "Arquivos", "Revisão", "Confirmação"];
 const actionNames = {create:"Criar",geometry:"Complementar mapa",preserve:"Preservar"};
-
-const fieldProps = {size:"small", fullWidth:true};
 
 function downloadTemplate() {
   const workbook = XLSX.utils.book_new();
@@ -39,14 +39,13 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
   const theme=useTheme(), mobile=useMediaQuery(theme.breakpoints.down("md"));
   const [step,setStep]=useState(0), [farm,setFarm]=useState({farm:initial?.farm||"",farm_code:initial?.farm_code||""});
   const [projects,setProjects]=useState([{key:1,name:initial?.project||"",code:initial?.project_code||""}]);
-  const projectCounter=useRef(2), batchCounter=useRef(1), lastReviewInputs=useRef(null);
-  const [excelTarget,setExcelTarget]=useState(null), [kmlTarget,setKmlTarget]=useState(null), [reviewTarget,setReviewTarget]=useState(null);
+  const projectCounter=useRef(2), batchCounter=useRef(1), lastReviewInputs=useRef(null), rowCounter=useRef(1);
+  const [excelTarget,setExcelTarget]=useState(null), [kmlTarget,setKmlTarget]=useState(null);
   const destinations=useMemo(()=>projectDestinations(farm,projects),[farm,projects]);
-  const defaults=destinationFor(farm,destinations,reviewTarget);
   const excelDestination=destinationFor(farm,destinations,excelTarget);
   const [book,setBook]=useState(null), [filename,setFilename]=useState(""), [sheet,setSheet]=useState(""), [matrix,setMatrix]=useState([]), [mapping,setMapping]=useState({});
   const [polygons,setPolygons]=useState([]), [fileErrors,setFileErrors]=useState([]), [ackFiles,setAckFiles]=useState(false);
-  const [rows,setRows]=useState([]), [selected,setSelected]=useState(null), [checked,setChecked]=useState([]), [page,setPage]=useState(0), [size,setSize]=useState(25);
+  const [rows,setRows]=useState([]), [selected,setSelected]=useState(null);
   const [preview,setPreview]=useState(null), [submitted,setSubmitted]=useState(null), [confirmed,setConfirmed]=useState(false);
   const [busy,setBusy]=useState(false), [error,setError]=useState("");
   const f=farms.find(x=>matchName(x.name)===matchName(farm.farm));
@@ -58,6 +57,7 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
   const headers=matrix[0]||[];
   const invalidPolygons=polygons.filter(x=>x.error);
   const issues=[...fileErrors,...invalidPolygons.map(x=>`${x.source} • polígono ${x.index}: ${x.error}`)];
+  const review=useMemo(()=>groupReview(rows,farm,destinations,farms),[rows,farm,destinations,farms]);
   const total=useMemo(()=>rows.reduce((sum,row)=>sum+(Number(String(row.area??"").replace(",","."))||0),0),[rows]);
 
   function chooseFarm(value) {
@@ -81,7 +81,6 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
     setPolygons(old=>old.map(p=>String(p.targetKey)===String(key)?{...p,targetKey:""}:p));
     if(String(excelTarget)===String(key))setExcelTarget("");
     if(String(kmlTarget)===String(key))setKmlTarget("");
-    if(String(reviewTarget)===String(key))setReviewTarget("");
   }
   function destinationSelect(label,value,onChange,extra={}){
     if(!destinations.length)return null;
@@ -131,37 +130,40 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
       const excel=book?excelRows(matrix,mapping,excelDestination):[];
       const tagged=polygons.map(p=>({...p,destination:destinationFor(farm,destinations,p.targetKey)}));
       const combined=combineRows(excel,tagged,destinationFor(farm,destinations,""),{fallbackManual:false});
-      lastReviewInputs.current=inputs;setRows(applyStructureCodes(combined,farm,destinations));setPage(0);setSelected(null);setChecked([]);setStep(2);setError("");
+      lastReviewInputs.current=inputs;rowCounter.current=Math.max(0,...combined.map(r=>r.key))+1;setRows(applyStructureCodes(combined,farm,destinations));setSelected(null);setStep(2);setError("");
     }catch(e){setError(e.message);}
   }
   function changeRow(key,field,value){
+    setRows(old=>old.map(row=>row.key===key?{...row,[field]:value,...(field==="area"?{areaSuggested:false}:{})}:row));
+  }
+  function addRow(destination){
+    const key=rowCounter.current++;
+    setRows(old=>[...old,{...destination,plot:"",area:"",key,source:"Manual"}]);
+    setSelected(key);
+  }
+  function addReviewProject(destination){
+    const key=rowCounter.current++;
+    setRows(old=>[...old,{...destination,plot:"",area:"",key,source:"Estrutura"}]);
+  }
+  function updateCode(info,value){
     setRows(old=>old.map(row=>{
-      if(row.key!==key)return row;
-      const next={...row,[field]:value,...(field==="area"?{areaSuggested:false}:{})};
-      if(field==="farm") {
-        next.farm_code=String(farms.find(f=>matchName(f.name)===matchName(value))?.code??(matchName(value)===matchName(farm.farm)?farm.farm_code:""));
-        next.project_code="";
-      }
-      if(field==="project")next.project_code=String(destinations.find(d=>matchName(d.farm)===matchName(next.farm)&&matchName(d.project)===matchName(value))?.project_code??farms.find(f=>matchName(f.name)===matchName(next.farm))?.projects.find(p=>matchName(p.name)===matchName(value))?.code??"");
-      return next;
+      if(matchName(row.farm)!==matchName(info.group.name))return row;
+      if(info.kind==="farm")return {...row,farm_code:value};
+      return reviewKey(row.farm,row.project)===info.project.key?{...row,project_code:value}:row;
     }));
   }
-  function applyDestination(){
-    setRows(old=>old.map(row=>checked.includes(row.key)?{...row,...defaults,key:row.key}:row));
-    setChecked([]);
-  }
   function attachPolygon(from,to){
-    const origin=rows.find(r=>r.key===from);
-    if(!origin?.points?.length||!to)return;
-    setRows(old=>old.filter(r=>r.key!==from).map(r=>r.key===Number(to)?{...r,points:origin.points,geometricArea:origin.geometricArea,geometricCenter:origin.geometricCenter,source:r.source+" + "+origin.source,area:r.area||String(origin.geometricArea),areaSuggested:!r.area,matchWarning:""}:r));
-    setChecked(old=>old.filter(k=>k!==from));setPage(0);setSelected(Number(to));
+    const origin=rows.find(r=>r.key===from), target=rows.find(r=>r.key===Number(to));
+    if(!origin?.points?.length||!target||target.points?.length)return;
+    setRows(old=>old.filter(r=>r.key!==from).map(r=>r.key===target.key?{...r,points:origin.points,geometricArea:origin.geometricArea,geometricCenter:origin.geometricCenter,source:r.source+" + "+origin.source,area:r.area||String(origin.geometricArea),areaSuggested:!r.area,matchWarning:""}:r));
+    setSelected(target.key);
   }
-  function addRow(){setRows(old=>[...old,{...defaults,plot:"",area:"",key:Math.max(0,...old.map(r=>r.key))+1,source:"Manual"}]);setPage(Math.floor(rows.length/size));}
-  function removeRow(key){setRows(old=>old.filter(r=>r.key!==key));if(selected===key)setSelected(null);setChecked(old=>old.filter(k=>k!==key));setPage(Math.min(page,Math.max(0,Math.ceil((rows.length-1)/size)-1)));}
-  function focus(key){setSelected(key);const index=rows.findIndex(r=>r.key===key);if(index>=0)setPage(Math.floor(index/size));}
+  function removeRow(key){setRows(old=>old.filter(r=>r.key!==key));if(selected===key)setSelected(null);}
+  function focus(key){setSelected(key);}
   async function validate(){
     setBusy(true);setError("");setConfirmed(false);
     try{
+      if(review.pending.length)throw new Error("Atribua as linhas sem destino a uma fazenda e um projeto antes de validar.");
       const data=setupPayload(rows,farm,destinations);
       const result=await farmSetupApi.preview(data);
       setPreview(result);setSubmitted(data);setStep(3);
@@ -248,32 +250,13 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
         <Alert severity="info">Pode avançar sem arquivos. A estrutura definida será cadastrada; os talhões podem ser adicionados manualmente no próximo passo ou posteriormente. Com Excel e KML, a área oficial da planilha prevalece.</Alert>
       </Stack>}
       {step===2&&<Stack spacing={2}>
-        <Stack direction="row" gap={1} flexWrap="wrap"><Stat label="Projetos definidos" value={destinations.length}/><Stat label="Talhões no lote" value={rows.filter(r=>r.plot?.trim()).length}/><Stat label="Área informada" value={formatArea(total)}/><Stat label="Com geometria" value={rows.filter(r=>r.points?.length).length}/></Stack>
-        <Alert severity="info">Os códigos vazios serão sugeridos pelo backend. Para novos talhões, confirme a área oficial. Em cadastros existentes, a área e o contorno já gravados são preservados.</Alert>
-        {!!destinations.length&&<Paper variant="outlined" sx={{...setupPanelSx,p:1.5}}>
-          <Typography fontWeight={750} fontSize={14} mb={1}>Estrutura a cadastrar</Typography>
-          <Stack divider={<Divider/>} spacing={1}>{structureSummary(rows,destinations).map(project=><Stack key={project.key} direction="row" flexWrap="wrap" alignItems="center" gap={1}><LayersOutlined color="primary" fontSize="small"/><Box flex={1}><Typography fontWeight={650} variant="body2">{project.project}</Typography><Typography variant="caption" color="text.secondary">{project.farm}</Typography></Box><Chip label={project.plots?`${project.plots} talhão(ões) neste lote`:"Sem talhões neste lote"} color={project.plots?"success":"default"}/>{project.plots>0&&<Chip label={`${project.mapped} com mapa`}/>}</Stack>)}</Stack>
-        </Paper>}
+        <Stack direction="row" gap={1} flexWrap="wrap"><Stat label="Fazendas no lote" value={review.groups.length}/><Stat label="Projetos no lote" value={review.groups.reduce((n,g)=>n+g.projects.length,0)}/><Stat label="Talhões no lote" value={rows.filter(r=>r.plot?.trim()).length}/><Stat label="Área informada" value={formatArea(total)}/><Stat label="Com geometria" value={rows.filter(r=>r.points?.length).length}/></Stack>
+        <Alert severity="info">Confira a área oficial de cada talhão. Em cadastros existentes, a área e o contorno já gravados são preservados. Códigos não informados serão sugeridos pelo backend.</Alert>
         {rows.some(row=>row.points?.length)&&<PreviewMap rows={rows} selected={selected} onSelect={focus}/>}
-        <Stack direction={{xs:"column",md:"row"}} alignItems={{xs:"stretch",md:"center"}} justifyContent="space-between" gap={1}><Typography fontWeight={750}>Talhões para importação</Typography><Stack direction="row" gap={1} flexWrap="wrap" alignItems="center">
-          {destinationSelect("Destino dos talhões",reviewTarget,setReviewTarget,{sx:{minWidth:220,width:{xs:"100%",sm:250}}})}
-          <Button disabled={!checked.length||!defaults.project} onClick={applyDestination}>Atribuir {checked.length} selecionados</Button>
-          <Button startIcon={<AddRounded/>} onClick={addRow} disabled={rows.length>=1000}>Adicionar talhão</Button>
-        </Stack></Stack>
-        {!rows.length&&<Alert severity="info">Nenhum talhão informado. Você pode confirmar somente a estrutura ou adicionar talhões manualmente.</Alert>}
-        {!!rows.length&&<>
-        <TableContainer component={Paper} variant="outlined" sx={{overflowX:"auto"}}>
-          <Table size="small" sx={{minWidth:1100}}>
-            <TableHead><TableRow><TableCell padding="checkbox"><Checkbox size="small" inputProps={{"aria-label":"Selecionar linhas da página"}} checked={rows.slice(page*size,page*size+size).length>0&&rows.slice(page*size,page*size+size).every(r=>checked.includes(r.key))} onChange={e=>{const keys=rows.slice(page*size,page*size+size).map(r=>r.key);setChecked(old=>e.target.checked?[...new Set([...old,...keys])]:old.filter(k=>!keys.includes(k)));}}/></TableCell>{["Fazenda","Código","Projeto","Código","Talhão","Área oficial (ha)","KML / origem",""].map((v,i)=><TableCell key={i} sx={{fontWeight:700,whiteSpace:"nowrap"}}>{v}</TableCell>)}</TableRow></TableHead>
-            <TableBody>{rows.slice(page*size,page*size+size).map(row=><TableRow key={row.key} selected={selected===row.key} onClick={()=>{setSelected(row.key);}}>
-              <TableCell padding="checkbox"><Checkbox size="small" inputProps={{"aria-label":"Selecionar linha"}} checked={checked.includes(row.key)} onClick={e=>e.stopPropagation()} onChange={e=>setChecked(old=>e.target.checked?[...old,row.key]:old.filter(k=>k!==row.key))}/></TableCell>{fields.filter(([key])=>key!=="area").map(([key,label])=><TableCell key={key} sx={{minWidth:key.includes("code")?86:key==="plot"?120:190}}>{key==="project"||key==="farm"?<Autocomplete freeSolo size="small" options={key==="farm"?[...new Set([farm.farm,...farms.map(f=>f.name)].filter(Boolean))]:[...new Set([...destinations.filter(d=>matchName(d.farm)===matchName(row.farm)).map(d=>d.project),...(farms.find(f=>matchName(f.name)===matchName(row.farm))?.projects.map(p=>p.name)||[])])]} value={row[key]??""} onChange={(_,v)=>changeRow(row.key,key,v||"")} onInputChange={(_,v,reason)=>{if(reason==="input")changeRow(row.key,key,v);}} renderInput={params=><TextField {...params} inputProps={{...params.inputProps,"aria-label":label}}/>}/>:<TextField {...fieldProps} inputProps={{"aria-label":label}} value={row[key]??""} onChange={e=>changeRow(row.key,key,e.target.value)}/>}</TableCell>)}
-              <TableCell sx={{minWidth:138}}><TextField {...fieldProps} inputProps={{"aria-label":"Área oficial"}} value={row.area??""} onChange={e=>changeRow(row.key,"area",e.target.value)} helperText={row.areaSuggested?"Sugestão KML":undefined}/></TableCell>
-              <TableCell sx={{minWidth:190}}>{row.points?.length?<Chip size="small" color="success" label={formatArea(row.geometricArea)}/>:<Chip size="small" label="Sem mapa"/>}<Typography variant="caption" display="block">{row.source}</Typography>{row.matchWarning&&<Typography variant="caption" color="warning.main">{row.matchWarning}</Typography>}{row.points?.length&&row.source?.includes(" • ")&&!row.source.startsWith("Excel")&&rows.some(r=>r.key!==row.key&&r.plot&&!r.points?.length)&&<TextField select size="small" label="Associar a talhão da planilha" value="" onChange={e=>attachPolygon(row.key,e.target.value)} fullWidth sx={{mt:1}}>{rows.filter(r=>r.key!==row.key&&r.plot&&!r.points?.length).map(r=><MenuItem key={r.key} value={r.key}>{r.project} / {r.plot}</MenuItem>)}</TextField>}</TableCell>
-              <TableCell><IconButton aria-label="Remover linha" onClick={e=>{e.stopPropagation();removeRow(row.key);}}><DeleteOutline/></IconButton></TableCell>
-            </TableRow>)}</TableBody>
-          </Table>
-          <TablePagination component="div" count={rows.length} page={page} rowsPerPage={size} rowsPerPageOptions={[10,25,50]} onPageChange={(_,p)=>setPage(p)} onRowsPerPageChange={e=>{setSize(Number(e.target.value));setPage(0);}} labelRowsPerPage="Linhas por página" labelDisplayedRows={({from,to,count})=>`${from}–${to} de ${count}`}/>
-        </TableContainer></>}
+        <ReviewTables groups={review.groups} pending={review.pending} rows={rows} selected={selected} catalog={farms}
+          onSelect={focus} onChange={changeRow} onAdd={addRow} onRemove={removeRow}
+          onAssign={(keys,destination)=>setRows(old=>assignReviewRows(old,keys,destination))}
+          onCreate={addReviewProject} onCodeChange={updateCode} onAttach={attachPolygon} onRename={changes=>setRows(old=>renameReviewRows(old,changes))}/>
       </Stack>}
       {step===3&&preview&&<Stack spacing={2}>
         <Alert severity="success">Prévia validada. Nenhum registro foi gravado até agora.</Alert>
