@@ -24,3 +24,5 @@ export const selectCanClassifyUser = (state) =>
 	state.user.canClassify;
 
 export const selectCanAccessFarmApplicacoes = (state) => state.user.canAccessFarmApplicacoes === true;
+
+export const selectCanManageFarms = state => state.user.canManageFarms === true;
