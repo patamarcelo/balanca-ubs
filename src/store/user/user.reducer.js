@@ -20,6 +20,7 @@ export const INITIAL_STATE = {
 	isDefensivos: false,
 	canClassify: false,
 	canAccessFarmApplicacoes: false,
+	canManageFarms: false,
 };
 
 export const userReducer = (state = INITIAL_STATE, action = {}) => {
@@ -45,6 +46,7 @@ export const userReducer = (state = INITIAL_STATE, action = {}) => {
 				isVendas: isVendas,
 				isDefensivos: isDefensivos,
 				canClassify,
+				canManageFarms: !!payload && (claims ? claims.admin === true && claims.isActive !== false && claims.farmApplicacoesOnly !== true : state.currentUser?.uid === payload.uid && state.canManageFarms === true),
 				canAccessFarmApplicacoes: !!payload && (claims ? claims.canAccessFarmApplicacoes === true && claims.isActive !== false : state.currentUser?.uid === payload.uid && state.canAccessFarmApplicacoes === true),
 			};
 		case USER_ACTIONS_TYPES.SET_AUTH_USER:

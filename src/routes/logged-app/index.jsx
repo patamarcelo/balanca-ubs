@@ -1,8 +1,8 @@
 import "./logged-app.css";
-import { Box, useTheme } from "@mui/material";
+import { Box, CircularProgress, useTheme } from "@mui/material";
 import { tokens } from "../../theme";
 import TempDrawer from "../../components/drawer";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import Header from "../../components/global/Header";
 import HomePage from "../../pages/Home";
 import ReportPage from "../../pages/Report";
@@ -29,6 +29,7 @@ import {
 	selectIsDefensivosUser,
 	selectIsAdminUser,
 	selectCanClassifyUser,
+	selectCanManageFarms,
 } from "../../store/user/user.selector";
 
 
@@ -37,8 +38,9 @@ import PageNotFound from "../../pages/NotFound";
 
 import MenuIcon from "@mui/icons-material/Menu";
 import UsersPage from "../../pages/Users";
-
 import Slide from "@mui/material/Slide";
+
+const FarmSetup = lazy(() => import("../../pages/FarmSetup"));
 
 const AuthApp = () => {
 	const theme = useTheme();
@@ -52,10 +54,12 @@ const AuthApp = () => {
 	const isDefensivosUser = useSelector(selectIsDefensivosUser);
 	const isAdminUser = useSelector(selectIsAdminUser);
 	const canClassifyUser = useSelector(selectCanClassifyUser);
+	const canManageFarms = useSelector(selectCanManageFarms);
 
 	const isClassificationPage =
 		location.pathname === "/classificacao-cargas";
 	const isUsersPage = /^\/users\/?$/.test(location.pathname);
+	const isFarmSetupPage = /^\/gestao-fazendas\/?$/.test(location.pathname);
 
 	const toggleDrawer = (event) => {
 		if (
@@ -126,7 +130,7 @@ const AuthApp = () => {
 					alignItems={(location.pathname === "/rcprint" || location.pathname === "/print") && 'center'}
 					id="mainPrintDivContainer"
 					sx={{
-						padding: isUsersPage ? (isNonMobile ? "16px" : "48px 0 0") : !isNonMobile ? "" : "10px",
+						padding: (isUsersPage || isFarmSetupPage) ? (isNonMobile ? "16px" : "48px 0 0") : !isNonMobile ? "" : "10px",
 						overflow: "auto",
 						height: "100%",
 						backgroundColor:
@@ -170,6 +174,7 @@ const AuthApp = () => {
 								/>
 							</>
 						)}
+						{canManageFarms && <Route path="/gestao-fazendas" element={<Suspense fallback={<Box p={4}><CircularProgress /></Box>}><FarmSetup /></Suspense>} />}
 						{isAdminUser && (
 							<Route path="/users" element={<UsersPage />} />
 						)}

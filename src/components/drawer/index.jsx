@@ -33,6 +33,7 @@ import {
 	selectIsAdminUser,
 	selectCanClassifyUser,
 	selectCanAccessFarmApplicacoes,
+	selectCanManageFarms,
 } from "../../store/user/user.selector";
 
 
@@ -49,6 +50,7 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 	const unidadeOpUser = useSelector(selectUnidadeOpUser);
 	const canClassifyUser = useSelector(selectCanClassifyUser);
 	const canAccessFarm = useSelector(selectCanAccessFarmApplicacoes);
+	const canManageFarms = useSelector(selectCanManageFarms);
 
 	const NAVIGATION = [
 		{
@@ -106,6 +108,13 @@ export default function TempDrawer({ toggleDrawer, isdrawerOpen }) {
 			to: "/plantio-colheita",
 			unidade: "ubs",
 			permission: isDefensivosUser
+		},
+		{
+			title: "Gestão de Fazendas",
+			icon: faMapLocationDot,
+			to: "/gestao-fazendas",
+			unidade: "all",
+			permission: canManageFarms,
 		},
 		{
 			title: "Usuários",

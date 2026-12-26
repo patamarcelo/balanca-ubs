@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import AddRounded from "@mui/icons-material/AddRounded";
+import ExpandMore from "@mui/icons-material/ExpandMore";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import ForestOutlined from "@mui/icons-material/ForestOutlined";
+import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
+import RefreshRounded from "@mui/icons-material/RefreshRounded";
+import { farmSetupApi } from "./api";
+import Wizard from "./Wizard";
+import { formatArea } from "../../components/planner/geometry";
+import { farmErrorMessage } from "../../services/farmRequestPolicy";
+
+const configFields={
+  farm:[["capacidade_plantio_ha_dia","Capacidade de plantio (ha/dia)","int"],["responsavel_farmbox_id","Responsável FarmBox","manager"],["encarregado_farmbox_id","Encarregado FarmBox","manager"],["observacao","Observações","text"]],
+  project:[["capacidade_plantio_ha_dia","Capacidade de plantio (ha/dia)","int"],["quantidade_area_produtiva","Área produtiva (ha)","decimal"],["quantidade_area_total","Área total (ha)","decimal"],["quantidade_area_carr","Área de carreadores (ha)","decimal"],["farmbox_enabled","Aplicações gerenciadas pelo FarmBox","bool"],["farm_applicacoes_enabled","Aplicações gerenciadas pelo FarmAplicações","bool"],["id_farmbox","ID FarmBox","int"],["storage_id_farmbox","ID do estoque FarmBox","int"],["protheus_enabled","Habilitar abertura de Pré-ST","bool"],["protheus_filial","Filial Protheus","text"],["protheus_armazem","Armazém Protheus","text"],["observacao","Observações","text"]],
+  plot:[["area_total","Área oficial do talhão (ha)","decimal"],["modulo","Módulo","text"],["observacao","Observações","text"]],
+};
+const statsLabels={farms_created:"Fazendas",projects_created:"Projetos",plots_created:"Talhões novos",geometry_added:"Geometrias",preserved:"Preservados",plantings_synced:"Plantios sincronizados",without_geometry:"Sem mapa"};
+
+function ConfigDialog({kind,item,managers,onClose,onSaved}){
+  const [values,setValues]=useState(Object.fromEntries(configFields[kind].filter(([key])=>!(item.derived&&key==="area_total")).map(([key,,type])=>[key,item[key]??(type==="bool"?false:"")])));
+  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  async function save(){
+    setBusy(true);setError("");
+    try{
+      const changed={};
+      for(const [key,label,type] of configFields[kind].filter(([key])=>!(item.derived&&key==="area_total"))){
+        const value=values[key];
+        let parsed=value;
+        if(type==="int"||type==="manager"){
+          if(value==="")parsed=null;
+          else if(!/^\d+$/.test(String(value)))throw new Error(`${label}: informe um inteiro válido.`);
+          else parsed=Number(value);
+        }else if(type==="decimal"){
+          parsed=value===""?null:String(value).replace(",",".");
+          if(parsed!==null&&(!/^\d+(\.\d{1,2})?$/.test(parsed)))throw new Error(`${label}: informe uma área válida.`);
+        }
+        if(String(parsed??"")!==String(item[key]??""))changed[key]=parsed;
+      }
+      if(!Object.keys(changed).length){onClose();return;}
+      await farmSetupApi.edit(kind,item.id,{version:item.version,values:changed});onSaved();
+    }catch(e){setError(farmErrorMessage(e,e.message));}finally{setBusy(false);}
+  }
+  return <Dialog open fullWidth maxWidth="sm" onClose={busy?undefined:onClose}><DialogTitle>Configurações · {item.name}</DialogTitle><DialogContent dividers>
+    {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}
+    <Alert severity="info" sx={{mb:2}}>Nome e código interno são protegidos. Corrigir a área oficial de um talhão aqui não altera áreas de plantio existentes.</Alert>
+    <Stack spacing={2}>{configFields[kind].filter(([key])=>!(item.derived&&key==="area_total")).map(([key,label,type])=>type==="bool"?<FormControlLabel key={key} control={<Switch checked={values[key]===true} onChange={e=>setValues(old=>({...old,[key]:e.target.checked}))}/>} label={label}/>:type==="manager"?<TextField key={key} select label={label} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))}><MenuItem value="">Não atribuído</MenuItem>{values[key]!==""&&!managers.some(m=>m.id===Number(values[key]))&&<MenuItem value={values[key]}>Responsável atual (inativo)</MenuItem>}{managers.map(m=><MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>)}</TextField>:<TextField key={key} label={label} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))} multiline={key==="observacao"} minRows={key==="observacao"?2:undefined} fullWidth/>)}</Stack>
+    </DialogContent><DialogActions><Button onClick={onClose} disabled={busy}>Cancelar</Button><Button variant="contained" onClick={save} disabled={busy}>{busy?"Salvando...":"Salvar"}</Button></DialogActions></Dialog>;
+}
+
+function ProjectItem({farm,project,onNew,onEdit,revision}){
+  const [open,setOpen]=useState(false),[plots,setPlots]=useState(null),[error,setError]=useState("");
+  useEffect(()=>{
+    if(!open)return;
+    let active=true;setPlots(null);setError("");
+    farmSetupApi.plots(project.id).then(r=>{if(active)setPlots(r.plots);}).catch(e=>{if(active)setError(farmErrorMessage(e,e.message));});
+    return()=>{active=false;};
+  },[open,project.id,revision]);
+  return <Accordion expanded={open} onChange={(_,value)=>setOpen(value)} disableGutters variant="outlined" elevation={0} sx={{borderRadius:1.5,"&:before":{display:"none"},mb:1}}>
+    <AccordionSummary expandIcon={<ExpandMore/>}><Stack direction={{xs:"column",sm:"row"}} gap={1} alignItems={{xs:"start",sm:"center"}} width="100%" pr={1}>
+      <Box flex={1}><Typography fontWeight={600}>{project.name}</Typography><Typography variant="caption" color="text.secondary">Código {project.code}</Typography></Box>
+      <Chip size="small" label={`${project.plots} talhões base`}/><Chip size="small" label={formatArea(project.area)}/>{project.missing>0&&<Chip size="small" color="warning" label={`${project.missing} sem mapa`}/>}
+    </Stack></AccordionSummary>
+    <AccordionDetails>
+      <Stack direction="row" flexWrap="wrap" gap={1} mb={2}><Button size="small" variant="contained" startIcon={<AddRounded/>} onClick={()=>onNew({farm:farm.name,farm_code:String(farm.code),project:project.name,project_code:String(project.code)})}>Importar talhões</Button><Button size="small" startIcon={<EditOutlined/>} onClick={()=>onEdit("project",project)}>Configurações</Button>{project.farmbox_enabled&&<Chip size="small" color="primary" label="FarmBox"/>}{project.farm_applicacoes_enabled&&<Chip size="small" color="success" label="FarmAplicações"/>}</Stack>
+      {error?<Alert severity="error">{error}</Alert>:plots===null?<Box textAlign="center" p={2}><CircularProgress size={24}/></Box>:!plots.length?<Typography color="text.secondary">Nenhum talhão cadastrado.</Typography>:<TableContainer sx={{maxHeight:420}}><Table stickyHeader size="small"><TableHead><TableRow><TableCell>Talhão</TableCell><TableCell>Área oficial</TableCell><TableCell>Mapa</TableCell><TableCell>Tipo</TableCell><TableCell align="right">Configurar</TableCell></TableRow></TableHead><TableBody>{plots.map(t=><TableRow key={t.id}><TableCell>{t.name}</TableCell><TableCell>{formatArea(t.area)}</TableCell><TableCell><Chip size="small" color={t.has_geometry?"success":"warning"} label={t.has_geometry?"Cadastrado":"Pendente"}/></TableCell><TableCell>{t.derived?"Derivado":t.base?"Base":"Fora do mapa base"}</TableCell><TableCell align="right"><IconButton size="small" aria-label={`Configurar ${t.name}`} onClick={()=>onEdit("plot",t)}><EditOutlined fontSize="small"/></IconButton></TableCell></TableRow>)}</TableBody></Table></TableContainer>}
+    </AccordionDetails>
+  </Accordion>;
+}
+
+function History({onClose,revision}){
+  const [events,setEvents]=useState(null),[error,setError]=useState("");
+  useEffect(()=>{let active=true;farmSetupApi.history().then(r=>{if(active)setEvents(r.events);}).catch(e=>{if(active)setError(farmErrorMessage(e,e.message));});return()=>{active=false;};},[revision]);
+  return <Dialog open fullWidth maxWidth="md" onClose={onClose}><DialogTitle>Histórico de operações</DialogTitle><DialogContent dividers>
+    {error?<Alert severity="error">{error}</Alert>:events===null?<CircularProgress size={24}/>:!events.length?<Typography color="text.secondary">Nenhuma operação registrada.</Typography>:<Stack divider={<Divider/>} spacing={2}>{events.map(e=><Box key={e.id}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between"><Typography fontWeight={700}>{e.operation==="import"?"Importação / cadastro":"Edição de configurações"}</Typography><Typography variant="caption" color="text.secondary">{new Date(e.created_at).toLocaleString("pt-BR")}</Typography></Stack>
+      <Typography variant="body2" color="text.secondary">{e.actor}</Typography>
+      {e.summary.stats&&<Stack direction="row" flexWrap="wrap" gap={.5} mt={1}>{Object.entries(e.summary.stats).map(([key,n])=><Chip key={key} size="small" label={`${statsLabels[key]||key}: ${n}`}/>)}</Stack>}
+      {e.summary.projects&&<Typography variant="body2" mt={1}>{e.summary.projects.join(" · ")}</Typography>}
+      {e.summary.kind&&<Typography variant="body2" mt={1}>Registro {e.summary.id} · {e.summary.kind==="farm"?"Fazenda":e.summary.kind==="project"?"Projeto":"Talhão"}</Typography>}
+    </Box>)}</Stack>}
+  </DialogContent><DialogActions><Button onClick={onClose}>Fechar</Button></DialogActions></Dialog>;
+}
+
+export default function FarmSetup(){
+  const [farms,setFarms]=useState(null),[managers,setManagers]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[search,setSearch]=useState("");
+  const [wizard,setWizard]=useState(null),[config,setConfig]=useState(null),[history,setHistory]=useState(false),[revision,setRevision]=useState(0),[success,setSuccess]=useState("");
+  const refresh=useCallback(async()=>{
+    setBusy(true);setError("");
+    try{const res=await farmSetupApi.catalog();setFarms(res.farms);setManagers(res.managers||[]);setRevision(n=>n+1);}catch(e){setError(farmErrorMessage(e,e.message));}
+    finally{setBusy(false);}
+  },[]);
+  useEffect(()=>{refresh();},[refresh]);
+  const filtered=useMemo(()=>{
+    const q=search.trim().toLocaleLowerCase("pt-BR");
+    return (farms||[]).filter(f=>!q||f.name.toLocaleLowerCase("pt-BR").includes(q)||f.projects.some(p=>p.name.toLocaleLowerCase("pt-BR").includes(q)));
+  },[farms,search]);
+  const projects=(farms||[]).flatMap(f=>f.projects);
+  function saved(res){setWizard(null);setSuccess(`Cadastro confirmado: ${res.stats.farms_created} fazenda(s), ${res.stats.projects_created} projeto(s), ${res.stats.plots_created} talhão(ões) e ${res.stats.geometry_added} geometria(s) complementada(s). ${res.stats.plantings_synced} plantio(s) sincronizado(s).`);refresh();}
+  return <Box sx={{width:"100%",maxWidth:1500,mx:"auto",px:{xs:2,md:3},py:2,alignSelf:"flex-start"}}>
+    <Stack direction={{xs:"column",md:"row"}} alignItems={{xs:"stretch",md:"center"}} justifyContent="space-between" gap={2} mb={3}>
+      <Stack direction="row" gap={1.5} alignItems="center"><Box sx={{p:1.4,borderRadius:2,bgcolor:"success.main",color:"white",display:"flex"}}><ForestOutlined fontSize="large"/></Box><Box><Typography variant="h4" fontWeight={700}>Gestão de Fazendas</Typography><Typography color="text.secondary">Cadastre e organize fazendas, projetos e talhões.</Typography></Box></Stack>
+      <Stack direction="row" gap={1} flexWrap="wrap"><Button startIcon={<HistoryOutlined/>} onClick={()=>setHistory(true)}>Histórico</Button><Button startIcon={<RefreshRounded/>} onClick={refresh} disabled={busy}>Atualizar</Button><Button variant="contained" startIcon={<AddRounded/>} onClick={()=>setWizard({})} disabled={farms===null||busy}>Novo cadastro</Button></Stack>
+    </Stack>
+    {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}{success&&<Alert severity="success" onClose={()=>setSuccess("")} sx={{mb:2}}>{success}</Alert>}
+    {farms!==null&&<><Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",lg:"repeat(4,1fr)"},gap:2,mb:3}}>
+      {[["Fazendas",farms.length],["Projetos",projects.length],["Talhões base",projects.reduce((n,p)=>n+p.plots,0)],["Sem geometria",projects.reduce((n,p)=>n+p.missing,0)]].map(([label,value])=><Paper key={label} variant="outlined" sx={{p:2.5,borderRadius:2}}><Typography color="text.secondary">{label}</Typography><Typography variant="h4" fontWeight={700}>{value}</Typography></Paper>)}
+    </Box><TextField size="small" placeholder="Buscar fazenda ou projeto" value={search} onChange={e=>setSearch(e.target.value)} fullWidth sx={{mb:2}}/></>}
+    {busy&&farms===null?<Box textAlign="center" p={5}><CircularProgress/></Box>:farms!==null&&!filtered.length?<Alert severity="info">Nenhuma fazenda encontrada.</Alert>:filtered.map(f=><Accordion key={f.id} disableGutters elevation={0} variant="outlined" sx={{mb:1.5,borderRadius:2,"&:before":{display:"none"}}}>
+      <AccordionSummary expandIcon={<ExpandMore/>}><Stack direction={{xs:"column",sm:"row"}} alignItems={{xs:"start",sm:"center"}} gap={1} width="100%" pr={1}>
+        <Box flex={1}><Typography variant="h6" fontWeight={650}>{f.name}</Typography><Typography variant="caption" color="text.secondary">Código {f.code}</Typography></Box><Chip size="small" label={`${f.projects.length} projetos`}/><Chip size="small" label={formatArea(f.projects.reduce((n,p)=>n+Number(p.area),0))}/></Stack></AccordionSummary>
+      <AccordionDetails><Stack direction="row" gap={1} flexWrap="wrap" mb={2}><Button startIcon={<AddRounded/>} size="small" variant="outlined" onClick={()=>setWizard({farm:f.name,farm_code:String(f.code)})}>Novo projeto</Button><Button size="small" startIcon={<EditOutlined/>} onClick={()=>setConfig({kind:"farm",item:f})}>Configurações</Button></Stack>
+        {f.projects.map(p=><ProjectItem key={p.id} farm={f} project={p} onNew={setWizard} onEdit={(kind,item)=>setConfig({kind,item})} revision={revision}/>)}
+      </AccordionDetails>
+    </Accordion>)}
+    {wizard!==null&&<Wizard farms={farms||[]} initial={wizard} onClose={()=>setWizard(null)} onSaved={saved}/>}
+    {config&&<ConfigDialog {...config} managers={managers} onClose={()=>setConfig(null)} onSaved={()=>{setConfig(null);setSuccess("Configurações atualizadas.");refresh();}}/>}
+    {history&&<History onClose={()=>setHistory(false)} revision={revision}/>}
+  </Box>;
+}
