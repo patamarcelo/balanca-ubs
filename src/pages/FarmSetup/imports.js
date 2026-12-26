@@ -43,36 +43,47 @@ export function excelRows(matrix, mapping, defaults) {
   });
 }
 
-export function combineRows(excel, polygons, defaults) {
+export function combineRows(excel, polygons, defaults, {fallbackManual=true}={}) {
   const rows = excel.map(row => ({ ...row }));
   const valid = polygons.filter(p => !p.error);
-  const matches = new Map();
-  valid.forEach(p => {
-    const key = matchName(p.name);
-    matches.set(key, (matches.get(key) || 0) + 1);
+  const scope = p => {
+    const d=p.destination;
+    return d?.project ? JSON.stringify([matchName(d.farm),matchName(d.project),matchName(p.name)]) : null;
+  };
+  const named = new Map(), scoped = new Map();
+  valid.forEach(p=>{
+    const name=matchName(p.name), key=scope(p);
+    named.set(name,(named.get(name)||0)+1);
+    if(key)scoped.set(key,(scoped.get(key)||0)+1);
   });
   valid.forEach(p => {
     const key = matchName(p.name);
+    const destination=p.destination||defaults;
+    // An explicit upload target disambiguates equally named talhões in
+    // different projects. Without one, only one name match is acceptable.
     const candidates = rows.filter(row => key && matchName(row.plot) === key && !row.points?.length);
     const inDestination = candidates.filter(row =>
-      (!defaults.farm || matchName(row.farm) === matchName(defaults.farm)) &&
-      (!defaults.project || matchName(row.project) === matchName(defaults.project)));
-    if (key && candidates.length === 1 && inDestination.length === 1 && matches.get(key) === 1) {
-      const row = candidates[0];
+      (!destination.farm || matchName(row.farm) === matchName(destination.farm)) &&
+      (!destination.project || matchName(row.project) === matchName(destination.project)));
+    const explicitScope=scope(p);
+    const unambiguous = explicitScope
+      ? inDestination.length===1 && scoped.get(explicitScope)===1
+      : candidates.length===1 && inDestination.length===1 && named.get(key)===1;
+    if (key && unambiguous) {
+      const row = inDestination[0];
       row.points = p.points;
       row.geometricArea = p.area;
       row.geometricCenter = p.center;
       row.source += ` + ${p.source}`;
-      // Preserve an Excel official area; suggest only if absent.
       if (!row.area) { row.area = String(p.area); row.areaSuggested = true; }
     } else {
-      // Do not guess associations for ambiguous/missing placemark names.
-      rows.push({ ...defaults, plot: p.name || "", area: String(p.area), points: p.points,
+      rows.push({ ...destination, plot: p.name || "", area: String(p.area), points: p.points,
         geometricArea: p.area, geometricCenter: p.center, areaSuggested: true, source: `${p.source} • ${p.index}`,
-        matchWarning: (!key || candidates.length > 0 || matches.get(key) > 1) ? "Confira a identificação e o destino deste polígono." : "" });
+        matchWarning: (!key || !destination.project || candidates.length > 0 || named.get(key)>1)
+          ? "Confira a identificação e o destino deste polígono." : "" });
     }
   });
-  if (!rows.length) rows.push({ ...defaults, plot: "", area: "", source: "Manual" });
+  if (!rows.length && fallbackManual) rows.push({ ...defaults, plot: "", area: "", source: "Manual" });
   if (rows.length > 1000) throw new Error("Limite de 1.000 linhas por lote. Divida a importação.");
   return rows.map((row, index) => ({ ...row, key: index + 1 }));
 }

@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography, ThemeProvider, InputAdornment } from "@mui/material";
 import AddRounded from "@mui/icons-material/AddRounded";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import EditOutlined from "@mui/icons-material/EditOutlined";
-import ForestOutlined from "@mui/icons-material/ForestOutlined";
+import AgricultureOutlined from "@mui/icons-material/AgricultureOutlined";
+import LayersOutlined from "@mui/icons-material/LayersOutlined";
+import MapOutlined from "@mui/icons-material/MapOutlined";
+import SearchOutlined from "@mui/icons-material/SearchOutlined";
+import { farmSetupTheme, setupPanelSx, setupIconSx } from "./theme";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import RefreshRounded from "@mui/icons-material/RefreshRounded";
 import { farmSetupApi } from "./api";
@@ -46,7 +50,7 @@ function ConfigDialog({kind,item,managers,onClose,onSaved}){
     {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}
     <Alert severity="info" sx={{mb:2}}>Nome e código interno são protegidos. Corrigir a área oficial de um talhão aqui não altera áreas de plantio existentes.</Alert>
     <Stack spacing={2}>{configFields[kind].filter(([key])=>!(item.derived&&key==="area_total")).map(([key,label,type])=>type==="bool"?<FormControlLabel key={key} control={<Switch checked={values[key]===true} onChange={e=>setValues(old=>({...old,[key]:e.target.checked}))}/>} label={label}/>:type==="manager"?<TextField key={key} select label={label} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))}><MenuItem value="">Não atribuído</MenuItem>{values[key]!==""&&!managers.some(m=>m.id===Number(values[key]))&&<MenuItem value={values[key]}>Responsável atual (inativo)</MenuItem>}{managers.map(m=><MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>)}</TextField>:<TextField key={key} label={label} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))} multiline={key==="observacao"} minRows={key==="observacao"?2:undefined} fullWidth/>)}</Stack>
-    </DialogContent><DialogActions><Button onClick={onClose} disabled={busy}>Cancelar</Button><Button variant="contained" onClick={save} disabled={busy}>{busy?"Salvando...":"Salvar"}</Button></DialogActions></Dialog>;
+    </DialogContent><DialogActions><Button onClick={onClose} disabled={busy}>Cancelar</Button><Button variant="outlined" onClick={save} disabled={busy}>{busy?"Salvando...":"Salvar"}</Button></DialogActions></Dialog>;
 }
 
 function ProjectItem({farm,project,onNew,onEdit,revision}){
@@ -57,14 +61,14 @@ function ProjectItem({farm,project,onNew,onEdit,revision}){
     farmSetupApi.plots(project.id).then(r=>{if(active)setPlots(r.plots);}).catch(e=>{if(active)setError(farmErrorMessage(e,e.message));});
     return()=>{active=false;};
   },[open,project.id,revision]);
-  return <Accordion expanded={open} onChange={(_,value)=>setOpen(value)} disableGutters variant="outlined" elevation={0} sx={{borderRadius:1.5,"&:before":{display:"none"},mb:1}}>
+  return <Accordion expanded={open} onChange={(_,value)=>setOpen(value)} disableGutters variant="outlined" elevation={0} sx={{...setupPanelSx,boxShadow:"none",mb:1}}>
     <AccordionSummary expandIcon={<ExpandMore/>}><Stack direction={{xs:"column",sm:"row"}} gap={1} alignItems={{xs:"start",sm:"center"}} width="100%" pr={1}>
-      <Box flex={1}><Typography fontWeight={600}>{project.name}</Typography><Typography variant="caption" color="text.secondary">Código {project.code}</Typography></Box>
-      <Chip size="small" label={`${project.plots} talhões base`}/><Chip size="small" label={formatArea(project.area)}/>{project.missing>0&&<Chip size="small" color="warning" label={`${project.missing} sem mapa`}/>}
+      <Stack flex={1} direction="row" alignItems="center" gap={1}><LayersOutlined color="primary" fontSize="small"/><Box><Typography fontSize={14} fontWeight={700}>{project.name}</Typography><Typography variant="caption" color="text.secondary">Código {project.code}</Typography></Box></Stack>
+      <Chip size="small" label={project.plots?`${project.plots} talhões base`:"Sem talhões"}/><Chip size="small" label={formatArea(project.area)}/>{project.missing>0&&<Chip size="small" color="warning" label={`${project.missing} sem mapa`}/>}
     </Stack></AccordionSummary>
     <AccordionDetails>
-      <Stack direction="row" flexWrap="wrap" gap={1} mb={2}><Button size="small" variant="contained" startIcon={<AddRounded/>} onClick={()=>onNew({farm:farm.name,farm_code:String(farm.code),project:project.name,project_code:String(project.code)})}>Importar talhões</Button><Button size="small" startIcon={<EditOutlined/>} onClick={()=>onEdit("project",project)}>Configurações</Button>{project.farmbox_enabled&&<Chip size="small" color="primary" label="FarmBox"/>}{project.farm_applicacoes_enabled&&<Chip size="small" color="success" label="FarmAplicações"/>}</Stack>
-      {error?<Alert severity="error">{error}</Alert>:plots===null?<Box textAlign="center" p={2}><CircularProgress size={24}/></Box>:!plots.length?<Typography color="text.secondary">Nenhum talhão cadastrado.</Typography>:<TableContainer sx={{maxHeight:420}}><Table stickyHeader size="small"><TableHead><TableRow><TableCell>Talhão</TableCell><TableCell>Área oficial</TableCell><TableCell>Mapa</TableCell><TableCell>Tipo</TableCell><TableCell align="right">Configurar</TableCell></TableRow></TableHead><TableBody>{plots.map(t=><TableRow key={t.id}><TableCell>{t.name}</TableCell><TableCell>{formatArea(t.area)}</TableCell><TableCell><Chip size="small" color={t.has_geometry?"success":"warning"} label={t.has_geometry?"Cadastrado":"Pendente"}/></TableCell><TableCell>{t.derived?"Derivado":t.base?"Base":"Fora do mapa base"}</TableCell><TableCell align="right"><IconButton size="small" aria-label={`Configurar ${t.name}`} onClick={()=>onEdit("plot",t)}><EditOutlined fontSize="small"/></IconButton></TableCell></TableRow>)}</TableBody></Table></TableContainer>}
+      <Stack direction="row" flexWrap="wrap" gap={1} mb={2}><Button size="small" variant="outlined" startIcon={<AddRounded/>} onClick={()=>onNew({farm:farm.name,farm_code:String(farm.code),project:project.name,project_code:String(project.code)})}>Importar talhões</Button><Button size="small" startIcon={<EditOutlined/>} onClick={()=>onEdit("project",project)}>Configurações</Button>{project.farmbox_enabled&&<Chip size="small" color="primary" label="FarmBox"/>}{project.farm_applicacoes_enabled&&<Chip size="small" color="success" label="FarmAplicações"/>}</Stack>
+      {error?<Alert severity="error">{error}</Alert>:plots===null?<Box textAlign="center" p={2}><CircularProgress size={24}/></Box>:!plots.length?<Alert severity="info">Projeto cadastrado, ainda sem talhões. Use Importar talhões quando receber os arquivos ou as áreas oficiais.</Alert>:<TableContainer sx={{maxHeight:420}}><Table stickyHeader size="small"><TableHead><TableRow><TableCell>Talhão</TableCell><TableCell>Área oficial</TableCell><TableCell>Mapa</TableCell><TableCell>Tipo</TableCell><TableCell align="right">Configurar</TableCell></TableRow></TableHead><TableBody>{plots.map(t=><TableRow key={t.id}><TableCell>{t.name}</TableCell><TableCell>{formatArea(t.area)}</TableCell><TableCell><Chip size="small" color={t.has_geometry?"success":"warning"} label={t.has_geometry?"Cadastrado":"Pendente"}/></TableCell><TableCell>{t.derived?"Derivado":t.base?"Base":"Fora do mapa base"}</TableCell><TableCell align="right"><IconButton size="small" aria-label={`Configurar ${t.name}`} onClick={()=>onEdit("plot",t)}><EditOutlined fontSize="small"/></IconButton></TableCell></TableRow>)}</TableBody></Table></TableContainer>}
     </AccordionDetails>
   </Accordion>;
 }
@@ -83,7 +87,7 @@ function History({onClose,revision}){
   </DialogContent><DialogActions><Button onClick={onClose}>Fechar</Button></DialogActions></Dialog>;
 }
 
-export default function FarmSetup(){
+function FarmSetupPage(){
   const [farms,setFarms]=useState(null),[managers,setManagers]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[search,setSearch]=useState("");
   const [wizard,setWizard]=useState(null),[config,setConfig]=useState(null),[history,setHistory]=useState(false),[revision,setRevision]=useState(0),[success,setSuccess]=useState("");
   const refresh=useCallback(async()=>{
@@ -98,24 +102,26 @@ export default function FarmSetup(){
   },[farms,search]);
   const projects=(farms||[]).flatMap(f=>f.projects);
   function saved(res){setWizard(null);setSuccess(`Cadastro confirmado: ${res.stats.farms_created} fazenda(s), ${res.stats.projects_created} projeto(s), ${res.stats.plots_created} talhão(ões) e ${res.stats.geometry_added} geometria(s) complementada(s). ${res.stats.plantings_synced} plantio(s) sincronizado(s).`);refresh();}
-  return <Box sx={{width:"100%",maxWidth:1500,mx:"auto",px:{xs:2,md:3},py:2,alignSelf:"flex-start"}}>
-    <Stack direction={{xs:"column",md:"row"}} alignItems={{xs:"stretch",md:"center"}} justifyContent="space-between" gap={2} mb={3}>
-      <Stack direction="row" gap={1.5} alignItems="center"><Box sx={{p:1.4,borderRadius:2,bgcolor:"success.main",color:"white",display:"flex"}}><ForestOutlined fontSize="large"/></Box><Box><Typography variant="h4" fontWeight={700}>Gestão de Fazendas</Typography><Typography color="text.secondary">Cadastre e organize fazendas, projetos e talhões.</Typography></Box></Stack>
-      <Stack direction="row" gap={1} flexWrap="wrap"><Button startIcon={<HistoryOutlined/>} onClick={()=>setHistory(true)}>Histórico</Button><Button startIcon={<RefreshRounded/>} onClick={refresh} disabled={busy}>Atualizar</Button><Button variant="contained" startIcon={<AddRounded/>} onClick={()=>setWizard({})} disabled={farms===null||busy}>Novo cadastro</Button></Stack>
+  return <Box sx={{width:"100%",minHeight:"100%",bgcolor:"background.default",color:"text.primary",alignSelf:"flex-start"}}><Box sx={{maxWidth:1500,mx:"auto",px:{xs:1.5,md:3},py:2}}>
+    <Stack direction={{xs:"column",md:"row"}} alignItems={{xs:"stretch",md:"center"}} justifyContent="space-between" gap={2} mb={2}>
+      <Stack direction="row" gap={1.5} alignItems="center"><Box sx={setupIconSx}><AgricultureOutlined fontSize="medium"/></Box><Box><Typography sx={{fontSize:{xs:22,md:25},fontWeight:750,color:"#182c42"}}>Gestão de Fazendas</Typography><Typography variant="body2" color="text.secondary">Cadastro, mapas e estrutura agrícola</Typography></Box></Stack>
+      <Stack direction="row" gap={1} flexWrap="wrap"><Button startIcon={<HistoryOutlined/>} onClick={()=>setHistory(true)}>Histórico</Button><Button startIcon={<RefreshRounded/>} onClick={refresh} disabled={busy}>Atualizar</Button><Button variant="outlined" startIcon={<AddRounded/>} onClick={()=>setWizard({})} disabled={farms===null||busy}>Novo cadastro</Button></Stack>
     </Stack>
     {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}{success&&<Alert severity="success" onClose={()=>setSuccess("")} sx={{mb:2}}>{success}</Alert>}
-    {farms!==null&&<><Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",lg:"repeat(4,1fr)"},gap:2,mb:3}}>
-      {[["Fazendas",farms.length],["Projetos",projects.length],["Talhões base",projects.reduce((n,p)=>n+p.plots,0)],["Sem geometria",projects.reduce((n,p)=>n+p.missing,0)]].map(([label,value])=><Paper key={label} variant="outlined" sx={{p:2.5,borderRadius:2}}><Typography color="text.secondary">{label}</Typography><Typography variant="h4" fontWeight={700}>{value}</Typography></Paper>)}
-    </Box><TextField size="small" placeholder="Buscar fazenda ou projeto" value={search} onChange={e=>setSearch(e.target.value)} fullWidth sx={{mb:2}}/></>}
-    {busy&&farms===null?<Box textAlign="center" p={5}><CircularProgress/></Box>:farms!==null&&!filtered.length?<Alert severity="info">Nenhuma fazenda encontrada.</Alert>:filtered.map(f=><Accordion key={f.id} disableGutters elevation={0} variant="outlined" sx={{mb:1.5,borderRadius:2,"&:before":{display:"none"}}}>
+    {farms!==null&&<><Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",lg:"repeat(4,1fr)"},gap:1.5,mb:2}}>
+      {[["Fazendas",farms.length,AgricultureOutlined],["Projetos",projects.length,LayersOutlined],["Talhões base",projects.reduce((n,p)=>n+p.plots,0),MapOutlined],["Sem geometria",projects.reduce((n,p)=>n+p.missing,0),MapOutlined]].map(([label,value,Icon])=><Paper key={label} variant="outlined" sx={{...setupPanelSx,p:1.5}}><Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}><Typography variant="caption" color="text.secondary">{label}</Typography><Icon sx={{fontSize:18,color:label==="Sem geometria"&&value?"warning.main":"primary.main"}}/></Stack><Typography sx={{fontSize:24,fontWeight:750,color:"#182c42",fontVariantNumeric:"tabular-nums"}}>{value}</Typography></Paper>)}
+    </Box><TextField size="small" placeholder="Buscar fazenda ou projeto" InputProps={{startAdornment:<InputAdornment position="start"><SearchOutlined fontSize="small" color="action"/></InputAdornment>}} value={search} onChange={e=>setSearch(e.target.value)} fullWidth sx={{mb:2,maxWidth:420}}/></>}
+    {busy&&farms===null?<Box textAlign="center" p={5}><CircularProgress/></Box>:farms!==null&&!filtered.length?<Alert severity="info">Nenhuma fazenda encontrada.</Alert>:filtered.map(f=><Accordion key={f.id} disableGutters elevation={0} variant="outlined" sx={{...setupPanelSx,mb:1}}>
       <AccordionSummary expandIcon={<ExpandMore/>}><Stack direction={{xs:"column",sm:"row"}} alignItems={{xs:"start",sm:"center"}} gap={1} width="100%" pr={1}>
-        <Box flex={1}><Typography variant="h6" fontWeight={650}>{f.name}</Typography><Typography variant="caption" color="text.secondary">Código {f.code}</Typography></Box><Chip size="small" label={`${f.projects.length} projetos`}/><Chip size="small" label={formatArea(f.projects.reduce((n,p)=>n+Number(p.area),0))}/></Stack></AccordionSummary>
-      <AccordionDetails><Stack direction="row" gap={1} flexWrap="wrap" mb={2}><Button startIcon={<AddRounded/>} size="small" variant="outlined" onClick={()=>setWizard({farm:f.name,farm_code:String(f.code)})}>Novo projeto</Button><Button size="small" startIcon={<EditOutlined/>} onClick={()=>setConfig({kind:"farm",item:f})}>Configurações</Button></Stack>
+        <Stack flex={1} direction="row" alignItems="center" gap={1}><AgricultureOutlined color="primary" fontSize="small"/><Box><Typography fontSize={15} fontWeight={700}>{f.name}</Typography><Typography variant="caption" color="text.secondary">Código {f.code}</Typography></Box></Stack><Chip size="small" label={`${f.projects.length} projetos`}/><Chip size="small" label={formatArea(f.projects.reduce((n,p)=>n+Number(p.area),0))}/></Stack></AccordionSummary>
+      <AccordionDetails><Stack direction="row" gap={1} flexWrap="wrap" mb={2}><Button startIcon={<AddRounded/>} size="small" variant="outlined" onClick={()=>setWizard({farm:f.name,farm_code:String(f.code)})}>Adicionar projetos</Button><Button size="small" startIcon={<EditOutlined/>} onClick={()=>setConfig({kind:"farm",item:f})}>Configurações</Button></Stack>
         {f.projects.map(p=><ProjectItem key={p.id} farm={f} project={p} onNew={setWizard} onEdit={(kind,item)=>setConfig({kind,item})} revision={revision}/>)}
       </AccordionDetails>
     </Accordion>)}
     {wizard!==null&&<Wizard farms={farms||[]} initial={wizard} onClose={()=>setWizard(null)} onSaved={saved}/>}
     {config&&<ConfigDialog {...config} managers={managers} onClose={()=>setConfig(null)} onSaved={()=>{setConfig(null);setSuccess("Configurações atualizadas.");refresh();}}/>}
     {history&&<History onClose={()=>setHistory(false)} revision={revision}/>}
-  </Box>;
+  </Box></Box>;
 }
+
+export default function FarmSetup(){return <ThemeProvider theme={farmSetupTheme}><FarmSetupPage/></ThemeProvider>;}
