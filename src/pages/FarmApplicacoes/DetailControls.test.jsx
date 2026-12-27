@@ -62,8 +62,12 @@ test("history previews three records, expands all days and preserves full subtot
   const toggle=screen.getByRole("button",{name:"Exibir todas as 5 progressões"});
   const preview=screen.getAllByRole("button",{name:"Excluir esta progressão"});
   expect(preview[2].compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText("Total aplicado nas progressões").compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(toggle);
-  expect(toggle.compareDocumentPosition(screen.getAllByRole("button",{name:"Excluir esta progressão"})[3]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const allEntries=screen.getAllByRole("button",{name:"Excluir esta progressão"});
+  expect(allEntries[4].compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Recolher histórico"})).toBe(toggle);
+  expect(screen.getByText("Total aplicado nas progressões").compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getAllByRole("button",{name:"Excluir esta progressão"})).toHaveLength(5);
   expect(screen.getByText("24/12/2026")).toBeInTheDocument();
   fireEvent.click(screen.getAllByRole("button",{name:"Excluir esta progressão"})[4]);
@@ -71,4 +75,6 @@ test("history previews three records, expands all days and preserves full subtot
   fireEvent.click(screen.getByRole("button",{name:"Recolher histórico"}));
   await waitFor(()=>expect(screen.getAllByRole("button",{name:"Excluir esta progressão"})).toHaveLength(3));
   expect(screen.getByText("Subtotal: 140,00 ha")).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Exibir todas as 5 progressões"})).toBe(toggle);
+  expect(screen.getAllByRole("button",{name:"Excluir esta progressão"})[2].compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
