@@ -70,6 +70,8 @@ import MaintenanceDialog from "./MaintenanceDialog";
 import MovementDialog, { MovementHistory, isOperation } from "./MovementDialog";
 import InputCategory from "./InputCategory";
 import ProgressTimeline from "./ProgressTimeline";
+import { NewProgressButton, TableProgress, DetailExpandButton, useTableHeightAnimation } from "./DetailControls";
+import { sortPlotRows, formatDisplayDose, PLANTATION_PREVIEW_LIMIT } from "./detailTableUtils";
 import CultureIcon, {
   ApplicationCultureIcons,
   plantationCulture
@@ -80,7 +82,6 @@ import { signOutUser } from "../../utils/firebase/firebase";
 const blue = "#245783",
   border = "#dce4ed",
   ink = "#182c42";
-const PLANTATION_PREVIEW_LIMIT = 10;
 const panel = {
   border: "1px solid " + border,
   borderRadius: "6px",
@@ -152,13 +153,6 @@ const quantity = (n) =>
   n == null
     ? "—"
     : number(n).toLocaleString("pt-BR", { maximumFractionDigits: 6 });
-const dose = (n) =>
-  n == null
-    ? "—"
-    : number(n).toLocaleString("pt-BR", {
-        minimumFractionDigits: 4,
-        maximumFractionDigits: 4
-      });
 function Status({ app }) {
   const [label, bg, color] = status(app);
   return (
@@ -305,54 +299,6 @@ function EmptySelection({ loading, listError, hasApplications }) {
     </Box>
   );
 }
-function HalfCircleProgress({ pct, color = blue }) {
-  const value = Math.max(0, Math.min(100, number(pct)));
-  const label = percent(pct);
-  return (
-    <Box
-      component="svg"
-      viewBox="0 0 64 35"
-      role="img"
-      aria-label={`Progresso: ${label}`}
-      sx={{
-        display: "block",
-        width: 64,
-        height: 35,
-        mx: "auto",
-        overflow: "visible"
-      }}
-    >
-      <path
-        d="M 5 31 A 27 27 0 0 1 59 31"
-        fill="none"
-        stroke="#e2e9f1"
-        strokeWidth={5}
-        strokeLinecap="round"
-      />
-      {value > 0 && (
-        <path
-          d="M 5 31 A 27 27 0 0 1 59 31"
-          fill="none"
-          stroke={color}
-          strokeWidth={5}
-          strokeLinecap="round"
-          pathLength={100}
-          strokeDasharray={`${value} 100`}
-        />
-      )}
-      <text
-        x={32}
-        y={29}
-        textAnchor="middle"
-        fill="currentColor"
-        fontSize={label.length > 5 ? 9 : 11}
-        fontWeight={700}
-      >
-        {label}
-      </text>
-    </Box>
-  );
-}
 function Metric({ icon: Icon, label, value, color = blue, bg = "#eaf2fb" }) {
   return (
     <Paper sx={{ ...metricPanel, p: 1.5 }}>
@@ -440,7 +386,6 @@ function Section({
   icon: Icon,
   title,
   count,
-  titleAction,
   action,
   children,
   headerBg = "#f8fafd",
@@ -479,9 +424,8 @@ function Section({
               </Typography>
             )}
           </Stack>
-          {(titleAction || action) && (
+          {action && (
             <Box className="farm-section-mobile-actions">
-              {titleAction}
               {action}
             </Box>
           )}
@@ -498,7 +442,9 @@ function Section({
         alignItems="center"
         sx={{
           px: 2,
-          py: 1.5,
+          py: 1.15,
+          minHeight: 54,
+          boxSizing: "border-box",
           bgcolor: headerBg,
           borderBottom: "1px solid " + headerBorder,
           borderRadius: "6px 6px 0 0"
@@ -513,7 +459,6 @@ function Section({
             ({count})
           </Typography>
         )}
-        {titleAction}
         <Box flex={1} />
         {action}
       </Stack>
@@ -551,7 +496,7 @@ const tableSx = {
     textTransform: "none",
     borderBottom: "1px solid #d5e0ed !important"
   },
-  "&& .MuiTableBody-root .MuiTableRow-root": { height: "46px" },
+  "&& .MuiTableBody-root .MuiTableRow-root": { height: "42px" },
   "&& .MuiTableBody-root .MuiTableRow-root:nth-of-type(odd) .MuiTableCell-root":
     { backgroundColor: "#fff !important" },
   "&& .MuiTableBody-root .MuiTableRow-root:nth-of-type(even) .MuiTableCell-root":
@@ -836,9 +781,11 @@ export default function Workspace({
     });
   const clearMarkedPlots = () => setMarkedPlots({ scope: markScope, ids: [] });
   const hasMorePlantations = rows.length > PLANTATION_PREVIEW_LIMIT;
+  const sortedPlantations = sortPlotRows(rows);
   const visiblePlantations = expandedPlantations
-    ? rows
-    : rows.slice(0, PLANTATION_PREVIEW_LIMIT);
+    ? sortedPlantations
+    : sortedPlantations.slice(0, PLANTATION_PREVIEW_LIMIT);
+  const plotTableAnimation = useTableHeightAnimation(expandedPlantations, markScope);
   useEffect(() => {
     setExpandedPlantations(false);
     setMovement(false);
@@ -1903,20 +1850,7 @@ export default function Workspace({
                                 {access.permissions
                                   ?.canExecuteFarmApplicacoes &&
                                   !finished(app) && (
-                                    <Button
-                                      size="small"
-                                      variant="contained"
-                                      startIcon={<AddIcon />}
-                                      onClick={() => setDraft(true)}
-                                      aria-label="Nova progressão"
-                                    >
-                                      <span className="farm-ap-label-wide">
-                                        Nova progressão
-                                      </span>
-                                      <span className="farm-phone-only farm-ap-label-short">
-                                        Progressão
-                                      </span>
-                                    </Button>
+                                    <NewProgressButton onClick={() => setDraft(true)} />
                                   )}
                                 {access.permissions?.canCloseFarmApplicacoes &&
                                   [
@@ -2130,6 +2064,7 @@ export default function Workspace({
                               )
                             }
                           >
+                            <Box ref={plotTableAnimation.ref} id="farm-plantations-table" sx={{ overflow: "hidden", minWidth: 0 }}>
                             <TableContainer className="farm-card-table-wrap">
                               <ResponsiveFarmTable
                                 className="farm-card-table farm-plots-table"
@@ -2150,23 +2085,23 @@ export default function Workspace({
                               >
                                 <TableHead>
                                   <TableRow>
-                                    <TableCell>Talhão</TableCell>
-                                    <TableCell align="right">
+                                    <TableCell sx={{ width: "20%" }}>Talhão</TableCell>
+                                    <TableCell align="right" sx={{ width: "19%" }}>
                                       Solic. (ha)
                                     </TableCell>
-                                    <TableCell align="right">
+                                    <TableCell align="right" sx={{ width: "19%" }}>
                                       Aplic. (ha)
                                     </TableCell>
-                                    <TableCell align="right">
+                                    <TableCell align="right" sx={{ width: "19%" }}>
                                       Rest. (ha)
                                     </TableCell>
-                                    <TableCell align="center">
+                                    <TableCell align="center" sx={{ width: "23%", minWidth: 96 }}>
                                       Progresso
                                     </TableCell>
                                   </TableRow>
                                 </TableHead>
                                 <TableBody>
-                                  {visiblePlantations.map((r, i) => {
+                                  {visiblePlantations.map(({ row: r, sourceIndex }) => {
                                     const n = number(r.sought_area),
                                       p =
                                         n > 0
@@ -2175,11 +2110,12 @@ export default function Workspace({
                                               (number(r.applied_area) / n) * 100
                                             )
                                           : 0;
-                                    const id = plotKey(r, i),
+                                    const remaining = Math.max(0, n - number(r.applied_area));
+                                    const id = plotKey(r, sourceIndex),
                                       marked = markedIds.includes(id);
                                     return (
                                       <TableRow
-                                        key={r.id ?? i}
+                                        key={id}
                                         selected={marked}
                                         aria-selected={marked}
                                         tabIndex={0}
@@ -2226,21 +2162,18 @@ export default function Workspace({
                                           {fmt(r.applied_area)}
                                         </TableCell>
                                         <TableCell align="right">
-                                          {fmt(
-                                            Math.max(
-                                              0,
-                                              n - number(r.applied_area)
-                                            )
-                                          )}
+                                          <Typography component="span" fontSize="inherit" color={Math.round(remaining*100)>0 ? "#946314" : "#788da1"} fontWeight={Math.round(remaining*100)>0 ? 650 : 400}>
+                                            {fmt(remaining)}
+                                          </Typography>
                                         </TableCell>
                                         <TableCell
                                           align="center"
                                           sx={{
-                                            width: 64,
+                                            minWidth: 96,
                                             whiteSpace: "nowrap"
                                           }}
                                         >
-                                          <HalfCircleProgress pct={p} />
+                                          <TableProgress pct={p} />
                                         </TableCell>
                                       </TableRow>
                                     );
@@ -2259,15 +2192,16 @@ export default function Workspace({
                                       {fmt(t.done)}
                                     </TableCell>
                                     <TableCell align="right">
-                                      {fmt(t.remaining)}
+                                      <Typography component="span" fontSize="inherit" color={Math.round(t.remaining*100)>0?"#946314":"#788da1"} fontWeight={750}>{fmt(t.remaining)}</Typography>
                                     </TableCell>
                                     <TableCell align="center">
-                                      <HalfCircleProgress pct={t.pct} />
+                                      <TableProgress pct={t.pct} />
                                     </TableCell>
                                   </TableRow>
                                 </TableBody>
                               </ResponsiveFarmTable>
                             </TableContainer>
+                            </Box>
                             {markedRows.length > 0 && (
                               <Stack
                                 direction="row"
@@ -2341,41 +2275,17 @@ export default function Workspace({
                                   borderTop: "1px solid #d5e0ed"
                                 }}
                               >
-                                <Tooltip
-                                  title={
-                                    expandedPlantations
-                                      ? "Recolher talhões"
-                                      : `Exibir todos os ${rows.length} talhões`
-                                  }
-                                >
-                                  <IconButton
-                                    size="small"
-                                    aria-expanded={expandedPlantations}
-                                    aria-label={
-                                      expandedPlantations
-                                        ? "Recolher para 10 talhões"
-                                        : `Exibir todos os ${rows.length} talhões`
-                                    }
-                                    onClick={() =>
-                                      setExpandedPlantations((v) => !v)
-                                    }
-                                    sx={{
-                                      color: blue,
-                                      borderRadius: "4px",
-                                      px: 2,
-                                      "&:hover": { bgcolor: "#e3edf8" }
-                                    }}
-                                  >
-                                    <ExpandIcon
-                                      sx={{
-                                        transform: expandedPlantations
-                                          ? "rotate(180deg)"
-                                          : "none",
-                                        transition: "transform 150ms ease"
-                                      }}
-                                    />
-                                  </IconButton>
-                                </Tooltip>
+                                <DetailExpandButton
+                                  expanded={expandedPlantations}
+                                  controls="farm-plantations-table"
+                                  expandLabel={`Exibir todos os ${rows.length} talhões`}
+                                  collapseLabel={`Recolher para ${PLANTATION_PREVIEW_LIMIT} talhões`}
+                                  onClick={() => {
+                                    plotTableAnimation.captureHeight();
+                                    setExpandedPlantations(v => !v);
+                                  }}
+                                  sx={{ my: .4 }}
+                                />
                               </Box>
                             )}
                           </Section>
@@ -2386,20 +2296,6 @@ export default function Workspace({
                             headerColor="#36594a"
                             headerBorder="#d7e5dc"
                             count={inputs.length}
-                            titleAction={
-                              access.permissions?.canEditFarmApplicacoes &&
-                              !finished(app) && (
-                                <Button
-                                  size="small"
-                                  variant="text"
-                                  startIcon={<EditIcon />}
-                                  onClick={() => setMaintenance("inputs")}
-                                  sx={{ color: "#36594a" }}
-                                >
-                                  Editar
-                                </Button>
-                              )
-                            }
                             action={
                               <Stack
                                 direction="row"
@@ -2407,6 +2303,18 @@ export default function Workspace({
                                 flexWrap="wrap"
                                 useFlexGap
                               >
+                                {access.permissions?.canEditFarmApplicacoes &&
+                                  !finished(app) && (
+                                    <Button
+                                      size="small"
+                                      variant="text"
+                                      startIcon={<EditIcon />}
+                                      onClick={() => setMaintenance("inputs")}
+                                      sx={{ color: "#36594a" }}
+                                    >
+                                      Editar
+                                    </Button>
+                                  )}
                                 {access.permissions?.canMoveFarmInputs &&
                                   (app.farm_schema_version === 2 ||
                                     (app.farm_schema_version == null &&
@@ -2449,7 +2357,7 @@ export default function Workspace({
                                 size="small"
                                 sx={{
                                   ...tableSx,
-                                  minWidth: 440,
+                                  minWidth: 465,
                                   "&& .MuiTableCell-root": {
                                     ...tableSx["&& .MuiTableCell-root"],
                                     padding: "5px 8px !important"
@@ -2460,31 +2368,27 @@ export default function Workspace({
                                     backgroundColor: "#e4eee7 !important",
                                     color: "#36594a !important",
                                     borderBottom: "1px solid #d2e2d7 !important"
-                                  },
-                                  "&& .MuiTableCell-alignRight": {
-                                    ...tableSx["&& .MuiTableCell-alignRight"],
-                                    width: "1%"
                                   }
                                 }}
                                 aria-label="Insumos da aplicação"
                               >
                                 <TableHead>
                                   <TableRow>
-                                    <TableCell sx={{ minWidth: 135 }}>
+                                    <TableCell sx={{ width: "29%", minWidth: 112 }}>
                                       Produto
                                     </TableCell>
                                     <TableCell
-                                      sx={{ width: "24%", minWidth: 105 }}
+                                      sx={{ width: "20%", minWidth: 84 }}
                                     >
                                       Categoria
                                     </TableCell>
-                                    <TableCell align="right">
+                                    <TableCell align="right" sx={{ width: "15%" }}>
                                       Dose / ha
                                     </TableCell>
-                                    <TableCell align="right">
+                                    <TableCell align="right" sx={{ width: "18%" }}>
                                       Quantidade
                                     </TableCell>
-                                    <TableCell align="center">
+                                    <TableCell align="center" sx={{ width: "18%", minWidth: 96 }}>
                                       Progresso
                                     </TableCell>
                                   </TableRow>
@@ -2496,12 +2400,15 @@ export default function Workspace({
                                         <Typography
                                           variant="body2"
                                           fontWeight={650}
+                                          fontSize={13}
+                                          sx={{ overflowWrap: "anywhere" }}
                                         >
                                           {r.input?.name || "—"}
                                         </Typography>
                                       </TableCell>
                                       <TableCell>
                                         <InputCategory
+                                          compact
                                           name={r.input?.input_type_name}
                                         />
                                       </TableCell>
@@ -2509,8 +2416,8 @@ export default function Workspace({
                                         align="right"
                                         sx={{ whiteSpace: "nowrap" }}
                                       >
-                                        {dose(r.sought_dosage_value)}{" "}
-                                        {unit(r.sought_dosage_unit)}
+                                        {formatDisplayDose(r.sought_dosage_value)}{" "}
+                                        {r.sought_dosage_value != null && unit(r.sought_dosage_unit)}
                                       </TableCell>
                                       <TableCell align="right">
                                         {r.sought_quantity == null
@@ -2521,11 +2428,11 @@ export default function Workspace({
                                       </TableCell>
                                       <TableCell
                                         align="center"
-                                        sx={{ width: 64, whiteSpace: "nowrap" }}
+                                        sx={{ minWidth: 96, whiteSpace: "nowrap" }}
                                       >
                                         {!isOperation(r) &&
                                         number(r.sought_quantity) > 0 ? (
-                                          <HalfCircleProgress
+                                          <TableProgress
                                             pct={
                                               ((inputNet.get(
                                                 JSON.stringify([
@@ -2536,6 +2443,7 @@ export default function Workspace({
                                                 number(r.sought_quantity)) *
                                               100
                                             }
+                                            completeColor="#27804e"
                                             color={
                                               (inputNet.get(
                                                 JSON.stringify([
@@ -2566,17 +2474,12 @@ export default function Workspace({
                           action={
                             access.permissions?.canExecuteFarmApplicacoes &&
                             !finished(app) && (
-                              <Button
-                                size="small"
-                                startIcon={<AddIcon />}
-                                onClick={() => setDraft(true)}
-                              >
-                                Nova progressão
-                              </Button>
+                              <NewProgressButton onClick={() => setDraft(true)} />
                             )
                           }
                         >
                           <ProgressTimeline
+                            key={"progress-history:" + project + ":" + app.id}
                             app={app}
                             progresses={progresses}
                             canDelete={
