@@ -1,7 +1,8 @@
 import { Box, Button, Collapse, Typography, useMediaQuery } from "@mui/material";
 import { useLayoutEffect, useRef } from "react";
 import AddIcon from "@mui/icons-material/Add";
-import RemoveIcon from "@mui/icons-material/Remove";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 
 export function NewProgressButton({ onClick }) {
   return (
@@ -36,7 +37,7 @@ export function TableProgress({ pct, color = "#245783", completeColor = "#27804e
 
 export function DetailExpandButton({ expanded, onClick, expandLabel, collapseLabel, controls, className, sx }) {
   return <Button className={className} size="small" variant="outlined"
-    startIcon={expanded ? <RemoveIcon /> : <AddIcon />}
+    endIcon={expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
     aria-expanded={expanded} aria-controls={controls} onClick={onClick}
     sx={{ minHeight: 30, ...sx }}>
     {expanded ? collapseLabel : expandLabel}

@@ -8,6 +8,7 @@ import PersonIcon from "@mui/icons-material/PersonOutline";
 import CultureIcon, { plantationCulture } from "./CultureIcon";
 import { DetailCollapse, DetailExpandButton } from "./DetailControls";
 import { groupProgressPreview, PROGRESS_PREVIEW_LIMIT } from "./detailTableUtils";
+import { formatAuthorName } from "./historyMetadata";
 
 const format=n=>Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const cents=n=>Math.round(Number(n||0)*100);
@@ -15,12 +16,6 @@ const dayLabel=v=>{const m=String(v||"").match(/^(\d{4})-(\d{2})-(\d{2})/);retur
 const savedTime=v=>{if(!v)return "Horário não informado";const d=new Date(v);return Number.isNaN(d.getTime())?"Horário não informado":new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(d)};
 const savedDay=v=>{if(!v)return "";const d=new Date(v);return Number.isNaN(d.getTime())?"":new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(d)};
 const progressCents=p=>(p.area??p.applied_area)!=null?cents(p.area??p.applied_area):(p.plantations||[]).reduce((s,r)=>s+cents(r.area??r.applied_area),0);
-const formatAuthorName=value=>{
- if(typeof value!=="string")return "";
- const name=value.trim().replace(/\s+/g," ");
- if(name!==name.toLocaleUpperCase("pt-BR")&&name!==name.toLocaleLowerCase("pt-BR"))return name;
- return name.toLocaleLowerCase("pt-BR").split(" ").map((word,i)=>i>0&&["da","das","de","do","dos","e"].includes(word)?word:word.replace(/(^|[-'’])\p{L}/gu,letter=>letter.toLocaleUpperCase("pt-BR"))).join(" ");
-};
 function ProgressMetadata({progress}){
  const author=formatAuthorName(progress.created_by_name);
  const note=progress.comment||progress.observations;
@@ -59,20 +54,19 @@ function ProgressEntry({ app, p, day, canDelete, onDelete }) {
  </Box>;
 }
 
-function ProgressDay({ group, app, canDelete, onDelete, expanded, preview }) {
+function ProgressDay({ group, app, canDelete, onDelete, entries, continued = false }) {
  const {day, items} = group;
  const subtotal=items.reduce((sum,{p})=>sum+progressCents(p),0);
- const entries = list => list.map(({p,i})=><ProgressEntry key={p.id??i} app={app} p={p} day={day} canDelete={canDelete} onDelete={onDelete}/>);
+ const renderEntries = list => list.map(({p,i})=><ProgressEntry key={p.id??i} app={app} p={p} day={day} canDelete={canDelete} onDelete={onDelete}/>);
  return <Box sx={{mb:2}}>
   <Stack direction="row" alignItems="center" spacing={1} sx={{bgcolor:"#eaf0f7",px:1.3,py:1,border:"1px solid #dce4ed",borderRadius:"4px",flexWrap:"wrap"}}>
    <CalendarIcon sx={{fontSize:16,color:"#245783"}}/>
    <Typography fontWeight={700} fontSize={13}>{dayLabel(day)}</Typography>
-   <Typography variant="caption" color="text.secondary">· {items.length} {items.length===1?"progressão":"progressões"}</Typography>
-   <Box flex={1}/><Typography fontWeight={750} fontSize={14}>Subtotal: {format(subtotal/100)} ha</Typography>
+   <Typography variant="caption" color="text.secondary">· {continued? "Continuação · " : ""}{continued?entries.length:items.length} {(continued?entries.length:items.length)===1?"progressão":"progressões"}</Typography>
+   <Box flex={1}/>{!continued&&<Typography fontWeight={750} fontSize={14}>Subtotal: {format(subtotal/100)} ha</Typography>}
   </Stack>
   <Box sx={{ml:1.5,pl:2,borderLeft:"1px solid #cbd8e6",pt:1}}>
-   {entries(preview?group.preview:items)}
-   {preview&&group.extra.length>0&&<DetailCollapse open={expanded}>{entries(group.extra)}</DetailCollapse>}
+   {renderEntries(entries)}
   </Box>
  </Box>;
 }
@@ -85,21 +79,23 @@ export default function ProgressTimeline({app,progresses,canDelete,onDelete}){
  const total=progresses.reduce((sum,p)=>sum+progressCents(p),0);
  const hasMore=progresses.length>PROGRESS_PREVIEW_LIMIT;
  const visibleDays=sorted.filter(group=>group.preview.length>0);
- const remainingDays=sorted.filter(group=>!group.preview.length);
- const dayProps={app,canDelete,onDelete,expanded};
+ const remainingDays=sorted.filter(group=>group.extra.length>0);
+ const dayProps={app,canDelete,onDelete};
  return <Box sx={{px:{xs:1.5,md:2},py:1.5}}>
   <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap gap={1} sx={{mb:1.5}}>
    <Typography variant="caption" color="text.secondary">{sorted.length} {sorted.length===1?"dia":"dias"} de execução · Horários de Brasília</Typography>
    <Typography fontWeight={750} color="#245783" fontSize={14}>{format(total/100)} ha no histórico da {app.code}</Typography>
   </Stack>
-  {hasMore&&<Stack direction={{xs:"column",sm:"row"}} alignItems={{xs:"stretch",sm:"center"}} justifyContent="space-between" gap={1} sx={{mb:1.5}}>
-   <Typography variant="caption" color="text.secondary">{expanded?`Exibindo todas as ${progresses.length} progressões`:`Exibindo as ${PROGRESS_PREVIEW_LIMIT} mais recentes de ${progresses.length}`}</Typography>
-   <DetailExpandButton expanded={expanded} controls={historyId} onClick={()=>setExpanded(v=>!v)} expandLabel={`Exibir todas as ${progresses.length} progressões`} collapseLabel="Recolher histórico"/>
-  </Stack>}
-  <Box id={historyId}>
-   {visibleDays.map(group=><ProgressDay key={group.day} group={group} {...dayProps} preview/>)}
-   {remainingDays.length>0&&<DetailCollapse open={expanded}>{remainingDays.map(group=><ProgressDay key={group.day} group={group} {...dayProps}/>)}</DetailCollapse>}
-  </Box>
+  {visibleDays.map(group=><ProgressDay key={group.day} group={group} entries={group.preview} {...dayProps}/>)}
+  {hasMore&&<>
+   <Stack alignItems="center" spacing={.7} sx={{mb:1.5}}>
+    <Typography variant="caption" color="text.secondary">{expanded?`Exibindo todas as ${progresses.length} progressões`:`Exibindo as ${PROGRESS_PREVIEW_LIMIT} mais recentes de ${progresses.length}`}</Typography>
+    <DetailExpandButton className="farm-extract-toggle" expanded={expanded} controls={historyId} onClick={()=>setExpanded(v=>!v)} expandLabel={`Exibir todas as ${progresses.length} progressões`} collapseLabel="Recolher histórico" sx={{alignSelf:"center"}}/>
+   </Stack>
+   <DetailCollapse open={expanded} id={historyId}>
+    {remainingDays.map(group=><ProgressDay key={group.day} group={group} entries={group.extra} continued={group.preview.length>0} {...dayProps}/>)}
+   </DetailCollapse>
+  </>}
   <Divider/><Stack direction="row" alignItems="center" justifyContent="space-between" sx={{pt:1.2}}><Typography fontWeight={700} fontSize={13}>Total aplicado nas progressões</Typography><Typography fontWeight={750} color="#245783">{format(total/100)} ha</Typography></Stack>
  </Box>;
 }
