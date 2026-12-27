@@ -1,7 +1,6 @@
 import ResponsiveFarmTable from "./ResponsiveFarmTable";
 import { formatUnit } from "./units";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
 import {
   Box,
   Stack,
@@ -46,7 +45,7 @@ import AreaIcon from "@mui/icons-material/SquareFoot";
 import HistoryIcon from "@mui/icons-material/History";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import MenuIcon from "@mui/icons-material/Menu";
-import LogoutIcon from "@mui/icons-material/Logout";
+import DrawerFooterActions from "./DrawerFooterActions";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ExpandIcon from "@mui/icons-material/ExpandMore";
 import ChevronIcon from "@mui/icons-material/ChevronRight";
@@ -1120,28 +1119,13 @@ export default function Workspace({
         )}
       </Box>
       <Divider sx={{ borderColor: "#ffffff18" }} />
-      <Stack className="farm-sidebar-footer" sx={{ p: 1.5 }} spacing={0.5}>
-        {canAccessGeneralSystem && (
-          <Button
-            component={RouterLink}
-            to="/"
-            startIcon={<ArrowBackIcon />}
-            sx={{ justifyContent: "flex-start", color: "#dbe7f6" }}
-          >
-            Sistema geral
-          </Button>
-        )}
-        <Button
-          onClick={() => {
-            setMobile(false);
-            signOutUser();
-          }}
-          startIcon={<LogoutIcon />}
-          sx={{ justifyContent: "flex-start", color: "#dbe7f6" }}
-        >
-          Sair
-        </Button>
-      </Stack>
+      <DrawerFooterActions
+        canAccessGeneralSystem={canAccessGeneralSystem}
+        onLogout={() => {
+          setMobile(false);
+          signOutUser();
+        }}
+      />
     </Box>
   );
   return (
@@ -1265,22 +1249,11 @@ export default function Workspace({
               </IconButton>
             </Tooltip>
             <Box flex={1} />
-            {canAccessGeneralSystem && (
-              <Tooltip title="Sistema geral">
-                <IconButton
-                  component={RouterLink}
-                  to="/"
-                  sx={{ color: "#fff" }}
-                >
-                  <ArrowBackIcon />
-                </IconButton>
-              </Tooltip>
-            )}
-            <Tooltip title="Sair">
-              <IconButton onClick={signOutUser} sx={{ color: "#fff" }}>
-                <LogoutIcon />
-              </IconButton>
-            </Tooltip>
+            <DrawerFooterActions
+              compact
+              canAccessGeneralSystem={canAccessGeneralSystem}
+              onLogout={signOutUser}
+            />
           </Stack>
         ) : (
           sidebar
