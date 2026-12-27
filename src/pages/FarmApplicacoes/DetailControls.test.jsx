@@ -35,9 +35,11 @@ test("common toggle opens and closes animated content with accessible state", as
   render(<Example/>);
   const toggle=screen.getByRole("button",{name:"Exibir extrato"});
   expect(toggle).toHaveAttribute("aria-expanded","false");
+  expect(toggle.querySelector('[data-testid="ExpandMoreIcon"]')).toBeInTheDocument();
   expect(screen.queryByRole("button",{name:"Excluir registro"})).not.toBeInTheDocument();
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded","true");
+  expect(toggle.querySelector('[data-testid="ExpandLessIcon"]')).toBeInTheDocument();
   expect(screen.getByRole("button",{name:"Excluir registro"})).toBeInTheDocument();
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded","false");
@@ -57,7 +59,11 @@ test("history previews three records, expands all days and preserves full subtot
   expect(screen.getAllByRole("button",{name:"Excluir esta progressão"})).toHaveLength(3);
   expect(screen.getByText("Subtotal: 140,00 ha")).toBeInTheDocument();
   expect(screen.getByText("150,00 ha no histórico da AP1")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button",{name:"Exibir todas as 5 progressões"}));
+  const toggle=screen.getByRole("button",{name:"Exibir todas as 5 progressões"});
+  const preview=screen.getAllByRole("button",{name:"Excluir esta progressão"});
+  expect(preview[2].compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(toggle.compareDocumentPosition(screen.getAllByRole("button",{name:"Excluir esta progressão"})[3]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getAllByRole("button",{name:"Excluir esta progressão"})).toHaveLength(5);
   expect(screen.getByText("24/12/2026")).toBeInTheDocument();
   fireEvent.click(screen.getAllByRole("button",{name:"Excluir esta progressão"})[4]);
