@@ -87,15 +87,13 @@ export default function ProgressTimeline({app,progresses,canDelete,onDelete}){
    <Typography fontWeight={750} color="#245783" fontSize={14}>{format(total/100)} ha no histórico da {app.code}</Typography>
   </Stack>
   {visibleDays.map(group=><ProgressDay key={group.day} group={group} entries={group.preview} {...dayProps}/>)}
-  {hasMore&&<>
-   <Stack alignItems="center" spacing={.7} sx={{mb:1.5}}>
-    <Typography variant="caption" color="text.secondary">{expanded?`Exibindo todas as ${progresses.length} progressões`:`Exibindo as ${PROGRESS_PREVIEW_LIMIT} mais recentes de ${progresses.length}`}</Typography>
-    <DetailExpandButton className="farm-extract-toggle" expanded={expanded} controls={historyId} onClick={()=>setExpanded(v=>!v)} expandLabel={`Exibir todas as ${progresses.length} progressões`} collapseLabel="Recolher histórico" sx={{alignSelf:"center"}}/>
-   </Stack>
-   <DetailCollapse open={expanded} id={historyId}>
-    {remainingDays.map(group=><ProgressDay key={group.day} group={group} entries={group.extra} continued={group.preview.length>0} {...dayProps}/>)}
-   </DetailCollapse>
-  </>}
+  {hasMore&&<DetailCollapse open={expanded} id={historyId}>
+   {remainingDays.map(group=><ProgressDay key={group.day} group={group} entries={group.extra} continued={group.preview.length>0} {...dayProps}/>)}
+  </DetailCollapse>}
   <Divider/><Stack direction="row" alignItems="center" justifyContent="space-between" sx={{pt:1.2}}><Typography fontWeight={700} fontSize={13}>Total aplicado nas progressões</Typography><Typography fontWeight={750} color="#245783">{format(total/100)} ha</Typography></Stack>
+  {hasMore&&<Stack alignItems="center" spacing={.7} sx={{mt:1.5}}>
+   <Typography variant="caption" color="text.secondary">{expanded?`Exibindo todas as ${progresses.length} progressões`:`Exibindo as ${PROGRESS_PREVIEW_LIMIT} mais recentes de ${progresses.length}`}</Typography>
+   <DetailExpandButton className="farm-extract-toggle" expanded={expanded} controls={historyId} onClick={()=>setExpanded(v=>!v)} expandLabel={`Exibir todas as ${progresses.length} progressões`} collapseLabel="Recolher histórico" sx={{alignSelf:"center"}}/>
+  </Stack>}
  </Box>;
 }
