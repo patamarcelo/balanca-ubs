@@ -46,6 +46,7 @@ import HistoryIcon from "@mui/icons-material/History";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import MenuIcon from "@mui/icons-material/Menu";
 import DrawerFooterActions from "./DrawerFooterActions";
+import DensityToggle from "./DensityToggle";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ExpandIcon from "@mui/icons-material/ExpandMore";
 import ChevronIcon from "@mui/icons-material/ChevronRight";
@@ -570,6 +571,7 @@ const tableSx = {
 // Kept local to avoid changing the legacy screen.
 
 export default function Workspace({
+  density,
   access,
   project,
   setProject,
@@ -1358,6 +1360,7 @@ export default function Workspace({
             </Typography>
           </Box>
           <Box className="farm-top-spacer" flex={1} />
+          <DensityToggle density={density} />
           {applicationView && (
             <Tooltip
               title={
