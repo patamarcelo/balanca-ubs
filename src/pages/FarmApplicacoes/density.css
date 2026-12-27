@@ -1,0 +1,26 @@
+/* Only FarmApplicacoes desktop opts in. Body-mounted dialogs and anchored
+   MUI menus remain unscaled so their viewport coordinates stay consistent. */
+@supports (zoom: 0.8) {
+  @media screen and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    #root[data-farm-density="compact"] {
+      zoom: 0.8;
+      /* Fill the viewport instead of scaling a fixed 100vw/100vh rectangle. */
+      inset: 0;
+      width: auto;
+      height: auto;
+    }
+
+    #root[data-farm-density="compact"] .farm-shell {
+      height: 100%;
+      min-height: 0;
+    }
+
+    #root[data-farm-density="compact"] .farm-workspace {
+      height: 100%;
+    }
+
+    #root[data-farm-density="compact"] .farm-login-screen {
+      min-height: 100%;
+    }
+  }
+}

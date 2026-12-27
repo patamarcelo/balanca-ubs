@@ -12,8 +12,12 @@ import Workspace from "./Workspace";
 import { isApplicationSnapshot } from "./progressSave";
 import WorkspaceSkeleton from "./WorkspaceSkeleton";
 import "./mobile.css";
+import "./density.css";
+import useFarmDensity, { COMPACT_BREAKPOINTS } from "./useFarmDensity";
 
-const theme=createTheme({palette:{mode:"light",primary:{main:"#245783"},background:{default:"#f5f7fa",paper:"#fff"},text:{primary:"#172b42",secondary:"#64748b"}},shape:{borderRadius:4},components:{MuiPaper:{styleOverrides:{rounded:{borderRadius:6}}},MuiButton:{styleOverrides:{root:{borderRadius:4,boxShadow:"none"}}},MuiOutlinedInput:{styleOverrides:{root:{borderRadius:4}}}},typography:{fontFamily:"Inter, system-ui, sans-serif",button:{textTransform:"none",fontWeight:600}}});
+const themeOptions={palette:{mode:"light",primary:{main:"#245783"},background:{default:"#f5f7fa",paper:"#fff"},text:{primary:"#172b42",secondary:"#64748b"}},shape:{borderRadius:4},components:{MuiPaper:{styleOverrides:{rounded:{borderRadius:6}}},MuiButton:{styleOverrides:{root:{borderRadius:4,boxShadow:"none"}}},MuiOutlinedInput:{styleOverrides:{root:{borderRadius:4}}}},typography:{fontFamily:"Inter, system-ui, sans-serif",button:{textTransform:"none",fontWeight:600}}};
+const normalTheme=createTheme(themeOptions);
+const compactTheme=createTheme({...themeOptions,breakpoints:{values:COMPACT_BREAKPOINTS}});
 // Persist only the last authorized project, never credentials or stock data.
 const loginFieldSx={
  "& .MuiOutlinedInput-root":{bgcolor:"#fff",minHeight:50,"& fieldset":{borderColor:"#cbd5e1"},"&:hover fieldset":{borderColor:"#7795b0"},"&.Mui-focused":{boxShadow:"0 0 0 3px #24578318"},"&.Mui-focused fieldset":{borderColor:"#245783",borderWidth:2}},
@@ -36,6 +40,7 @@ function saveLastProject(uid,id){
  }catch{/* Private mode or unavailable storage: retain the shared in-memory selection. */}
 }
 export default function FarmApplicacoesApp({session}){
+ const density=useFarmDensity();
  // Preserve the general system and tablet viewport. Allow zoom and safe areas on phones.
  useLayoutEffect(()=>{
   const meta=document.querySelector('meta[name="viewport"]');
@@ -74,7 +79,7 @@ export default function FarmApplicacoesApp({session}){
  const preparing=!session.ready||(!session.error&&!!session.user&&!access&&!error);
  const center=session.error||!session.user||!access;
  const brand=<Box textAlign="center"><Typography variant="h6" fontWeight={750}>FarmApplicacoes</Typography><Typography variant="caption" color="text.secondary">Gestão de operações agrícolas</Typography></Box>;
- return <ThemeProvider theme={theme}><CssBaseline/><Box lang="pt-BR" translate="no" className="notranslate" sx={{minHeight:"100dvh",width:"100%",bgcolor:"background.default",color:"text.primary",overflow:"auto"}}>
+ return <ThemeProvider theme={density.compact?compactTheme:normalTheme}><CssBaseline/><Box lang="pt-BR" translate="no" className="notranslate farm-shell" sx={{minHeight:"100dvh",width:"100%",bgcolor:"background.default",color:"text.primary",overflow:"auto"}}>
  {preparing?<WorkspaceSkeleton/>:center?<Box className="farm-login-screen" sx={{minHeight:"100dvh",display:"grid",placeItems:"center",p:2,...(!session.user&&!session.error?{backgroundImage:`linear-gradient(rgba(12,30,45,.28),rgba(12,30,45,.38)),url(${background})`,backgroundSize:"cover",backgroundPosition:"center"}:{})}}><Paper elevation={0} sx={{p:{xs:3,sm:4},width:"100%",maxWidth:420,border:"1px solid #dce4ed",borderRadius:2,boxShadow:"0 12px 36px rgba(23,43,66,.08)",...(!session.user&&!session.error?{backgroundColor:"rgba(248,251,255,.76)",backgroundImage:"none",backdropFilter:"blur(28px) saturate(145%)",WebkitBackdropFilter:"blur(28px) saturate(145%)",border:"1px solid rgba(255,255,255,.64)",borderRadius:3,boxShadow:"0 18px 48px rgba(10,28,44,.22)"}:{})}}><Stack spacing={2.5}>{brand}
  {session.error?<><Alert severity="error">Não foi possível validar a sessão.</Alert><Button onClick={signOutUser}>Sair</Button></>:!session.user?<Box component="form" onSubmit={login} aria-busy={busy||resetBusy}><Stack spacing={2}>
  <Box><Typography variant="h5" fontWeight={750}>Acesse sua conta</Typography><Typography variant="body2" color="text.secondary" sx={{mt:.5}}>Informe suas credenciais para continuar.</Typography></Box>
@@ -85,6 +90,6 @@ export default function FarmApplicacoesApp({session}){
  <Button type="button" onClick={reset} disabled={busy||resetBusy} sx={{alignSelf:"center",fontSize:13}} startIcon={resetBusy?<CircularProgress size={15} color="inherit"/>:undefined}>{resetBusy?"Enviando...":"Esqueci minha senha"}</Button>
  </Stack></Box>:error?<><Alert severity="warning">{error}</Alert><Button onClick={signOutUser}>Sair</Button></>:null}
  <Typography variant="caption" color="text.secondary" textAlign="center">Acesso exclusivo para usuários autorizados.</Typography></Stack></Paper></Box>:
- <Workspace access={access} project={project} setProject={chooseProject} onApplicationUpdated={updateApplication} onApplicationDeleted={deleteApplication} apps={apps} loading={loading} listError={listError} applicationCountVersion={applicationCountVersion} onRefresh={()=>{setRefresh(n=>n+1);setApplicationCountVersion(n=>n+1)}} session={session} />}
+ <Workspace density={density} access={access} project={project} setProject={chooseProject} onApplicationUpdated={updateApplication} onApplicationDeleted={deleteApplication} apps={apps} loading={loading} listError={listError} applicationCountVersion={applicationCountVersion} onRefresh={()=>{setRefresh(n=>n+1);setApplicationCountVersion(n=>n+1)}} session={session} />}
  </Box></ThemeProvider>
 }
