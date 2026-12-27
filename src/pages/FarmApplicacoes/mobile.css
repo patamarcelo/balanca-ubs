@@ -44,6 +44,10 @@
  .farm-ap-primary-actions .MuiButton-startIcon > * { font-size:15px; }
  .farm-ap-primary-actions .farm-ap-label-wide { display:none; }
  .farm-ap-primary-actions .farm-ap-label-short { align-items:center; }
+ .farm-workspace .farm-new-progress { min-height:42px !important; font-size:11px; line-height:1.15; padding:5px 4px; white-space:nowrap; }
+ .farm-new-progress .farm-ap-label-wide { display:none; }
+ .farm-new-progress .MuiButton-startIcon { margin-left:0; margin-right:3px; }
+ .farm-new-progress .MuiButton-startIcon > * { font-size:15px; }
  .farm-detail-actions > .farm-ap-delete { margin-left:auto; min-width:34px; min-height:34px; }
  .farm-top-spacer { display:none !important; }
  .farm-workspace .farm-mobile-top { min-height:50px; padding:4px 8px; }
@@ -118,7 +122,9 @@
  .farm-record-card--compact-plots .farm-record-label { font-size:10px; white-space:nowrap; line-height:1.2; }
  .farm-record-card--compact-plots .farm-record-value { align-items:center; justify-content:center; min-height:23px; font-size:12px; line-height:1.15; }
  .farm-record-card--compact-plots .farm-record-field--title .farm-record-value { align-items:flex-start; min-height:0; font-size:13px; }
- .farm-record-card--compact-plots .farm-record-value svg[role="img"] { width:46px !important; height:25px !important; max-width:100%; }
+ .farm-record-card--compact-plots .farm-table-progress { flex-direction:column; gap:3px; max-width:58px; }
+ .farm-record-card--compact-plots .farm-table-progress > :first-child { width:100%; min-height:5px; flex:none; }
+ .farm-record-card--compact-plots .farm-table-progress > :last-child { min-width:0; text-align:center; }
  .farm-project-drawer .MuiDrawer-paper { max-height:100dvh; overflow:hidden; }
  .farm-project-drawer .farm-sidebar { flex:1 1 auto; min-height:0; max-height:100%; overflow-y:auto; }
  .farm-project-drawer .farm-sidebar > :not(.farm-sidebar-projects) { flex-shrink:0; }
