@@ -105,7 +105,7 @@ export default function ConsolidatedWorkspace({active,initial,onIndividual,onEdi
   const editRow=row=>{
     onEdit({projeto_id:row.projectId,safra_id:safra,ciclo_id:ciclo,kind:row.kind,id:row.id,mode:row.kind==="base"?"base":mode});
   };
-  const allowedEdit=row=>validPolygon(row)&&(row.kind==="base"?catalog.permissions?.edit_base:catalog.permissions?.edit&&!row.source.finalizado_colheita);
+  const allowedEdit=row=>row.kind==="base"?catalog.permissions?.edit_base&&!row.source.talhao_origem_id:validPolygon(row)&&catalog.permissions?.edit&&!row.source.finalizado_colheita;
   return <Box sx={{display:active?"block":"none",p:1,minWidth:0,bgcolor:"background.default",border:"1px solid",borderColor:"divider",borderRadius:1}}>
     <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{sm:"center"}} spacing={1} mb={1}>
       <Typography variant="h4" fontWeight="bold">Planejamento de Safra</Typography>

@@ -26,6 +26,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlane, faFilePdf } from "@fortawesome/free-solid-svg-icons";
 import { Tooltip } from "@mui/material";
 import ConsolidatedWorkspace from "./consolidated";
+import PolygonKmlImport from "../../pages/FarmSetup/PolygonKmlImport";
 
 const empty = { projetos: [], safras: [], ciclos: [], culturas: [], variedades: [], permissions: {} };
 const initialFilters = { projeto_id: "", safra_id: "", ciclo_id: "" };
@@ -365,9 +366,8 @@ function PlannerWorkspace({initialTarget,onConsolidated}) {
   };
   const beginEdit = () => beginPlantioEdit(active);
   const beginBaseEdit = row => {
-    if (!row || isWorking || !catalog.permissions.edit_base) return;
+    if (!row || row.talhao_origem_id || isWorking || !catalog.permissions.edit_base) return;
     const path = toPath(row.map_geo_points);
-    if (path.length < 3) { setError("Talhão sem contorno válido."); return; }
     setError(""); setBasePreview(null); setFocusConflict(null);
     setEditArea(String(row.area_total ?? ""));
     setEditPath(path); setEdit({ id: row.id, kind: "base", row, path, key: Date.now() });
@@ -434,14 +434,25 @@ function PlannerWorkspace({initialTarget,onConsolidated}) {
       await diagnoseBase();
     } catch(e) { setError(errorMessage(e)); } finally { setSaving(false); }
   };
+  const applyImportedPolygon = polygon => {
+    const path = toPath(polygon.points);
+    changeEditPath(path);
+    setFocusConflict(null);
+    setEdit(old => ({...old,path,key:Date.now(),imported:true,fitToken:Date.now()}));
+    if (edit.kind !== "base" && areaMode === "none") setAreaMode(edit.row.inicializado_plantio ? "planted" : "planned");
+    setEditArea(Number(polygon.area).toFixed(2));
+  };
   const restoreEdit = () => {
+    if (edit.imported) {
+      setEditArea(String(originalEditArea ?? ""));
+    }
     if (edit?.kind === "base") {
       const path = toPath(edit.row.map_geo_points);
-      changeEditPath(path); setEdit(e => ({...e,path,key:Date.now()})); return;
+      changeEditPath(path); setEdit(e => ({...e,path,key:Date.now(),imported:false,fitToken:e.imported?Date.now():e.fitToken})); return;
     }
     const original = base.find(t => t.id === active?.talhao_id);
     const path = toPath(original?.map_geo_points || active?.map_geo_points);
-    setEditPath(path); setEdit(e => ({ ...e, path, key: Date.now() }));
+    changeEditPath(path); setEdit(e => ({ ...e, path, key: Date.now(), imported:false,fitToken:e.imported?Date.now():e.fitToken }));
   };
   const changeAreaMode = mode => {
     setAreaMode(mode);
@@ -671,15 +682,19 @@ function PlannerWorkspace({initialTarget,onConsolidated}) {
             {loadingPlantios && mode!=="base" ? <Stack role="status" spacing={2} alignItems="center" py={3}><CircularProgress size={26} /><Typography color="text.secondary">Consultando plantios da safra e ciclo...</Typography></Stack> : edit ? <Stack spacing={1}>
               <Typography variant="h5">Editar {edit.kind==="base"?edit.row.id_talhao:active?.id_talhao}</Typography>
               <Alert severity="info">Arraste os vértices para mover e os pontos intermediários para adicionar. Para excluir, dê duplo clique no vértice ou selecione-o com um clique e pressione Delete/Backspace. O botão direito também funciona.</Alert>
+              <PolygonKmlImport key={edit.kind+":"+edit.id} plotName={edit.row.id_talhao}
+                upload={file=>plannerApi.importKml(file,edit.kind==="base"?"base":"plantio")}
+                onApply={applyImportedPolygon} errorMessage={errorMessage} disabled={saving}/>
+              {edit.imported&&<Alert severity="info">Novo contorno importado. Revise a área sugerida e salve para confirmar.</Alert>}
               <Typography>{editPath.length} vértices</Typography>
               {edit.kind==="base"?<>
                 <Alert severity="info">O contorno e a área oficial do talhão base podem ser atualizados. Os plantios existentes não serão alterados.</Alert>
                 {basePreview?.error?<Alert severity="error">{basePreview.error}</Alert>:basePreview?<>
-                  <Typography variant="body2">Geometria anterior: {formatArea(basePreview.area_anterior_m2/10000)} · Nova: {formatArea(basePreview.area_nova_m2/10000)}</Typography>
+                  <Typography variant="body2">Geometria anterior: {basePreview.area_anterior_m2==null?"Sem geometria válida":formatArea(basePreview.area_anterior_m2/10000)} · Nova: {formatArea(basePreview.area_nova_m2/10000)}</Typography>
                   <Alert severity={basePreview.conflitos.length?"error":"success"}>{basePreview.conflitos.length?basePreview.conflitos.map(c=>c.talhoes[1].nome+" ("+c.area_m2.toLocaleString("pt-BR")+" m²)").join(" · "):"Sem sobreposição no contorno."}</Alert>
                   {!!basePreview.invalidos.length&&<Alert severity="warning">Talhões sem geometria válida não foram verificados.</Alert>}
                   <Button color="warning" variant="outlined" disabled={saving||!basePreview.conflitos.length} onClick={trimBase}>Remover sobreposições (prévia)</Button>
-                </>:<Typography variant="caption">Validando contorno...</Typography>}
+                </>:<Typography variant="caption">{editPath.length<3?"Importe um KML para cadastrar o contorno.":"Validando contorno..."}</Typography>}
               </>:<FormControl size="small"><InputLabel sx={compactLabelSx}>Atualizar área</InputLabel>
                 <PlannerSelect label="Atualizar área" value={areaMode} onChange={e=>changeAreaMode(e.target.value)} disabled={saving}>
                   <MenuItem value="none">Somente geometria</MenuItem><MenuItem value="planned">Área planejada</MenuItem>
@@ -770,7 +785,7 @@ function PlannerWorkspace({initialTarget,onConsolidated}) {
               <PlotGrid minCardWidth={148}>
               {base.map(t => <BasePlotCard key={t.id} row={t} selected={selected.includes(t.id)} occupied={occupied.has(t.id)}
                 disabled={isWorking || loadingPlantios || plantiosFailed || !ready || !selectableSet.has(t.id) || mode==="executado"}
-                onChange={()=>select(t.id)} onEdit={catalog.permissions.edit_base&&!isWorking&&toPath(t.map_geo_points).length>=3?()=>beginBaseEdit(t):null} />)}
+                onChange={()=>select(t.id)} onEdit={catalog.permissions.edit_base&&!isWorking&&!t.talhao_origem_id?()=>beginBaseEdit(t):null} />)}
               </PlotGrid>
               </>}
               {mode !== "base" && <>

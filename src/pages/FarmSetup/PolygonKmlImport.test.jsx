@@ -1,0 +1,42 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import PolygonKmlImport from "./PolygonKmlImport";
+
+const points=[{latitude:"0",longitude:"0"},{latitude:"0",longitude:".01"},{latitude:".01",longitude:".01"}];
+const a={name:"A01",index:1,area:11.23,points};
+const b={name:"C01",index:2,area:15.45,points};
+const file=new File(["<kml/>"],"eldorado.kml");
+const change=container=>fireEvent.change(container.querySelector('input[type="file"]'),{target:{files:[file]}});
+
+test("lists multiple polygons and only selects after explicit confirmation",async()=>{
+  const upload=jest.fn().mockResolvedValue({polygons:[a,b]});
+  const onApply=jest.fn();
+  const {container}=render(<PolygonKmlImport upload={upload} onApply={onApply} plotName="C01" errorMessage={e=>e.message}/>);
+  change(container);
+  await screen.findByText("Selecionar polígono do KML");
+  expect(upload).toHaveBeenCalledWith(file);
+  const use=screen.getByRole("button",{name:"Usar polígono"});
+  expect(use.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("radio",{name:/C01/}));
+  expect(onApply).not.toHaveBeenCalled();
+  fireEvent.click(use);
+  expect(onApply).toHaveBeenCalledWith(expect.objectContaining(b));
+});
+test("cancelling a one-polygon selection leaves the existing draft untouched",async()=>{
+  const onApply=jest.fn();
+  const {container}=render(<PolygonKmlImport upload={()=>Promise.resolve({polygons:[a]})} onApply={onApply} errorMessage={e=>e.message}/>);
+  change(container);
+  await screen.findByText("Selecionar polígono do KML");
+  fireEvent.click(screen.getByRole("button",{name:"Cancelar"}));
+  await waitFor(()=>expect(screen.queryByText("Selecionar polígono do KML")).toBeNull());
+  expect(onApply).not.toHaveBeenCalled();
+});
+test("invalid file or geometry never changes the draft",async()=>{
+  const onApply=jest.fn(),upload=jest.fn().mockResolvedValue({polygons:[],errors:["Sem polígonos"]});
+  const {container}=render(<PolygonKmlImport upload={upload} onApply={onApply} errorMessage={e=>e.message}/>);
+  fireEvent.change(container.querySelector('input[type="file"]'),{target:{files:[new File(["a"],"map.txt")]}});
+  expect(screen.getByRole("alert").textContent).toMatch(/KML/);
+  expect(upload).not.toHaveBeenCalled();
+  change(container);
+  await screen.findByText("Sem polígonos");
+  expect(onApply).not.toHaveBeenCalled();
+});

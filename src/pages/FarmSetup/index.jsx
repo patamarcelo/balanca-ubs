@@ -12,6 +12,8 @@ import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import RefreshRounded from "@mui/icons-material/RefreshRounded";
 import { farmSetupApi } from "./api";
 import Wizard from "./Wizard";
+import PolygonKmlImport from "./PolygonKmlImport";
+import PreviewMap from "./PreviewMap";
 import { formatArea } from "../../components/planner/geometry";
 import { farmErrorMessage } from "../../services/farmRequestPolicy";
 
@@ -25,6 +27,15 @@ const statsLabels={farms_created:"Fazendas",projects_created:"Projetos",plots_cr
 function ConfigDialog({kind,item,managers,onClose,onSaved}){
   const [values,setValues]=useState(Object.fromEntries(configFields[kind].filter(([key])=>!(item.derived&&key==="area_total")).map(([key,,type])=>[key,item[key]??(type==="bool"?false:"")])));
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [imported,setImported]=useState(null);
+  const applyImported=polygon=>{
+    setImported(polygon);
+    setValues(old=>({...old,area_total:Number(polygon.area).toFixed(2)}));
+  };
+  const discardImported=()=>{
+    setImported(null);
+    setValues(old=>({...old,area_total:item.area_total??""}));
+  };
   async function save(){
     setBusy(true);setError("");
     try{
@@ -42,6 +53,7 @@ function ConfigDialog({kind,item,managers,onClose,onSaved}){
         }
         if(String(parsed??"")!==String(item[key]??""))changed[key]=parsed;
       }
+      if(imported)changed.map_geo_points=imported.points;
       if(!Object.keys(changed).length){onClose();return;}
       await farmSetupApi.edit(kind,item.id,{version:item.version,values:changed});onSaved();
     }catch(e){setError(farmErrorMessage(e,e.message));}finally{setBusy(false);}
@@ -49,6 +61,20 @@ function ConfigDialog({kind,item,managers,onClose,onSaved}){
   return <Dialog open fullWidth maxWidth="sm" onClose={busy?undefined:onClose}><DialogTitle>Configurações · {item.name}</DialogTitle><DialogContent dividers>
     {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}
     <Alert severity="info" sx={{mb:2}}>Nome e código interno são protegidos. Corrigir a área oficial de um talhão aqui não altera áreas de plantio existentes.</Alert>
+    {kind==="plot"&&<Stack spacing={1.25} mb={2}>
+      <Stack direction="row" flexWrap="wrap" gap={.75}>
+        <Chip size="small" color={item.base&&!item.derived?"success":"default"} label={item.base?"Parte do mapa base":"Fora do mapa base"}/>
+        {item.derived&&<Chip size="small" label="Derivado"/>}
+        <Chip size="small" color={item.has_geometry?"success":"warning"} label={item.has_geometry?"Geometria cadastrada":"Sem geometria"}/>
+      </Stack>
+      {!item.derived?<PolygonKmlImport upload={file=>farmSetupApi.kml([file])} plotName={item.name} onApply={applyImported}
+        errorMessage={e=>farmErrorMessage(e,e.message)} disabled={busy}/>:<Alert severity="info">O contorno dos talhões derivados é gerenciado pelo Planner.</Alert>}
+      {imported&&<>
+        <Alert severity="info">Novo contorno: {imported.name||"Polígono "+imported.index} · {imported.points.length} vértices. Área anterior: {formatArea(item.area_total)} · sugerida: {formatArea(imported.area)}. Revise a área oficial antes de salvar.</Alert>
+        <PreviewMap rows={[{key:1,plot:item.name,points:imported.points,geometricCenter:imported.center}]} selected={1} onSelect={()=>{}}/>
+        <Button size="small" color="warning" onClick={discardImported} disabled={busy}>Descartar novo contorno</Button>
+      </>}
+    </Stack>}
     <Stack spacing={2}>{configFields[kind].filter(([key])=>!(item.derived&&key==="area_total")).map(([key,label,type])=>type==="bool"?<FormControlLabel key={key} control={<Switch checked={values[key]===true} onChange={e=>setValues(old=>({...old,[key]:e.target.checked}))}/>} label={label}/>:type==="manager"?<TextField key={key} select label={label} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))}><MenuItem value="">Não atribuído</MenuItem>{values[key]!==""&&!managers.some(m=>m.id===Number(values[key]))&&<MenuItem value={values[key]}>Responsável atual (inativo)</MenuItem>}{managers.map(m=><MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>)}</TextField>:<TextField key={key} label={label} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))} multiline={key==="observacao"} minRows={key==="observacao"?2:undefined} fullWidth/>)}</Stack>
     </DialogContent><DialogActions><Button variant="outlined" color="error" onClick={onClose} disabled={busy}>Cancelar</Button><Button variant="outlined" color="success" onClick={save} disabled={busy}>{busy?"Salvando...":"Salvar"}</Button></DialogActions></Dialog>;
 }
