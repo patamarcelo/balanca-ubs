@@ -27,8 +27,15 @@ export function getPreStDestination(catalog, names) {
         return { error: "Projeto não identificado ou sem filial/armazém habilitados para Pré-ST. Confira o Django Admin." };
     }
     const [first] = selected;
-    if (selected.some((p) => p.fazenda_id !== first.fazenda_id || p.protheus_filial !== first.protheus_filial || p.protheus_armazem !== first.protheus_armazem)) {
-        return { error: "Selecione somente projetos da mesma fazenda, filial e armazém." };
+    if (selected.some((p) => p.protheus_filial !== first.protheus_filial || p.protheus_armazem !== first.protheus_armazem)) {
+        return { error: "Selecione somente projetos com a mesma filial e armazém de destino." };
     }
-    return { filial: first.protheus_filial, armazem: first.protheus_armazem };
+    const multipleFarms = selected.some((p) => p.fazenda_id !== first.fazenda_id);
+    return {
+        filial: first.protheus_filial,
+        armazem: first.protheus_armazem,
+        ...(multipleFarms ? {
+            warning: `Atenção: foram selecionados projetos de fazendas diferentes. A Pré-ST será gerada para a filial ${first.protheus_filial} e o armazém ${first.protheus_armazem} das fazendas selecionadas.`,
+        } : {}),
+    };
 }

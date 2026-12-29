@@ -1,4 +1,4 @@
-import { Box, Button, Typography, IconButton, useTheme, Divider, Paper, Fab } from '@mui/material'
+import { Alert, Box, Button, Typography, IconButton, useTheme, Divider, Paper, Fab } from '@mui/material'
 import LoadingButton from '@mui/lab/LoadingButton';
 import SelectInputs from './select-inputs';
 import DateTimeSelector from './date-time-select';
@@ -536,6 +536,9 @@ const ProdutosConsolidados = () => {
                     </>
                 }
             </Box>
+            {route.warning && <Alert severity="warning" sx={{ mt: 1, mb: 1 }}>
+                {route.warning}
+            </Alert>}
             {
                 Object.keys(selectedData).length > 0 &&
                 <Box>
