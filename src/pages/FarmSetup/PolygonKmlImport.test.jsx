@@ -56,3 +56,25 @@ test("lists polygons in ascending natural name order without changing their iden
   fireEvent.click(screen.getByRole("button",{name:"Usar polígono"}));
   expect(onApply).toHaveBeenCalledWith(expect.objectContaining(d));
 });
+
+test("filters instantly by case-insensitive name, clears search and prevents applying a hidden selection",async()=>{
+  const d07={...a,name:"D07",index:7,area:12.3};
+  const d08={...b,name:"D08",index:8,area:15.4};
+  const upload=jest.fn().mockResolvedValue({polygons:[d08,a,d07,b]});
+  const onApply=jest.fn();
+  const {container}=render(<PolygonKmlImport upload={upload} onApply={onApply} plotName="A01" errorMessage={e=>e.message}/>);
+  change(container);
+  const search=await screen.findByRole("textbox",{name:"Buscar polígono"});
+  fireEvent.change(search,{target:{value:"d07"}});
+  expect(screen.getAllByRole("radio")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("radio",{name:/D07/}));
+  const use=screen.getByRole("button",{name:"Usar polígono"});
+  expect(use.disabled).toBe(false);
+  fireEvent.change(search,{target:{value:"ZZZ"}});
+  expect(screen.getByText("Nenhum polígono encontrado.")).toBeTruthy();
+  expect(use.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button",{name:"Limpar busca"}));
+  expect(screen.getAllByRole("radio")).toHaveLength(4);
+  fireEvent.click(use);
+  expect(onApply).toHaveBeenCalledWith(expect.objectContaining(d07));
+});
