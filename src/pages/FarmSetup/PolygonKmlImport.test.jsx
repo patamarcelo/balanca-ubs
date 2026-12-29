@@ -40,3 +40,19 @@ test("invalid file or geometry never changes the draft",async()=>{
   await screen.findByText("Sem polígonos");
   expect(onApply).not.toHaveBeenCalled();
 });
+
+test("lists polygons in ascending natural name order without changing their identities",async()=>{
+  const c={...a,name:"A10",index:7,area:17.8};
+  const d={...b,name:"A2",index:3,area:9.2};
+  const unnamed={...a,name:"",index:12,area:3.2};
+  const upload=jest.fn().mockResolvedValue({polygons:[c,unnamed,b,d,a]});
+  const onApply=jest.fn();
+  const {container}=render(<PolygonKmlImport upload={upload} onApply={onApply} plotName="A2" errorMessage={e=>e.message}/>);
+  change(container);
+  await screen.findByText("Selecionar polígono do KML");
+  const radios=screen.getAllByRole("radio");
+  expect(radios.map(radio=>radio.value)).toEqual(["4","3","0","2","1"]);
+  fireEvent.click(radios[1]);
+  fireEvent.click(screen.getByRole("button",{name:"Usar polígono"}));
+  expect(onApply).toHaveBeenCalledWith(expect.objectContaining(d));
+});
