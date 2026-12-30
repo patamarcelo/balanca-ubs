@@ -6,7 +6,7 @@ import MapOutlined from "@mui/icons-material/MapOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import { formatArea } from "../../components/planner/geometry";
 
-export default function RowKmlPicker({data,row,onClose,onApply,replacement=false}){
+export default function RowKmlPicker({data,row,onClose,onApply,replacement=false,draftReplacement=false}){
   const [selected,setSelected]=useState(data.valid.length===1?"0":"");
   const [query,setQuery]=useState("");
   // Keep the original index as the radio value: sorting is only visual.
@@ -30,7 +30,7 @@ export default function RowKmlPicker({data,row,onClose,onApply,replacement=false
     </Box>
     <DialogContent dividers sx={{minHeight:0,overflowY:"auto",overflowX:"hidden"}}><Stack spacing={1.5} sx={{minWidth:0}}>
       <Typography variant="body2" color="text.secondary">{data.filename} · {row?.plot?.trim()||"Novo talhão"}</Typography>
-      <Alert severity="info">{replacement?"Selecione o novo contorno do talhão. O desenho e a área serão atualizados apenas na edição atual, até você salvar.":"Escolha apenas o polígono desta linha. Os demais polígonos não serão incluídos no lote. Se quiser importar todos, use a etapa Arquivos."}</Alert>
+      <Alert severity="info">{draftReplacement?"Selecione apenas o novo contorno deste talhão. O nome e a área oficial informada manualmente serão preservados; a área sugerida pelo KML será atualizada.":replacement?"Selecione o novo contorno do talhão. O desenho e a área serão atualizados apenas na edição atual, até você salvar.":"Escolha apenas o polígono desta linha. Os demais polígonos não serão incluídos no lote. Se quiser importar todos, use a etapa Arquivos."}</Alert>
       {!!data.warnings.length&&<Alert severity="warning">
         <Typography variant="body2" fontWeight={700}>O arquivo contém ocorrências que precisam de revisão.</Typography>
         <Box sx={{maxHeight:112,overflow:"auto"}}>{data.warnings.map((warning,index)=><Typography key={index} variant="caption" display="block">{warning}</Typography>)}</Box>

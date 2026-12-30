@@ -303,3 +303,45 @@ test("sets new project integrations and grants multiple users only after confirm
   expect(farmSetupApi.confirm).toHaveBeenCalledTimes(1);
   expect(addUserProjects).toHaveBeenLastCalledWith("u2",[123]);
 }, 30000);
+
+test("replaces imported KML on a draft row, preserving manual area and other plots",async()=>{
+  const original={name:"TL01",area:14,points:[{lat:0,lng:0},{lat:1,lng:1},{lat:0,lng:1}],source:"original.kml",index:1};
+  const other={...original,name:"TL02",area:12,index:2};
+  const replacement={...original,name:"Novo contorno",area:19,points:[{lat:3,lng:3},{lat:4,lng:4},{lat:3,lng:4}],source:"novo.kml"};
+  const another={...replacement,name:"Outro contorno",index:2,area:21};
+  farmSetupApi.kml.mockResolvedValueOnce({polygons:[original,other],errors:[]})
+    .mockResolvedValueOnce({polygons:[],errors:["KML inválido"]})
+    .mockResolvedValueOnce({polygons:[replacement,another],errors:[]})
+    .mockResolvedValueOnce({polygons:[replacement],errors:[]});
+  farmSetupApi.preview.mockResolvedValue({farms:{},projects:{},stats:{},rows:[],warnings:[],token:"signed"});
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.change(screen.getByLabelText("Selecionar arquivos KML"),{target:{files:[new File(["old"],"original.kml")]}});
+  await screen.findByText("original.kml");
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const project=within(screen.getByRole("region",{name:"Projeto A"}));
+  expect(project.getAllByLabelText("Substituir KML do talhão")).toHaveLength(2);
+  fireEvent.change(project.getAllByLabelText("Área oficial")[0],{target:{value:"23,40"}});
+  const upload=()=>fireEvent.change(project.getAllByLabelText("Substituir KML do talhão")[0],{target:{files:[new File(["kml"],"novo.kml")]}});
+  upload();
+  await project.findByText("KML inválido");
+  expect(project.getByText("original.kml • 1")).toBeInTheDocument();
+  upload();
+  const picker=within(await screen.findByRole("dialog",{name:"Selecionar polígono do KML"}));
+  fireEvent.click(picker.getByRole("radio",{name:/Outro contorno/}));
+  fireEvent.click(picker.getByRole("button",{name:"Cancelar"}));
+  expect(project.getByText("original.kml • 1")).toBeInTheDocument();
+  upload();
+  await project.findByText("novo.kml • 1");
+  expect(project.queryByText("original.kml • 1")).not.toBeInTheDocument();
+  expect(project.getByText("original.kml • 2")).toBeInTheDocument();
+  expect(project.getAllByLabelText("Talhão").map(el=>el.value)).toEqual(["TL01","TL02"]);
+  expect(project.getAllByLabelText("Área oficial")[0]).toHaveValue("23,40");
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText("Prévia validada. Nenhum registro foi gravado até agora.");
+  expect(farmSetupApi.preview.mock.calls[0][0].rows.filter(r=>r.plot)).toEqual([
+    {farm:"Fazenda Teste",farm_code:"",project:"Projeto A",project_code:"",plot:"TL01",area:"23,40",points:replacement.points},
+    {farm:"Fazenda Teste",farm_code:"",project:"Projeto A",project_code:"",plot:"TL02",area:"12",points:other.points},
+  ]);
+  expect(farmSetupApi.confirm).not.toHaveBeenCalled();
+},30000);

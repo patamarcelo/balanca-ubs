@@ -143,12 +143,14 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
       lastReviewInputs.current=inputs;rowCounter.current=Math.max(0,...combined.map(r=>r.key))+1;setRowKmlErrors({});setRows(applyStructureCodes(combined,farm,destinations));setSelected(null);setStep(2);setError("");
     }catch(e){setError(e.message);}
   }
-  function applyImportedPolygon(key,polygon){
-    setRows(old=>applyRowKml(old,key,polygon));
+  function applyImportedPolygon(key,polygon,replace=false){
+    setRows(old=>applyRowKml(old,key,polygon,{replace}));
     setSelected(key);
   }
   async function importRowKml(key,file){
-    if(!file||busy||rowPicker||rowUploadLock.current||!rows.some(r=>r.key===key&&!r.points?.length))return;
+    const row=rows.find(r=>r.key===key);
+    if(!file||busy||rowPicker||rowUploadLock.current||!row)return;
+    const replace=!!row.points?.length;
     setRowKmlErrors(old=>({...old,[key]:""}));
     if(!/\.kml$/i.test(file.name)||file.size>10*1024*1024){
       setRowKmlErrors(old=>({...old,[key]:"Selecione um arquivo KML de até 10 MB."}));return;
@@ -160,8 +162,8 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
         const details=warnings.slice(0,3).join(" • ");
         throw new Error(details||"O arquivo não contém um polígono válido.");
       }
-      if(valid.length===1&&!warnings.length)applyImportedPolygon(key,valid[0]);
-      else setRowPicker({key,filename:file.name,valid,warnings});
+      if(valid.length===1&&!warnings.length)applyImportedPolygon(key,valid[0],replace);
+      else setRowPicker({key,filename:file.name,valid,warnings,replace});
     }catch(e){
       setRowKmlErrors(old=>({...old,[key]:farmErrorMessage(e,e.message||"Não foi possível importar o KML.")}));
     }finally{
@@ -317,7 +319,7 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
           onAssign={(keys,destination)=>setRows(old=>assignReviewRows(old,keys,destination))}
           onCreate={addReviewProject} onCodeChange={updateCode} onAttach={attachPolygon} onRename={changes=>setRows(old=>renameReviewRows(old,changes))}
           busy={busy} uploadingRow={uploadingRow} rowKmlErrors={rowKmlErrors} onImportKml={importRowKml}/>
-        {rowPicker&&<RowKmlPicker data={rowPicker} row={rows.find(r=>r.key===rowPicker.key)} onClose={()=>setRowPicker(null)} onApply={polygon=>{applyImportedPolygon(rowPicker.key,polygon);setRowPicker(null);}}/>}
+        {rowPicker&&<RowKmlPicker replacement={rowPicker.replace} draftReplacement={rowPicker.replace} data={rowPicker} row={rows.find(r=>r.key===rowPicker.key)} onClose={()=>setRowPicker(null)} onApply={polygon=>{applyImportedPolygon(rowPicker.key,polygon,rowPicker.replace);setRowPicker(null);}}/>}
       </Stack>}
       {step===3&&preview&&!savedResult&&<Stack spacing={2}>
         <Alert severity="success">Prévia validada. Nenhum registro foi gravado até agora.</Alert>
