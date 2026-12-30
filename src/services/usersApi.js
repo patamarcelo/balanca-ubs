@@ -1,3 +1,4 @@
+import { farmRequest } from "./farmApplicacoesApi";
 import { nodeServerUsers } from "../utils/axios/axios.utils";
 
 const authHeaders = {
@@ -9,7 +10,17 @@ export async function getAllUsers() {
 		headers: authHeaders,
 	});
 
-	return response.data;
+	const result = response.data;
+	if (!result?.success) return result;
+	const grants = await farmRequest("project-access/users/");
+	return { ...result, data: (result.data || []).map(user => ({
+		...user,
+		customClaims: {
+			...user.customClaims,
+			...(Object.prototype.hasOwnProperty.call(grants.users, user.uid)
+				? { projetosLiberados: grants.users[user.uid] } : {}),
+		},
+	})) };
 }
 
 export async function getUser(uid) {
@@ -96,4 +107,12 @@ export async function deleteUser(uid) {
 	});
 
 	return response.data;
+}
+
+export async function setUserProjects(uid, projetosLiberados) {
+	return farmRequest("project-access/users/" + encodeURIComponent(uid) + "/", "PATCH", { projetosLiberados });
+}
+
+export async function readUserProjects(uid) {
+	return farmRequest("project-access/users/" + encodeURIComponent(uid) + "/");
 }

@@ -28,6 +28,8 @@ import {
 	createUser,
 	updateUser,
 	updateUserClaims,
+	setUserProjects,
+	readUserProjects,
 	setUserDisabled,
 	revokeUserSessions,
 	updateUserPassword,
@@ -227,15 +229,23 @@ const UsersPage = () => {
 
 	const handleCreateUser = async (payload) => {
 		try {
-			const response = await createUser(payload);
+			const { projetosLiberados = [], ...generalClaims } = payload.customClaims || {};
+			const response = await createUser({ ...payload, customClaims: generalClaims });
 
 			if (!response?.success) {
 				throw new Error(response?.message || "Erro ao criar usuário.");
 			}
 
-			setUsersArr((prev) => [response.data, ...prev]);
+			let created = response.data;
 			setCreateDialogOpen(false);
-			showToast("Usuário criado com sucesso.");
+			try {
+				const grants = await setUserProjects(created.uid, projetosLiberados);
+				created = { ...created, customClaims: { ...created.customClaims, projetosLiberados: grants.projetosLiberados } };
+				showToast("Usuário criado com sucesso.");
+			} catch (err) {
+				showToast("Usuário criado, mas os projetos não foram liberados. Abra a conta e revise a seleção.", "error");
+			}
+			setUsersArr((prev) => [created, ...prev]);
 		} catch (err) {
 			console.error("Erro ao criar usuário", err);
 			showToast(err?.message || "Erro ao criar usuário.", "error");
@@ -251,8 +261,12 @@ const UsersPage = () => {
 
 			let latestUser = null;
 
-			if (userPayload && Object.keys(userPayload).length > 0) {
-				const userResponse = await updateUser(uid, userPayload);
+			const profileChanges = Object.fromEntries(Object.entries(userPayload || {}).filter(([key, value]) => {
+				const previous = selectedUser?.[key];
+				return key === "phoneNumber" ? (previous || null) !== (value || null) : previous !== value;
+			}));
+			if (Object.keys(profileChanges).length > 0) {
+				const userResponse = await updateUser(uid, profileChanges);
 
 				if (!userResponse?.success) {
 					throw new Error(
@@ -264,15 +278,36 @@ const UsersPage = () => {
 			}
 
 			if (customClaims && Object.keys(customClaims).length > 0) {
-				const claimsResponse = await updateUserClaims(uid, customClaims, false);
-
-				if (!claimsResponse?.success) {
-					throw new Error(
-						claimsResponse?.message || "Erro ao atualizar permissões."
-					);
+				const { projetosLiberados, ...generalClaims } = customClaims;
+				const existing = selectedUser?.customClaims || {};
+				const normalizedExisting = {
+					...existing,
+					admin: !!existing.admin,
+					isActive: existing.isActive !== undefined ? !!existing.isActive : !selectedUser?.disabled,
+					isBalanca: !!existing.isBalanca,
+					isDefensivos: !!existing.isDefensivos,
+					isVendas: !!existing.isVendas,
+					canClassify: !!existing.canClassify,
+					unidadeOp: existing.unidadeOp || "",
+					category: existing.category || "admin",
+				};
+				const changedClaims = Object.fromEntries(Object.entries(generalClaims).filter(
+					([key, value]) => normalizedExisting[key] !== value
+				));
+				if (Object.keys(changedClaims).length > 0) {
+					const claimsResponse = await updateUserClaims(uid, changedClaims, false);
+					if (!claimsResponse?.success) {
+						throw new Error(claimsResponse?.message || "Erro ao atualizar permissões.");
+					}
+					latestUser = claimsResponse.data;
 				}
-
-				latestUser = claimsResponse.data;
+				const current = await readUserProjects(uid);
+				const next = [...new Set(projetosLiberados || [])].sort();
+				const previous = [...new Set(existing.projetosLiberados || [])].sort();
+				const grants = JSON.stringify(next) === JSON.stringify(previous)
+					? current : await setUserProjects(uid, next);
+				latestUser = latestUser || selectedUser;
+				latestUser = { ...latestUser, customClaims: { ...latestUser.customClaims, projetosLiberados: grants.projetosLiberados } };
 			}
 
 			if (latestUser) {
@@ -282,7 +317,7 @@ const UsersPage = () => {
 			showToast(({dados:"Dados do usuário salvos com sucesso.",acessos:"Acessos gerais salvos com sucesso.",projetos:"Projetos liberados salvos com sucesso."})[section] || "Dados, acessos e projetos salvos com sucesso.");
 		} catch (err) {
 			console.error("Erro ao salvar usuário", err);
-			showToast(err?.message || "Erro ao salvar usuário.", "error");
+			showToast(err?.response?.data?.detail || err?.response?.data?.message || err?.message || "Erro ao salvar usuário.", "error");
 			throw err;
 		} finally {
 			setActionLoadingUid("");
@@ -315,7 +350,8 @@ const UsersPage = () => {
 				throw new Error(response?.message || "Erro ao alterar status.");
 			}
 
-			updateUserInState(response.data);
+			const grants = await readUserProjects(user.uid);
+			updateUserInState({ ...response.data, customClaims: { ...response.data.customClaims, projetosLiberados: grants.projetosLiberados } });
 
 			showToast(
 				willDisable
@@ -350,7 +386,8 @@ const UsersPage = () => {
 				throw new Error(response?.message || "Erro ao revogar sessões.");
 			}
 
-			updateUserInState(response.data);
+			const grants = await readUserProjects(user.uid);
+			updateUserInState({ ...response.data, customClaims: { ...response.data.customClaims, projetosLiberados: grants.projetosLiberados } });
 			showToast("Sessões revogadas com sucesso.");
 		} catch (err) {
 			console.error("Erro ao revogar sessões", err);
@@ -486,3 +523,4 @@ const UsersPage = () => {
  </Box></ThemeProvider>;
 };
 export default UsersPage;
+
