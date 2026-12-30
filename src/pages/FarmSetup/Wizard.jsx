@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, MenuItem, Paper, Stack, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography, useMediaQuery, useTheme, IconButton } from "@mui/material";
 import AddRounded from "@mui/icons-material/AddRounded";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
@@ -58,6 +58,12 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
   const [savedResult,setSavedResult]=useState(null), [pendingGrants,setPendingGrants]=useState([]);
   const [grantPlanError,setGrantPlanError]=useState("");
   const newGroups=useMemo(()=>newProjectGroups(preview),[preview]);
+  const dialogContentRef=useRef(null);
+  // Review tables can leave the modal scrolled to the bottom. Start the
+  // confirmation step at the top so optional integrations/access are visible.
+  useEffect(()=>{
+    if(step===3&&dialogContentRef.current)dialogContentRef.current.scrollTop=0;
+  },[step]);
   const f=farms.find(x=>matchName(x.name)===matchName(farm.farm));
   const effectiveKey=key=>String(destinationFor(farm,destinations,key).key??"");
   const batches=useMemo(()=>Array.from(new Set(polygons.map(p=>p.batch))).map(id=>{
@@ -241,7 +247,7 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
   const nextLabel=["Continuar","Revisar dados","Validar cadastro","Confirmar cadastro"][step];
   return <Dialog open fullWidth maxWidth="xl" fullScreen={mobile} PaperProps={{sx:{borderRadius:{xs:0,md:"8px"}}}} onClose={busy||rowPicker||savedResult?undefined:onClose}>
     <DialogTitle sx={{fontWeight:700}}>Assistente de cadastro<Typography component="span" display="block" variant="body2" color="text.secondary">Fazendas, projetos e talhões</Typography></DialogTitle>
-    <DialogContent dividers>
+    <DialogContent dividers ref={dialogContentRef}>
       <Stepper activeStep={step} alternativeLabel={mobile} sx={{mt:1,mb:3}}>{steps.map(x=><Step key={x}><StepLabel>{x}</StepLabel></Step>)}</Stepper>
       {error&&<Alert severity="error" onClose={()=>setError("")} sx={{mb:2}}>{error}</Alert>}
       {step===0&&<Stack spacing={2}>
@@ -271,6 +277,7 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
           <Typography variant="body2" color="text.secondary" mt={1.5}>Todos os projetos informados serão incluídos no lote, mesmo que ainda não tenham talhões. Você pode receber os mapas e áreas depois.</Typography>
         </Paper>
         <Alert severity="info">Para importar várias fazendas e projetos de uma planilha, deixe a estrutura em branco e associe as colunas no próximo passo.</Alert>
+        <Alert severity="info">Na confirmação, você poderá ativar FarmAplicações e FarmBox e liberar o acesso de múltiplos usuários aos projetos novos, antes de gravar.</Alert>
       </Stack>}
       {step===1&&<Stack spacing={2}>
         <Stack direction={{xs:"column",md:"row"}} spacing={2}>
@@ -324,19 +331,22 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
       {step===3&&preview&&!savedResult&&<Stack spacing={2}>
         <Alert severity="success">Prévia validada. Nenhum registro foi gravado até agora.</Alert>
         <Stack direction="row" flexWrap="wrap" gap={1}>{[["Fazendas novas","farms_created"],["Projetos novos","projects_created"],["Talhões novos","plots_created"],["Mapas a complementar","geometry_added"],["Preservados","preserved"],["Sem mapa","without_geometry"],["Plantios a sincronizar","plantings_synced"]].map(([label,key])=><Stat key={key} label={label} value={preview.stats[key]}/>)}</Stack>
+        {newGroups.length>0
+          ?(preview.supports_creation_options
+            ?<NewProjectSetup groups={newGroups} settings={projectSettings} farmUsers={farmUsers} busy={busy}
+              onSettings={(key,field,value)=>{setConfirmed(false);setProjectSettings(old=>({...old,[key]:{...old[key],[field]:value}}));}}
+              onFarmUsers={(key,users)=>{setConfirmed(false);setFarmUsers(old=>({...old,[key]:users}));}}/>
+            :<Alert severity="warning">Este servidor ainda não oferece configuração de integrações e acessos no cadastro. Se confirmar, os novos projetos começarão com integrações desativadas e sem novos acessos. É possível voltar e tentar validar novamente.</Alert>)
+          :<Alert severity="info">Nenhum projeto novo será criado neste lote. As integrações e permissões existentes serão preservadas. Para alterá-las, use Configurações do projeto e a gestão de usuários.</Alert>}
         <Paper variant="outlined" sx={{p:2,borderRadius:2}}><Typography fontWeight={700}>Estrutura e códigos</Typography>
           {Object.entries(preview.farms).map(([key,farm])=><Box key={key} mt={1}><Typography component="div">{farm.name} · {farm.code} <Chip size="small" label={farm.id?"Existente":"Nova"} color={farm.id?"default":"success"}/></Typography>
             {Object.entries(preview.projects).filter(([,p])=>p.farm_key===key).map(([id,p])=><Stack key={id} direction="row" pl={2} mt={.75} gap={1} alignItems="center" flexWrap="wrap"><Typography color="text.secondary" variant="body2">{p.name} · {p.code} {p.id?"(existente)":"(novo)"}</Typography><Chip label={`${preview.rows.filter(r=>r.project_key===id).length} talhões neste lote`}/></Stack>)}</Box>)}
         </Paper>
         {preview.warnings.map((w,i)=><Alert key={i} severity="warning">{w}</Alert>)}
         {!!preview.rows.length&&<TableContainer component={Paper} variant="outlined" sx={{maxHeight:400}}><Table stickyHeader size="small"><TableHead><TableRow>{["Projeto","Talhão","Área oficial","Área KML","Ação / revisão"].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{preview.rows.map(r=><TableRow key={r.row}><TableCell>{r.project}</TableCell><TableCell>{r.plot}</TableCell><TableCell>{formatArea(r.area)}</TableCell><TableCell>{r.geometric_area==null?"—":formatArea(r.geometric_area)}</TableCell><TableCell><Chip size="small" color={r.action==="preserve"?"default":"success"} label={actionNames[r.action]}/>{r.warnings.map((w,i)=><Typography color="warning.main" variant="caption" display="block" key={i}>{w}</Typography>)}</TableCell></TableRow>)}</TableBody></Table></TableContainer>}
-        {!!newGroups.length&&(preview.supports_creation_options
-          ?<NewProjectSetup groups={newGroups} settings={projectSettings} farmUsers={farmUsers} busy={busy}
-            onSettings={(key,field,value)=>{setConfirmed(false);setProjectSettings(old=>({...old,[key]:{...old[key],[field]:value}}));}}
-            onFarmUsers={(key,users)=>{setConfirmed(false);setFarmUsers(old=>({...old,[key]:users}));}}/>
-          :<Alert severity="info">Este servidor ainda não oferece configuração de integrações e acessos no cadastro. Novos projetos começarão com integrações desativadas.</Alert>)}
+
         <Typography variant="caption" color="text.secondary">Protheus e demais configurações continuam disponíveis após o cadastro.</Typography>
-        <Divider/><FormControlLabel control={<Checkbox checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>} label="Revisei os nomes, códigos, áreas oficiais e avisos. Confirmo a gravação deste lote."/>
+        <Divider/><FormControlLabel control={<Checkbox checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>} label="Revisei os nomes, códigos, integrações, acessos, áreas oficiais e avisos. Confirmo a gravação deste lote."/>
       </Stack>}
       {savedResult&&<Stack spacing={2}>
         <Alert severity="success">Fazendas, projetos e talhões gravados. Não é necessário repetir o cadastro.</Alert>

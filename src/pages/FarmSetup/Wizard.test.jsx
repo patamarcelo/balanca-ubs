@@ -345,3 +345,44 @@ test("replaces imported KML on a draft row, preserving manual area and other plo
   ]);
   expect(farmSetupApi.confirm).not.toHaveBeenCalled();
 },30000);
+
+test("shows creation options above the final plots table and resets the review scroll", async()=>{
+  const preview={farms:{f:{name:"Fazenda Nova",code:1,id:null}},projects:{p:{name:"Projeto Novo",code:2,id:null,farm_key:"f"}},stats:{farms_created:1,projects_created:1,plots_created:1,geometry_added:0,preserved:0,without_geometry:1,plantings_synced:0},rows:[{row:1,project_key:"p",project:"Projeto Novo",plot:"A01",area:15,action:"create",warnings:[]}],warnings:[],token:"signed",supports_creation_options:true};
+  farmSetupApi.preview.mockResolvedValue(preview);
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Nova",project:"Projeto Novo"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  expect(screen.getByText(/Na confirmação, você poderá ativar FarmAplicações/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const content=screen.getByRole("dialog").querySelector(".MuiDialogContent-root");
+  content.scrollTop=950;
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  const settings=await screen.findByRole("region",{name:"Integrações e acesso de usuários"});
+  expect(settings.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(content.scrollTop).toBe(0);
+  expect(within(settings).getByRole("checkbox",{name:"FarmAplicações"})).not.toBeChecked();
+  expect(within(settings).getByRole("checkbox",{name:"FarmBox"})).not.toBeChecked();
+});
+
+test("explains why creation options are unavailable for existing projects", async()=>{
+  const preview={farms:{f:{name:"Fazenda Existente",code:1,id:10}},projects:{p:{name:"Projeto Existente",code:2,id:20,farm_key:"f"}},stats:{farms_created:0,projects_created:0,plots_created:1,geometry_added:0,preserved:0,without_geometry:1,plantings_synced:0},rows:[],warnings:[],token:"signed",supports_creation_options:true};
+  farmSetupApi.preview.mockResolvedValue(preview);
+  render(<Wizard farms={[{id:10,name:"Fazenda Existente",code:1,projects:[{id:20,name:"Projeto Existente",code:2}]}]} initial={{farm:"Fazenda Existente",farm_code:"1",project:"Projeto Existente",project_code:"2"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText(/Nenhum projeto novo será criado neste lote/);
+  expect(screen.queryByRole("region",{name:"Integrações e acesso de usuários"})).not.toBeInTheDocument();
+  expect(addUserProjects).not.toHaveBeenCalled();
+});
+
+test("warns explicitly when a server does not support creation options",async()=>{
+  const preview={farms:{f:{name:"Fazenda Nova",code:1,id:null}},projects:{p:{name:"Projeto Novo",code:2,id:null,farm_key:"f"}},stats:{farms_created:1,projects_created:1,plots_created:0,geometry_added:0,preserved:0,without_geometry:0,plantings_synced:0},rows:[],warnings:[],token:"signed"};
+  farmSetupApi.preview.mockResolvedValue(preview);
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Nova",project:"Projeto Novo"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText(/Este servidor ainda não oferece configuração de integrações e acessos/);
+  expect(screen.queryByRole("region",{name:"Integrações e acesso de usuários"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Confirmar cadastro"})).toBeDisabled();
+});

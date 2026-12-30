@@ -24,11 +24,11 @@ export default function NewProjectSetup({groups, settings, farmUsers, onSettings
     finally { setLoading(false); }
   }
 
-  return <Paper variant="outlined" sx={{p:2,borderRadius:2}}>
+  return <Paper variant="outlined" role="region" aria-label="Integrações e acesso de usuários" sx={{p:2,borderRadius:2,borderColor:"primary.main"}}>
     <Stack direction="row" alignItems="center" gap={1} mb={1}>
       <PersonAddAltOutlined color="primary"/>
       <Box><Typography fontWeight={700}>Integrações e acesso de usuários</Typography>
-        <Typography variant="body2" color="text.secondary">Configure apenas os novos projetos deste lote. Os projetos e permissões já existentes serão preservados.</Typography></Box>
+        <Typography variant="body2" color="text.secondary">Antes de confirmar o cadastro, escolha as integrações e os usuários que terão acesso aos novos projetos. Os projetos e permissões já existentes serão preservados.</Typography></Box>
     </Stack>
     {groups.map((farm,index) => <Box key={farm.key} mt={1.5}>
       {!!index && <Divider sx={{my:2}}/>}
