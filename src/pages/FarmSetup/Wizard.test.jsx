@@ -1,8 +1,10 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import Wizard from "./Wizard";
 import { farmSetupApi } from "./api";
+import { getAllUsers, addUserProjects } from "../../services/usersApi";
 
 jest.mock("./api",()=>({farmSetupApi:{preview:jest.fn(),confirm:jest.fn(),kml:jest.fn()}}));
+jest.mock("../../services/usersApi",()=>({getAllUsers:jest.fn(),addUserProjects:jest.fn()}));
 
 beforeEach(()=>jest.clearAllMocks());
 
@@ -267,3 +269,37 @@ test("invalid row KML shows the error next to the input and can be retried witho
   expect(project.getByLabelText("Talhão")).toHaveValue("TL01");
   expect(project.getByLabelText("Área oficial")).toHaveValue("11");
 });
+
+test("sets new project integrations and grants multiple users only after confirmation; retries failed access without duplicate creation", async()=>{
+  const preview={farms:{f:{name:"Fazenda Teste",code:1,id:null}},projects:{p:{name:"Projeto Teste",code:2,id:null,farm_key:"f"}},stats:{farms_created:1,projects_created:1,plots_created:0,geometry_added:0,preserved:0,without_geometry:0,plantings_synced:0},rows:[],warnings:[],token:"signed",supports_creation_options:true};
+  farmSetupApi.preview.mockResolvedValue(preview);
+  farmSetupApi.confirm.mockResolvedValue({stats:preview.stats,created_projects:{p:{id:123,name:"Projeto Teste"}}});
+  getAllUsers.mockResolvedValue({success:true,data:[{uid:"u1",displayName:"Ana",email:"ana@example.invalid"},{uid:"u2",displayName:"Bruno",email:"bruno@example.invalid"},{uid:"disabled",displayName:"Desativado",disabled:true}]});
+  addUserProjects.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("falhou")).mockResolvedValueOnce({});
+  const onSaved=jest.fn();
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto Teste"}} onClose={jest.fn()} onSaved={onSaved}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText("Integrações e acesso de usuários");
+  fireEvent.click(screen.getByRole("checkbox",{name:"FarmAplicações"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:"FarmBox"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:/Liberar os novos projetos/}));
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"Usuários autorizados"})).not.toBeDisabled());
+  const input=screen.getByRole("combobox",{name:"Usuários autorizados"});
+  fireEvent.mouseDown(input);
+  fireEvent.click(await screen.findByRole("option",{name:/Ana/}));
+  fireEvent.click(await screen.findByRole("option",{name:/Bruno/}));
+  expect(screen.queryByRole("option",{name:/Desativado/})).not.toBeInTheDocument();
+  expect(addUserProjects).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("checkbox",{name:/Revisei os nomes/}));
+  fireEvent.click(screen.getByRole("button",{name:"Confirmar cadastro"}));
+  await screen.findByText(/1 usuário\(s\) ainda/);
+  expect(farmSetupApi.confirm).toHaveBeenCalledWith(expect.any(Object),"signed",{p:{farm_applicacoes_enabled:true,farmbox_enabled:true}});
+  expect(addUserProjects).toHaveBeenCalledWith("u1",[123]);
+  expect(addUserProjects).toHaveBeenCalledWith("u2",[123]);
+  fireEvent.click(screen.getByRole("button",{name:"Tentar liberar novamente"}));
+  await waitFor(()=>expect(onSaved).toHaveBeenCalledTimes(1));
+  expect(farmSetupApi.confirm).toHaveBeenCalledTimes(1);
+  expect(addUserProjects).toHaveBeenLastCalledWith("u2",[123]);
+}, 30000);

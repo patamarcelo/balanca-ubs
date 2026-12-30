@@ -115,7 +115,7 @@ function History({onClose,revision}){
 
 function FarmSetupPage(){
   const [farms,setFarms]=useState(null),[managers,setManagers]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[search,setSearch]=useState("");
-  const [wizard,setWizard]=useState(null),[config,setConfig]=useState(null),[history,setHistory]=useState(false),[revision,setRevision]=useState(0),[success,setSuccess]=useState("");
+  const [wizard,setWizard]=useState(null),[config,setConfig]=useState(null),[history,setHistory]=useState(false),[revision,setRevision]=useState(0),[success,setSuccess]=useState(""),[accessPending,setAccessPending]=useState(false);
   const refresh=useCallback(async()=>{
     setBusy(true);setError("");
     try{const res=await farmSetupApi.catalog();setFarms(res.farms);setManagers(res.managers||[]);setRevision(n=>n+1);}catch(e){setError(farmErrorMessage(e,e.message));}
@@ -127,13 +127,13 @@ function FarmSetupPage(){
     return (farms||[]).filter(f=>!q||f.name.toLocaleLowerCase("pt-BR").includes(q)||f.projects.some(p=>p.name.toLocaleLowerCase("pt-BR").includes(q)));
   },[farms,search]);
   const projects=(farms||[]).flatMap(f=>f.projects);
-  function saved(res){setWizard(null);setSuccess(`Cadastro confirmado: ${res.stats.farms_created} fazenda(s), ${res.stats.projects_created} projeto(s), ${res.stats.plots_created} talhão(ões) e ${res.stats.geometry_added} geometria(s) complementada(s). ${res.stats.plantings_synced} plantio(s) sincronizado(s).`);refresh();}
+  function saved(res){setWizard(null);setAccessPending(!!res.accessPending);setSuccess(`Cadastro confirmado: ${res.stats.farms_created} fazenda(s), ${res.stats.projects_created} projeto(s), ${res.stats.plots_created} talhão(ões) e ${res.stats.geometry_added} geometria(s) complementada(s). ${res.stats.plantings_synced} plantio(s) sincronizado(s).`);refresh();}
   return <Box sx={{width:"100%",minHeight:"100%",bgcolor:"background.default",color:"text.primary",alignSelf:"flex-start"}}><Box sx={{maxWidth:1500,mx:"auto",px:{xs:1.5,md:3},py:2}}>
     <Stack direction={{xs:"column",md:"row"}} alignItems={{xs:"stretch",md:"center"}} justifyContent="space-between" gap={2} mb={2}>
       <Stack direction="row" gap={1.5} alignItems="center"><Box sx={setupIconSx}><AgricultureOutlined fontSize="medium"/></Box><Box><Typography sx={{fontSize:{xs:22,md:25},fontWeight:750,color:"#182c42"}}>Gestão de Fazendas</Typography><Typography variant="body2" color="text.secondary">Cadastro, mapas e estrutura agrícola</Typography></Box></Stack>
       <Stack direction="row" gap={1} flexWrap="wrap"><Button startIcon={<HistoryOutlined/>} onClick={()=>setHistory(true)}>Histórico</Button><Button startIcon={<RefreshRounded/>} onClick={refresh} disabled={busy}>Atualizar</Button><Button variant="outlined" startIcon={<AddRounded/>} onClick={()=>setWizard({})} disabled={farms===null||busy}>Novo cadastro</Button></Stack>
     </Stack>
-    {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}{success&&<Alert severity="success" onClose={()=>setSuccess("")} sx={{mb:2}}>{success}</Alert>}
+    {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}{success&&<Alert severity={accessPending?"warning":"success"} onClose={()=>setSuccess("")} sx={{mb:2}}>{success}{accessPending?" Alguns acessos ficaram pendentes; revise os usuários selecionados.":""}</Alert>}
     {farms!==null&&<><Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",lg:"repeat(4,1fr)"},gap:1.5,mb:2}}>
       {[["Fazendas",farms.length,AgricultureOutlined],["Projetos",projects.length,LayersOutlined],["Talhões base",projects.reduce((n,p)=>n+p.plots,0),MapOutlined],["Sem geometria",projects.reduce((n,p)=>n+p.missing,0),MapOutlined]].map(([label,value,Icon])=><Paper key={label} variant="outlined" sx={{...setupPanelSx,p:1.5}}><Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}><Typography variant="caption" color="text.secondary">{label}</Typography><Icon sx={{fontSize:18,color:label==="Sem geometria"&&value?"warning.main":"primary.main"}}/></Stack><Typography sx={{fontSize:24,fontWeight:750,color:"#182c42",fontVariantNumeric:"tabular-nums"}}>{value}</Typography></Paper>)}
     </Box><TextField size="small" placeholder="Buscar fazenda ou projeto" InputProps={{startAdornment:<InputAdornment position="start"><SearchOutlined fontSize="small" color="action"/></InputAdornment>}} value={search} onChange={e=>setSearch(e.target.value)} fullWidth sx={{mb:2,maxWidth:420}}/></>}

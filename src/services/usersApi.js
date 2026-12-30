@@ -116,3 +116,7 @@ export async function setUserProjects(uid, projetosLiberados) {
 export async function readUserProjects(uid) {
 	return farmRequest("project-access/users/" + encodeURIComponent(uid) + "/");
 }
+
+export async function addUserProjects(uid, projectIds) {
+	return farmRequest("project-access/users/" + encodeURIComponent(uid) + "/", "POST", { project_ids: projectIds });
+}

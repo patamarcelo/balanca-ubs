@@ -14,6 +14,9 @@ import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import { setupPanelSx, setupIconSx } from "./theme";
 import * as XLSX from "xlsx";
 import { farmSetupApi } from "./api";
+import { addUserProjects } from "../../services/usersApi";
+import NewProjectSetup from "./NewProjectSetup";
+import { newProjectGroups, buildGrantTasks, applyGrantTasks } from "./creationOptions";
 import { fields, excelRows, guessColumns, combineRows, matchName } from "./imports";
 import { farmErrorMessage } from "../../services/farmRequestPolicy";
 import { formatArea } from "../../components/planner/geometry";
@@ -51,6 +54,10 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
   const [uploadingRow,setUploadingRow]=useState(null), [rowKmlErrors,setRowKmlErrors]=useState({}), [rowPicker,setRowPicker]=useState(null);
   const [preview,setPreview]=useState(null), [submitted,setSubmitted]=useState(null), [confirmed,setConfirmed]=useState(false);
   const [busy,setBusy]=useState(false), [error,setError]=useState("");
+  const [projectSettings,setProjectSettings]=useState({}), [farmUsers,setFarmUsers]=useState({});
+  const [savedResult,setSavedResult]=useState(null), [pendingGrants,setPendingGrants]=useState([]);
+  const [grantPlanError,setGrantPlanError]=useState("");
+  const newGroups=useMemo(()=>newProjectGroups(preview),[preview]);
   const f=farms.find(x=>matchName(x.name)===matchName(farm.farm));
   const effectiveKey=key=>String(destinationFor(farm,destinations,key).key??"");
   const batches=useMemo(()=>Array.from(new Set(polygons.map(p=>p.batch))).map(id=>{
@@ -194,19 +201,43 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
       if(review.pending.length)throw new Error("Atribua as linhas sem destino a uma fazenda e um projeto antes de validar.");
       const data=setupPayload(rows,farm,destinations);
       const result=await farmSetupApi.preview(data);
-      setPreview(result);setSubmitted(data);setStep(3);
+      setPreview(result);setSubmitted(data);setProjectSettings({});setFarmUsers({});setStep(3);
     }catch(e){setError(farmErrorMessage(e,e.message));}
     finally{setBusy(false);}
   }
+  async function retryGrants(tasks,result){
+    const failed=await applyGrantTasks(tasks,addUserProjects);
+    setPendingGrants(failed);
+    if(!failed.length)onSaved(result);
+  }
   async function save(){
     setBusy(true);setError("");
-    try{const res=await farmSetupApi.confirm(submitted,preview.token);onSaved(res);}
+    try{
+      const hasSettings=Object.keys(projectSettings).length>0;
+      const res=hasSettings
+        ?await farmSetupApi.confirm(submitted,preview.token,projectSettings)
+        :await farmSetupApi.confirm(submitted,preview.token);
+      // The batch is committed at this point. Never run confirm again on a grant failure.
+      setSavedResult(res);
+      let tasks;
+      try{tasks=buildGrantTasks(newGroups,farmUsers,res.created_projects);}
+      catch(e){setGrantPlanError(e.message);return;}
+      if(!tasks.length){onSaved(res);return;}
+      setPendingGrants(tasks);
+      await retryGrants(tasks,res);
+    }
     catch(e){setError(farmErrorMessage(e,e.message));setConfirmed(false);}
+    finally{setBusy(false);}
+  }
+  async function retryPending(){
+    setBusy(true);setError("");
+    try{await retryGrants(pendingGrants,savedResult);}
+    catch(e){setError(farmErrorMessage(e,e.message));}
     finally{setBusy(false);}
   }
   const next=step===0?continueStructure:step===1?buildReview:step===2?validate:save;
   const nextLabel=["Continuar","Revisar dados","Validar cadastro","Confirmar cadastro"][step];
-  return <Dialog open fullWidth maxWidth="xl" fullScreen={mobile} PaperProps={{sx:{borderRadius:{xs:0,md:"8px"}}}} onClose={busy||rowPicker?undefined:onClose}>
+  return <Dialog open fullWidth maxWidth="xl" fullScreen={mobile} PaperProps={{sx:{borderRadius:{xs:0,md:"8px"}}}} onClose={busy||rowPicker||savedResult?undefined:onClose}>
     <DialogTitle sx={{fontWeight:700}}>Assistente de cadastro<Typography component="span" display="block" variant="body2" color="text.secondary">Fazendas, projetos e talhões</Typography></DialogTitle>
     <DialogContent dividers>
       <Stepper activeStep={step} alternativeLabel={mobile} sx={{mt:1,mb:3}}>{steps.map(x=><Step key={x}><StepLabel>{x}</StepLabel></Step>)}</Stepper>
@@ -288,7 +319,7 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
           busy={busy} uploadingRow={uploadingRow} rowKmlErrors={rowKmlErrors} onImportKml={importRowKml}/>
         {rowPicker&&<RowKmlPicker data={rowPicker} row={rows.find(r=>r.key===rowPicker.key)} onClose={()=>setRowPicker(null)} onApply={polygon=>{applyImportedPolygon(rowPicker.key,polygon);setRowPicker(null);}}/>}
       </Stack>}
-      {step===3&&preview&&<Stack spacing={2}>
+      {step===3&&preview&&!savedResult&&<Stack spacing={2}>
         <Alert severity="success">Prévia validada. Nenhum registro foi gravado até agora.</Alert>
         <Stack direction="row" flexWrap="wrap" gap={1}>{[["Fazendas novas","farms_created"],["Projetos novos","projects_created"],["Talhões novos","plots_created"],["Mapas a complementar","geometry_added"],["Preservados","preserved"],["Sem mapa","without_geometry"],["Plantios a sincronizar","plantings_synced"]].map(([label,key])=><Stat key={key} label={label} value={preview.stats[key]}/>)}</Stack>
         <Paper variant="outlined" sx={{p:2,borderRadius:2}}><Typography fontWeight={700}>Estrutura e códigos</Typography>
@@ -297,13 +328,26 @@ export default function Wizard({ farms, initial, onClose, onSaved }) {
         </Paper>
         {preview.warnings.map((w,i)=><Alert key={i} severity="warning">{w}</Alert>)}
         {!!preview.rows.length&&<TableContainer component={Paper} variant="outlined" sx={{maxHeight:400}}><Table stickyHeader size="small"><TableHead><TableRow>{["Projeto","Talhão","Área oficial","Área KML","Ação / revisão"].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{preview.rows.map(r=><TableRow key={r.row}><TableCell>{r.project}</TableCell><TableCell>{r.plot}</TableCell><TableCell>{formatArea(r.area)}</TableCell><TableCell>{r.geometric_area==null?"—":formatArea(r.geometric_area)}</TableCell><TableCell><Chip size="small" color={r.action==="preserve"?"default":"success"} label={actionNames[r.action]}/>{r.warnings.map((w,i)=><Typography color="warning.main" variant="caption" display="block" key={i}>{w}</Typography>)}</TableCell></TableRow>)}</TableBody></Table></TableContainer>}
-        <Alert severity="info">Novos projetos começam sem integrações externas ativadas. Configure FarmBox, FarmAplicações e Protheus depois do cadastro, se necessário.</Alert>
+        {!!newGroups.length&&(preview.supports_creation_options
+          ?<NewProjectSetup groups={newGroups} settings={projectSettings} farmUsers={farmUsers} busy={busy}
+            onSettings={(key,field,value)=>{setConfirmed(false);setProjectSettings(old=>({...old,[key]:{...old[key],[field]:value}}));}}
+            onFarmUsers={(key,users)=>{setConfirmed(false);setFarmUsers(old=>({...old,[key]:users}));}}/>
+          :<Alert severity="info">Este servidor ainda não oferece configuração de integrações e acessos no cadastro. Novos projetos começarão com integrações desativadas.</Alert>)}
+        <Typography variant="caption" color="text.secondary">Protheus e demais configurações continuam disponíveis após o cadastro.</Typography>
         <Divider/><FormControlLabel control={<Checkbox checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>} label="Revisei os nomes, códigos, áreas oficiais e avisos. Confirmo a gravação deste lote."/>
+      </Stack>}
+      {savedResult&&<Stack spacing={2}>
+        <Alert severity="success">Fazendas, projetos e talhões gravados. Não é necessário repetir o cadastro.</Alert>
+        {busy&&<Stack direction="row" gap={1} alignItems="center"><CircularProgress size={20}/><Typography>Concedendo acessos aos usuários...</Typography></Stack>}
+        {!!pendingGrants.length&&!busy&&<Alert severity="warning">{pendingGrants.length} usuário(s) ainda não receberam todos os novos acessos. Tente novamente; os acessos anteriores são preservados.</Alert>}
+        {!!pendingGrants.length&&!busy&&<Typography variant="caption" sx={{overflowWrap:"anywhere"}}>UIDs pendentes: {pendingGrants.map(task=>task.uid).join(", ")}</Typography>}
+        {grantPlanError&&<Alert severity="error">{grantPlanError}</Alert>}
       </Stack>}
     </DialogContent>
     <DialogActions sx={{px:{xs:1.25,sm:3},py:1.5,gap:1,flexWrap:"wrap","& .MuiButton-root":{marginLeft:0,minHeight:36}}}>
+      {savedResult?<><Button color="warning" disabled={busy} onClick={()=>onSaved({...savedResult,accessPending:pendingGrants.length||!!grantPlanError})}>Concluir com pendências</Button><Button color="success" variant="outlined" disabled={busy||!pendingGrants.length} onClick={retryPending}>Tentar liberar novamente</Button></>:<>
       <Button variant="outlined" color="error" startIcon={<CloseOutlined/>} onClick={onClose} disabled={busy||!!rowPicker}>Cancelar</Button><Box flex={1}/>{step>0&&<Button variant="outlined" color="warning" startIcon={<ArrowBackOutlined/>} onClick={()=>{setStep(step-1);setError("");setConfirmed(false);}} disabled={busy||!!rowPicker}>Voltar</Button>}
-      <Button variant="outlined" color="success" onClick={next} disabled={busy||!!rowPicker||(step===2&&!rows.length&&!farm.farm.trim())||(step===3&&!confirmed)} startIcon={busy&&uploadingRow===null?<CircularProgress size={16} color="inherit"/>:step===3?<CheckCircleOutline/>:undefined} endIcon={!busy&&step<3?<ArrowForwardOutlined/>:undefined}>{nextLabel}</Button>
+      <Button variant="outlined" color="success" onClick={next} disabled={busy||!!rowPicker||(step===2&&!rows.length&&!farm.farm.trim())||(step===3&&!confirmed)} startIcon={busy&&uploadingRow===null?<CircularProgress size={16} color="inherit"/>:step===3?<CheckCircleOutline/>:undefined} endIcon={!busy&&step<3?<ArrowForwardOutlined/>:undefined}>{nextLabel}</Button></>}
     </DialogActions>
   </Dialog>;
 }
