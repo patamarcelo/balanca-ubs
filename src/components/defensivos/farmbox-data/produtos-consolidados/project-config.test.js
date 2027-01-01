@@ -21,3 +21,16 @@ test("allows internal requests without fiscal codes and rejects mixed modes", ()
     expect(getPreStDestination(catalog, ["Novo Horizonte"])).toEqual({internal:true, filial:"", armazem:""});
     expect(getPreStDestination(catalog, ["Novo Horizonte","Ouro Branco"]).error).toBeTruthy();
 });
+
+test("allows distinct farms with the same fiscal destination and a nonblocking warning", () => {
+    const other = { ...catalog[0], nome: "Projeto Outra Fazenda", fazenda_id: 4, id_farmbox: 4 };
+    const sameFarm = { ...catalog[0], nome: "Projeto Mesmo Grupo", id_farmbox: 5 };
+    const extended = [...catalog, other, sameFarm];
+    const route = getPreStDestination(extended, ["Ouro Branco", "Outra Fazenda"]);
+    expect(route).toMatchObject({ filial: "0206", armazem: "06", warning: expect.stringMatching(/fazendas diferentes/) });
+    expect(route.error).toBeUndefined();
+    expect(getPreStDestination(extended, ["Ouro Branco", "Mesmo Grupo"])).toEqual({ filial: "0206", armazem: "06" });
+    expect(getPreStDestination(extended, ["Outra Fazenda", "Benção de Deus"]).error).toMatch(/filial e armazém/);
+    expect(getPreStDestination([...extended, {...other, nome:"Outra Filial", protheus_filial:"0208"}],
+        ["Ouro Branco", "Outra Filial"]).error).toBeTruthy();
+});

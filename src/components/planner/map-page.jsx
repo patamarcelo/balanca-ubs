@@ -157,19 +157,19 @@ export default function PlannerMap({ base, plantios, mapRows, projeto, mode, onS
     overlapPaths(focusConflict.geometria).forEach(rings=>rings.forEach(ring=>ring.forEach(p=>bounds.extend(p))));
     if (!bounds.isEmpty()) map.fitBounds(bounds, 80);
   }, [map,isLoaded,focusConflict]);
-  // Fit once when entering a base edit, not when dragging vertices, restoring
-  // the drawing or applying a trim preview (which remount the editable polygon).
+  // Fit when entering a base edit or explicitly importing/restoring a KML.
+  // Dragging vertices or applying a trim preview must not reset the viewport.
   useEffect(() => {
-    if (edit?.kind !== "base") {
+    if (!edit || (edit.kind !== "base" && !edit.fitToken)) {
       focusedBaseEdit.current = null;
       return;
     }
     if (!map || !isLoaded) return;
-    if (focusedBaseEdit.current?.map === map && focusedBaseEdit.current?.id === edit.id) return;
+    if (focusedBaseEdit.current?.map === map && focusedBaseEdit.current?.id === edit.id && focusedBaseEdit.current?.fitToken === edit.fitToken) return;
     const bounds = new window.google.maps.LatLngBounds();
     edit.path.forEach(point => bounds.extend(point));
     if (bounds.isEmpty()) return;
-    focusedBaseEdit.current = { map, id: edit.id };
+    focusedBaseEdit.current = { map, id: edit.id, fitToken: edit.fitToken };
     const width = map.getDiv().clientWidth;
     const height = map.getDiv().clientHeight;
     // Leave space for the existing map indicators without sacrificing
@@ -205,7 +205,7 @@ export default function PlannerMap({ base, plantios, mapRows, projeto, mode, onS
     })}
     {conflicts.flatMap((c,i)=>overlapPaths(c.geometria).map((paths,j)=>
       <PolygonF key={`overlap-${i}-${j}`} paths={paths} options={{fillColor:"#ff2020",fillOpacity:.8,strokeColor:"#ff4444",strokeWeight:3,clickable:false,zIndex:50}}/>))}
-    {edit && <EditablePolygon key={edit.key} initialPath={edit.path} onChange={onEditPath} fillColor={edit.kind==="base"?"#60a5fa":cultureColor(plantios.find(p=>p.id===edit.id)||{}).toLowerCase()==="#ffffff"?"#ffffff":"#45a772"} />}
+    {edit && edit.path.length>=3 && <EditablePolygon key={edit.key} initialPath={edit.path} onChange={onEditPath} fillColor={edit.kind==="base"?"#60a5fa":cultureColor(plantios.find(p=>p.id===edit.id)||{}).toLowerCase()==="#ffffff"?"#ffffff":"#45a772"} />}
     {cut && [...cut.lines, cut.current].filter(l => l.length).map((path,i) =>
       <PolylineF key={i} path={path} options={{ strokeColor: "#fff", strokeWeight: 3, clickable: false, zIndex: 40 }} />)}
     {cut && [...cut.lines, cut.current].flatMap((path,lineIndex) => path.map((position,pointIndex) =>

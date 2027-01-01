@@ -16,7 +16,7 @@ export const farmSetupApi = {
   plots: id => request("GET", `projects/${id}/plots/`),
   kml: files => { const form = new FormData(); files.forEach(f => form.append("files", f)); return request("POST", "import-kml/", form); },
   preview: data => request("POST", "preview/", data),
-  confirm: (data, token) => request("POST", "confirm/", { data, token }),
+  confirm: (data, token, projectSettings) => request("POST", "confirm/", { data, token, ...(projectSettings ? {project_settings: projectSettings} : {}) }),
   history: () => request("GET", "history/"),
   edit: (kind, id, data) => request("PATCH", `config/${kind}/${id}/`, data),
 };

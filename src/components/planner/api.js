@@ -8,6 +8,12 @@ const request = (method, path, options = {}) =>
   djangoApi.request({ ...config, method, url: "planner/" + path, ...options }).then(r => r.data);
 
 export const plannerApi = {
+  importKml: (file, kind) => {
+    const data = new FormData();
+    data.append("files", file);
+    data.append("kind", kind);
+    return request("post", "import-kml/", { data, headers: {...config.headers, "Content-Type":"multipart/form-data"} });
+  },
   options: () => request("get", "options/"),
   base: projeto_id => request("get", "mapa-base/", { params: { projeto_id } }),
   baseOverlaps: projeto_id => request("get", "mapa-base/sobreposicoes/", { params: { projeto_id } }),

@@ -108,11 +108,11 @@ function PlotTable({rows,pending=false,allRows,selected,checked,onCheck,onSelect
                 <Stack direction="row" gap={.75} alignItems="center" flexWrap="wrap">
                   <Chip variant="outlined" size="small" color={hasMap(row)?"success":"default"} icon={hasMap(row)?<CheckCircleOutline/>:<MapOutlined/>} label={hasMap(row)?formatArea(row.geometricArea):"Sem mapa"}/>
                   {row.areaSuggested&&<Typography variant="caption" color="primary.main" fontWeight={600}>Área sugerida pelo KML</Typography>}
-                  {!hasMap(row)&&<Button component="label" variant="outlined" color="primary" size="small" disabled={busy} startIcon={uploadingRow===row.key?<CircularProgress size={15} color="inherit"/>:<UploadFileOutlined fontSize="small"/>}
+                  <Button component="label" variant="outlined" color={hasMap(row)?"warning":"primary"} size="small" disabled={busy} startIcon={uploadingRow===row.key?<CircularProgress size={15} color="inherit"/>:<UploadFileOutlined fontSize="small"/>}
                     sx={{minHeight:28,px:1,py:.25,fontSize:12}}>
-                    {uploadingRow===row.key?"Importando...":"Importar KML"}
-                    <input hidden type="file" accept=".kml" aria-label="Importar KML do talhão" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)onImportKml(row.key,file);}}/>
-                  </Button>}
+                    {uploadingRow===row.key?"Importando...":hasMap(row)?"Substituir KML":"Importar KML"}
+                    <input hidden type="file" accept=".kml" aria-label={hasMap(row)?"Substituir KML do talhão":"Importar KML do talhão"} disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)onImportKml(row.key,file);}}/>
+                  </Button>
                 </Stack>
                 <Typography variant="caption" color="text.secondary" sx={{overflowWrap:"anywhere",lineHeight:1.45}}>{row.source}</Typography>
                 {pending&&<Typography variant="caption" color="text.secondary">{[row.farm,row.project].filter(Boolean).join(" / ")||"Sem fazenda e projeto"}</Typography>}

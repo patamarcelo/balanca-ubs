@@ -1,8 +1,10 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import Wizard from "./Wizard";
 import { farmSetupApi } from "./api";
+import { getAllUsers, addUserProjects } from "../../services/usersApi";
 
 jest.mock("./api",()=>({farmSetupApi:{preview:jest.fn(),confirm:jest.fn(),kml:jest.fn()}}));
+jest.mock("../../services/usersApi",()=>({getAllUsers:jest.fn(),addUserProjects:jest.fn()}));
 
 beforeEach(()=>jest.clearAllMocks());
 
@@ -266,4 +268,121 @@ test("invalid row KML shows the error next to the input and can be retried witho
   expect(project.queryByText("mapa.kml: arquivo inválido.")).not.toBeInTheDocument();
   expect(project.getByLabelText("Talhão")).toHaveValue("TL01");
   expect(project.getByLabelText("Área oficial")).toHaveValue("11");
+});
+
+test("sets new project integrations and grants multiple users only after confirmation; retries failed access without duplicate creation", async()=>{
+  const preview={farms:{f:{name:"Fazenda Teste",code:1,id:null}},projects:{p:{name:"Projeto Teste",code:2,id:null,farm_key:"f"}},stats:{farms_created:1,projects_created:1,plots_created:0,geometry_added:0,preserved:0,without_geometry:0,plantings_synced:0},rows:[],warnings:[],token:"signed",supports_creation_options:true};
+  farmSetupApi.preview.mockResolvedValue(preview);
+  farmSetupApi.confirm.mockResolvedValue({stats:preview.stats,created_projects:{p:{id:123,name:"Projeto Teste"}}});
+  getAllUsers.mockResolvedValue({success:true,data:[{uid:"u1",displayName:"Ana",email:"ana@example.invalid"},{uid:"u2",displayName:"Bruno",email:"bruno@example.invalid"},{uid:"disabled",displayName:"Desativado",disabled:true}]});
+  addUserProjects.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("falhou")).mockResolvedValueOnce({});
+  const onSaved=jest.fn();
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto Teste"}} onClose={jest.fn()} onSaved={onSaved}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText("Integrações e acesso de usuários");
+  fireEvent.click(screen.getByRole("checkbox",{name:"FarmAplicações"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:"FarmBox"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:/Liberar os novos projetos/}));
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"Usuários autorizados"})).not.toBeDisabled());
+  const input=screen.getByRole("combobox",{name:"Usuários autorizados"});
+  fireEvent.mouseDown(input);
+  fireEvent.click(await screen.findByRole("option",{name:/Ana/}));
+  fireEvent.click(await screen.findByRole("option",{name:/Bruno/}));
+  expect(screen.queryByRole("option",{name:/Desativado/})).not.toBeInTheDocument();
+  expect(addUserProjects).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("checkbox",{name:/Revisei os nomes/}));
+  fireEvent.click(screen.getByRole("button",{name:"Confirmar cadastro"}));
+  await screen.findByText(/1 usuário\(s\) ainda/);
+  expect(farmSetupApi.confirm).toHaveBeenCalledWith(expect.any(Object),"signed",{p:{farm_applicacoes_enabled:true,farmbox_enabled:true}});
+  expect(addUserProjects).toHaveBeenCalledWith("u1",[123]);
+  expect(addUserProjects).toHaveBeenCalledWith("u2",[123]);
+  fireEvent.click(screen.getByRole("button",{name:"Tentar liberar novamente"}));
+  await waitFor(()=>expect(onSaved).toHaveBeenCalledTimes(1));
+  expect(farmSetupApi.confirm).toHaveBeenCalledTimes(1);
+  expect(addUserProjects).toHaveBeenLastCalledWith("u2",[123]);
+}, 30000);
+
+test("replaces imported KML on a draft row, preserving manual area and other plots",async()=>{
+  const original={name:"TL01",area:14,points:[{lat:0,lng:0},{lat:1,lng:1},{lat:0,lng:1}],source:"original.kml",index:1};
+  const other={...original,name:"TL02",area:12,index:2};
+  const replacement={...original,name:"Novo contorno",area:19,points:[{lat:3,lng:3},{lat:4,lng:4},{lat:3,lng:4}],source:"novo.kml"};
+  const another={...replacement,name:"Outro contorno",index:2,area:21};
+  farmSetupApi.kml.mockResolvedValueOnce({polygons:[original,other],errors:[]})
+    .mockResolvedValueOnce({polygons:[],errors:["KML inválido"]})
+    .mockResolvedValueOnce({polygons:[replacement,another],errors:[]})
+    .mockResolvedValueOnce({polygons:[replacement],errors:[]});
+  farmSetupApi.preview.mockResolvedValue({farms:{},projects:{},stats:{},rows:[],warnings:[],token:"signed"});
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Teste",project:"Projeto A"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.change(screen.getByLabelText("Selecionar arquivos KML"),{target:{files:[new File(["old"],"original.kml")]}});
+  await screen.findByText("original.kml");
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const project=within(screen.getByRole("region",{name:"Projeto A"}));
+  expect(project.getAllByLabelText("Substituir KML do talhão")).toHaveLength(2);
+  fireEvent.change(project.getAllByLabelText("Área oficial")[0],{target:{value:"23,40"}});
+  const upload=()=>fireEvent.change(project.getAllByLabelText("Substituir KML do talhão")[0],{target:{files:[new File(["kml"],"novo.kml")]}});
+  upload();
+  await project.findByText("KML inválido");
+  expect(project.getByText("original.kml • 1")).toBeInTheDocument();
+  upload();
+  const picker=within(await screen.findByRole("dialog",{name:"Selecionar polígono do KML"}));
+  fireEvent.click(picker.getByRole("radio",{name:/Outro contorno/}));
+  fireEvent.click(picker.getByRole("button",{name:"Cancelar"}));
+  expect(project.getByText("original.kml • 1")).toBeInTheDocument();
+  upload();
+  await project.findByText("novo.kml • 1");
+  expect(project.queryByText("original.kml • 1")).not.toBeInTheDocument();
+  expect(project.getByText("original.kml • 2")).toBeInTheDocument();
+  expect(project.getAllByLabelText("Talhão").map(el=>el.value)).toEqual(["TL01","TL02"]);
+  expect(project.getAllByLabelText("Área oficial")[0]).toHaveValue("23,40");
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText("Prévia validada. Nenhum registro foi gravado até agora.");
+  expect(farmSetupApi.preview.mock.calls[0][0].rows.filter(r=>r.plot)).toEqual([
+    {farm:"Fazenda Teste",farm_code:"",project:"Projeto A",project_code:"",plot:"TL01",area:"23,40",points:replacement.points},
+    {farm:"Fazenda Teste",farm_code:"",project:"Projeto A",project_code:"",plot:"TL02",area:"12",points:other.points},
+  ]);
+  expect(farmSetupApi.confirm).not.toHaveBeenCalled();
+},30000);
+
+test("shows creation options above the final plots table and resets the review scroll", async()=>{
+  const preview={farms:{f:{name:"Fazenda Nova",code:1,id:null}},projects:{p:{name:"Projeto Novo",code:2,id:null,farm_key:"f"}},stats:{farms_created:1,projects_created:1,plots_created:1,geometry_added:0,preserved:0,without_geometry:1,plantings_synced:0},rows:[{row:1,project_key:"p",project:"Projeto Novo",plot:"A01",area:15,action:"create",warnings:[]}],warnings:[],token:"signed",supports_creation_options:true};
+  farmSetupApi.preview.mockResolvedValue(preview);
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Nova",project:"Projeto Novo"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  expect(screen.getByText(/Na confirmação, você poderá ativar FarmAplicações/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  const content=screen.getByRole("dialog").querySelector(".MuiDialogContent-root");
+  content.scrollTop=950;
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  const settings=await screen.findByRole("region",{name:"Integrações e acesso de usuários"});
+  expect(settings.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(content.scrollTop).toBe(0);
+  expect(within(settings).getByRole("checkbox",{name:"FarmAplicações"})).not.toBeChecked();
+  expect(within(settings).getByRole("checkbox",{name:"FarmBox"})).not.toBeChecked();
+});
+
+test("explains why creation options are unavailable for existing projects", async()=>{
+  const preview={farms:{f:{name:"Fazenda Existente",code:1,id:10}},projects:{p:{name:"Projeto Existente",code:2,id:20,farm_key:"f"}},stats:{farms_created:0,projects_created:0,plots_created:1,geometry_added:0,preserved:0,without_geometry:1,plantings_synced:0},rows:[],warnings:[],token:"signed",supports_creation_options:true};
+  farmSetupApi.preview.mockResolvedValue(preview);
+  render(<Wizard farms={[{id:10,name:"Fazenda Existente",code:1,projects:[{id:20,name:"Projeto Existente",code:2}]}]} initial={{farm:"Fazenda Existente",farm_code:"1",project:"Projeto Existente",project_code:"2"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText(/Nenhum projeto novo será criado neste lote/);
+  expect(screen.queryByRole("region",{name:"Integrações e acesso de usuários"})).not.toBeInTheDocument();
+  expect(addUserProjects).not.toHaveBeenCalled();
+});
+
+test("warns explicitly when a server does not support creation options",async()=>{
+  const preview={farms:{f:{name:"Fazenda Nova",code:1,id:null}},projects:{p:{name:"Projeto Novo",code:2,id:null,farm_key:"f"}},stats:{farms_created:1,projects_created:1,plots_created:0,geometry_added:0,preserved:0,without_geometry:0,plantings_synced:0},rows:[],warnings:[],token:"signed"};
+  farmSetupApi.preview.mockResolvedValue(preview);
+  render(<Wizard farms={[]} initial={{farm:"Fazenda Nova",project:"Projeto Novo"}} onClose={jest.fn()} onSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Revisar dados"}));
+  fireEvent.click(screen.getByRole("button",{name:"Validar cadastro"}));
+  await screen.findByText(/Este servidor ainda não oferece configuração de integrações e acessos/);
+  expect(screen.queryByRole("region",{name:"Integrações e acesso de usuários"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Confirmar cadastro"})).toBeDisabled();
 });
